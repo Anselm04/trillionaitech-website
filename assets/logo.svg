@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 96" role="img" aria-labelledby="title desc">
+  <title id="title">TrillionAI Tech</title>
+  <desc id="desc">Wordmark: a chamfered forge plate with a T-beam and molten core, beside the TrillionAI Tech name.</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8d5a3"/>
+      <stop offset="55%" stop-color="#c4a35a"/>
+      <stop offset="100%" stop-color="#8d6e32"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8,16)" fill="none">
+    <path d="M18 6 H46 L58 18 V46 L46 58 H18 L6 46 V18 Z" stroke="url(#gold)" stroke-width="1.4" fill="rgba(196,163,90,0.06)"/>
+    <path d="M14 22 V14 H22" stroke="#c4a35a" stroke-width="1.1" stroke-linecap="square" opacity="0.7"/>
+    <path d="M50 22 V14 H42" stroke="#c4a35a" stroke-width="1.1" stroke-linecap="square" opacity="0.7"/>
+    <path d="M14 42 V50 H22" stroke="#c4a35a" stroke-width="1.1" stroke-linecap="square" opacity="0.7"/>
+    <path d="M50 42 V50 H42" stroke="#c4a35a" stroke-width="1.1" stroke-linecap="square" opacity="0.7"/>
+    <path d="M20 22 H44" stroke="url(#gold)" stroke-width="3.3" stroke-linecap="square"/>
+    <path d="M32 22 V46" stroke="url(#gold)" stroke-width="3.3" stroke-linecap="square"/>
+    <path d="M32 24 V44" stroke="#6ec9d0" stroke-width="1.15" stroke-linecap="round"/>
+    <circle cx="32" cy="16" r="1.7" fill="#6ec9d0"/>
+  </g>
+  <!-- Stroke wordmark: architectural caps, not a system font -->
+  <g fill="none" stroke="#e8d5a3" stroke-width="2.15" stroke-linecap="square" stroke-linejoin="miter" transform="translate(92,28)">
+    <!-- T -->
+    <path d="M0 0 H22 M11 0 V36"/>
+    <!-- R -->
+    <path d="M32 36 V0 H46 C54 0 58 4.5 58 11 C58 17 54 18.5 46 18.5 H32 M45 18.5 L59 36"/>
+    <!-- I -->
+    <path d="M70 0 H82 M76 0 V36 M70 36 H82"/>
+    <!-- L -->
+    <path d="M94 0 V36 H112"/>
+    <!-- L -->
+    <path d="M122 0 V36 H140"/>
+    <!-- I -->
+    <path d="M150 0 H162 M156 0 V36 M150 36 H162"/>
+    <!-- O -->
+    <rect x="172" y="0" width="26" height="36" rx="13"/>
+    <!-- N -->
+    <path d="M210 36 V0 L232 36 V0"/>
+    <!-- A -->
+    <path d="M244 36 L257 0 L270 36 M249.5 22 H264.5"/>
+    <!-- I -->
+    <path d="M280 0 H292 M286 0 V36 M280 36 H292"/>
+  </g>
+  <text x="92" y="86" fill="#6ec9d0" font-family="Georgia, 'Times New Roman', serif" font-size="9" letter-spacing="6.2">TECH</text>
+</svg>

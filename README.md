@@ -1,27 +1,61 @@
-# -trillionaitech-website
-Official TrillionAi Tech website for digital products, AI tools, affiliate resources, automated sales funnels, and future software products.
-# TrillionAi Tech
+# TrillionAI Tech website
 
-Official website for TrillionAi Tech.
+Static brand site for [trillionaitech.com](https://trillionaitech.com). Pure HTML, CSS, and a little JavaScript. Open `index.html` in a browser — no build step.
 
-This project powers the TrillionAi Tech online business platform for digital products, AI-powered tools and resources, affiliate marketing, automated sales funnels, email capture, SEO and AEO content, future apps and software, Stripe payments, analytics, and automation.
+Trading name: **TrillionAI Tech** (not a limited company). Founder & CEO: Anselm Perkins. Platforms: [AppForge](https://appforge-unfurling-moon-9058.fly.dev) — a hosted generate-to-live web product: sign up, describe an idea, Generate, get a real live working app/game/agent/tool/software/website at a public Fly URL — and [TrillionAI Marketing](https://trillionai-marketing.fly.dev). The homepage also lists a Library of generated products you can open and subscribe to (not AppForge itself).
 
-## Domain
+## Preview locally
 
-trillionaitech.com
+```bash
+# Fastest: open the file
+open index.html
 
-## Status
+# Or a tiny local server (correct MIME types, nicer for some browsers)
+python3 -m http.server 8080
+# then visit http://127.0.0.1:8080
+```
 
-Currently being rebuilt into a production-ready digital product and affiliate revenue platform.
+## Deploy — Cloudflare Workers (preferred)
 
-## Tech Stack
+Worker name: `trillion-ai-tech-website`.
 
-- Flutter frontend
-- Node.js backend
-- Cloudflare domain and DNS
-- Stripe payments
-- GitHub source control
+Requires the Cloudflare Wrangler CLI and a logged-in account (`npx wrangler login`). No secrets live in this repo.
 
-## Owner
+```bash
+npx wrangler deploy
+```
 
-Anselm Perkins
+The worker in `src/index.ts` serves the static files via the `ASSETS` binding and blocks deploy config paths (`Dockerfile`, `wrangler.jsonc`, `src/`, and so on) from public requests.
+
+Custom domain: in the Cloudflare dashboard, attach `trillionaitech.com` (and `www` if you use it) to this worker.
+
+## Deploy — Fly.io (fallback)
+
+App name: `trillionaitech-web`. Nginx serves the same files from `/usr/share/nginx/html`.
+
+```bash
+fly launch --copy-config --no-deploy   # first time only, if the app does not exist
+fly deploy
+```
+
+Or, if the app already exists:
+
+```bash
+fly deploy
+```
+
+Do not put API tokens, Cloudflare credentials, or Fly tokens in this repository. Use `wrangler login` / `fly auth login` on the machine that deploys.
+
+## Files
+
+| Path | Role |
+| --- | --- |
+| `index.html` | Homepage |
+| `styles.css` | Brand styles |
+| `app.js` | Nav + header behaviour |
+| `assets/logo.svg` | Full SVG wordmark |
+| `assets/mark.svg` / `favicon.svg` | Forge-plate mark |
+| `src/index.ts` | Cloudflare Worker |
+| `wrangler.jsonc` | Workers config |
+| `Dockerfile` + `nginx.conf` | Fly / container image |
+| `fly.toml` | Fly app config |
