@@ -1,0 +1,11 @@
+{
+  "name": "TrillionAi Tech",
+  "short_name": "TrillionAi",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F8F4E8",
+  "theme_color": "#B99745",
+  "description": "Digital products, AI tools, resources and future software from TrillionAi Tech.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false
+}
