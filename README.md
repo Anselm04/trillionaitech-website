@@ -1,26 +1,33 @@
-# -trillionaitech-website
-Official TrillionAi Tech website for digital products, AI tools, affiliate resources, automated sales funnels, and future software products.
 # TrillionAi Tech
 
 Official website for TrillionAi Tech.
 
-This project powers the TrillionAi Tech online business platform for digital products, AI-powered tools and resources, affiliate marketing, automated sales funnels, email capture, SEO and AEO content, future apps and software, Stripe payments, analytics, and automation.
+This repository is being rebuilt into a production-ready digital product and affiliate revenue platform while preserving the TrillionAi Tech brand and future software roadmap.
 
 ## Domain
 
 trillionaitech.com
 
-## Status
+## Current foundation
 
-Currently being rebuilt into a production-ready digital product and affiliate revenue platform.
+- Flutter web storefront
+- Node.js + Fastify backend
+- Initial digital product catalog
+- Stripe Checkout API foundation
+- Security headers, CORS and rate limiting
+- Product planning documents
+- GitHub Actions CI
+- Cloudflare-managed domain and DNS
 
-## Tech Stack
+## Initial products
 
-- Flutter frontend
-- Node.js backend
-- Cloudflare domain and DNS
-- Stripe payments
-- GitHub source control
+- AI Business Starter Kit
+- 30-Day AI Content & Marketing Planner
+- TrillionAi Digital Business Bundle
+
+## Important
+
+The products are not yet live for purchase. Final downloadable product files, Stripe price IDs, digital delivery, legal pages and production deployment must be completed and tested before launch.
 
 ## Owner
 
