@@ -1,0 +1,68 @@
+name: Build Cloudflare commerce worker
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-commerce-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build single-file Worker
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs=require('fs');
+          const paths=[
+            'index.html','404.html','styles.css','app.js','boot.js',
+            'privacy.html','terms.html','refunds.html','affiliate-disclosure.html',
+            'robots.txt','sitemap.xml',
+            'assets/favicon.svg','assets/logo.svg','assets/mark.svg',
+            'free/ai-business-clarity-check.html',
+            'learn/choose-a-digital-product.html',
+            'learn/what-ai-should-automate-first.html',
+            'learn/why-your-first-offer-should-be-simple.html',
+            'downloads/r/2d6e1c9b73af-planner.html',
+            'downloads/r/7f9c2a4e8b61-starter.html',
+            'downloads/r/a84d39f62c17-bundle.html'
+          ];
+          const files={};
+          for(const p of paths) files['/'+p]=fs.readFileSync(p,'utf8');
+          files['/']=files['/index.html'];
+          const worker=`const FILES=${JSON.stringify(files)};
+          const TYPES={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"application/javascript; charset=utf-8",".svg":"image/svg+xml; charset=utf-8",".xml":"application/xml; charset=utf-8",".txt":"text/plain; charset=utf-8"};
+          function typeFor(path){for(const [ext,t] of Object.entries(TYPES)) if(path.endsWith(ext)) return t; return "application/octet-stream";}
+          function securityHeaders(path){
+            const h={"X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","X-Frame-Options":"SAMEORIGIN","Permissions-Policy":"camera=(), microphone=(), geolocation=()"};
+            if(path.startsWith("/downloads/")){h["Cache-Control"]="private, no-store, max-age=0";h["X-Robots-Tag"]="noindex, nofollow, noarchive";}
+            else if(path.match(/\\.(css|js|svg)$/)){h["Cache-Control"]="public, max-age=3600";}
+            else{h["Cache-Control"]="public, max-age=0, must-revalidate";}
+            return h;
+          }
+          addEventListener("fetch",event=>event.respondWith(handle(event.request)));
+          async function handle(request){
+            const url=new URL(request.url);
+            let path=url.pathname;
+            if(path==="/") path="/index.html";
+            if(path.endsWith("/")&&path!=="/") path+="index.html";
+            if(!FILES[path]) return new Response(FILES["/404.html"]||"Not found",{status:404,headers:{"Content-Type":"text/html; charset=utf-8",...securityHeaders(path)}});
+            if(request.method!=="GET"&&request.method!=="HEAD") return new Response("Method not allowed",{status:405,headers:{Allow:"GET, HEAD"}});
+            return new Response(request.method==="HEAD"?null:FILES[path],{status:200,headers:{"Content-Type":typeFor(path),...securityHeaders(path)}});
+          }`;
+          fs.writeFileSync('cloudflare-worker.js',worker);
+          NODE
+          wc -c cloudflare-worker.js
+      - name: Commit generated Worker
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cloudflare-worker.js
+          git commit -m "build: generate Cloudflare commerce worker"
+          git push origin main
