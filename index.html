@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrillionAI Tech — One Library. Every Digital Product We Create.</title>
+  <meta name="description" content="Apps, games, AI agents, tools, software and websites — crafted by TrillionAI Tech, delivered worldwide.">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://trillionaitech.com/">
+  <meta property="og:title" content="TrillionAI Tech — Product Library">
+  <meta property="og:description" content="One library. Every digital product we create. Apps, games, AI agents, tools, software & websites.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://trillionaitech.com/">
+  <meta property="og:image" content="https://trillionaitech.com/assets/logo-full.png?v=20260911tiers">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico?v=20260911tiers" sizes="any">
+  <link rel="icon" href="/assets/favicon.svg?v=20260911tiers" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=20260911tiers">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=20260911phonfix">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"Organization","name":"TrillionAI Tech","url":"https://trillionaitech.com","email":"hello@trillionaitech.com","logo":"https://trillionaitech.com/assets/logo-full.png"}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="TrillionAI Tech home">
+        <img class="brand-lockup" src="/assets/logo-full.png?v=20260911tiers" width="168" height="56" alt="TrillionAI Tech">
+      </a>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <a href="/" class="active" data-i18n="nav.home">Home</a>
+        <a href="#categories" data-i18n="nav.categories">Categories</a>
+        <a href="#library" data-i18n="nav.products">Products</a>
+        <a href="#about" data-i18n="nav.about">About</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
+      </nav>
+      <div class="header-tools">
+        <div class="lang-wrap">
+          <button class="lang-btn" type="button" id="lang-toggle" aria-haspopup="listbox" aria-expanded="false" title="Language">
+            <span aria-hidden="true">🌐</span> <span id="lang-code">EN</span>
+          </button>
+          <div class="lang-menu" id="lang-menu" role="listbox" hidden></div>
+        </div>
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle theme">
+          <span class="sun">☀</span><span class="moon">☾</span>
+        </button>
+        <a class="admin-link" href="/admin" title="Admin"><span aria-hidden="true">🔒</span> <span class="label" data-i18n="nav.admin">Admin</span></a>
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+        <section class="hero brand-hero" aria-label="TrillionAI Tech">
+      <div class="wrap hero-brand-wrap">
+        <h1 class="sr-only">TrillionAI Tech</h1>
+        <img class="hero-logo" src="/assets/hero-brand.png?v=20260911fullbleed" width="665" height="435" alt="TrillionAI Tech" decoding="async" fetchpriority="high">
+        <p class="hero-badge"><span class="dot" aria-hidden="true"></span> <span data-i18n="hero.badge">Global Digital Product House</span></p>
+        <p class="lede hero-tagline" data-i18n="hero.lede">Apps, games, AI agents, tools, software and websites — crafted by TrillionAI Tech, delivered worldwide.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="#library" data-i18n="hero.ctaProducts">Explore Products</a>
+          <a class="btn btn-ghost btn-lg" href="#categories" data-i18n="hero.ctaCategories">Browse Categories</a>
+          <a class="btn btn-ghost btn-lg" href="#contact" data-i18n="hero.ctaTalk">Talk to Us</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section tint" id="categories">
+      <div class="wrap">
+        <div class="section-head center">
+          <h2 data-i18n="families.title">Six product families</h2>
+          <p data-i18n="families.sub">Everything we ship maps to one of these lanes — live counts from the catalog.</p>
+        </div>
+        <div class="families-grid" id="families-grid">
+          <a class="family-card" data-family="Apps" href="#library" data-filter="Apps">
+            <div class="family-ico">▣</div>
+            <h3 data-i18n="family.apps">Apps</h3>
+            <span class="family-count" data-count="Apps">0</span>
+          </a>
+          <a class="family-card" data-family="Games" href="#library" data-filter="Games">
+            <div class="family-ico">▶</div>
+            <h3 data-i18n="family.games">Games</h3>
+            <span class="family-count" data-count="Games">0</span>
+          </a>
+          <a class="family-card" data-family="AI Agents" href="#library" data-filter="AI Agents">
+            <div class="family-ico">◈</div>
+            <h3 data-i18n="family.agents">AI Agents</h3>
+            <span class="family-count" data-count="AI Agents">0</span>
+          </a>
+          <a class="family-card" data-family="Tools" href="#library" data-filter="Tools">
+            <div class="family-ico">⚒</div>
+            <h3 data-i18n="family.tools">Tools</h3>
+            <span class="family-count" data-count="Tools">0</span>
+          </a>
+          <a class="family-card" data-family="Software" href="#library" data-filter="Software">
+            <div class="family-ico">{ }</div>
+            <h3 data-i18n="family.software">Software</h3>
+            <span class="family-count" data-count="Software">0</span>
+          </a>
+          <a class="family-card" data-family="Websites" href="#library" data-filter="Websites">
+            <div class="family-ico">◎</div>
+            <h3 data-i18n="family.websites">Websites</h3>
+            <span class="family-count" data-count="Websites">0</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="library">
+      <div class="wrap">
+        <div class="section-head center">
+          <h2 data-i18n="library.title">Product Library</h2>
+          <p data-i18n="library.sub">Search, filter, and open live products — or subscribe when you are ready.</p>
+        </div>
+        <form id="library-form" class="library-toolbar" role="search">
+          <input type="search" id="lib-q" name="q" placeholder="Search products…" aria-label="Search" data-i18n-placeholder="library.search">
+          <select id="lib-sort" name="sort" aria-label="Sort">
+            <option value="newest" data-i18n="library.sortNewest">Newest</option>
+            <option value="oldest" data-i18n="library.sortOldest">Oldest</option>
+            <option value="name" data-i18n="library.sortName">Name A–Z</option>
+            <option value="name-desc" data-i18n="library.sortNameDesc">Name Z–A</option>
+          </select>
+        </form>
+        <div class="cat-filters" id="lib-filters" role="tablist" aria-label="Category filters">
+          <button type="button" class="cat-chip active" data-cat="" data-i18n="library.all">All</button>
+          <button type="button" class="cat-chip" data-cat="Apps">Apps</button>
+          <button type="button" class="cat-chip" data-cat="Games">Games</button>
+          <button type="button" class="cat-chip" data-cat="AI Agents">AI Agents</button>
+          <button type="button" class="cat-chip" data-cat="Tools">Tools</button>
+          <button type="button" class="cat-chip" data-cat="Software">Software</button>
+          <button type="button" class="cat-chip" data-cat="Websites">Websites</button>
+        </div>
+        <div id="library-grid" class="products-grid" aria-live="polite">
+          <div class="products-loading" data-i18n="library.loading">Loading products…</div>
+        </div>
+        <div id="library-empty" class="empty-launch" hidden>
+          <h3 data-i18n="library.emptyTitle">Our library is launching soon</h3>
+          <p data-i18n="library.emptyBody">The first products are being polished right now. Write to hello@trillionaitech.com and we will tell you the moment they go live.</p>
+          <a class="btn btn-primary" href="mailto:hello@trillionaitech.com">✉ hello@trillionaitech.com</a>
+        </div>
+        <p class="result-count" id="library-count"></p>
+      </div>
+    </section>
+
+    <section class="section tint" id="how">
+      <div class="wrap">
+        <div class="section-head center">
+          <h2 data-i18n="how.title">How it works</h2>
+          <p data-i18n="how.sub">From our studio to your screen in three steps.</p>
+        </div>
+        <div class="how-grid">
+          <article class="how-card">
+            <div class="how-num">1</div>
+            <h3 data-i18n="how.step1Title">We build</h3>
+            <p data-i18n="how.step1Body">We design and ship apps, games, AI agents, tools, software, and websites in-house.</p>
+          </article>
+          <article class="how-card">
+            <div class="how-num">2</div>
+            <h3 data-i18n="how.step2Title">We publish</h3>
+            <p data-i18n="how.step2Body">Finished products land in this library with Open and Subscribe links when they are ready.</p>
+          </article>
+          <article class="how-card">
+            <div class="how-num">3</div>
+            <h3 data-i18n="how.step3Title">You enjoy</h3>
+            <p data-i18n="how.step3Body">Browse freely, launch what you need, and subscribe on the tiers that fit.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head center">
+          <h2 data-i18n="planet.title">Built for a global audience</h2>
+          <p data-i18n="planet.sub">Premium delivery across every continent we reach.</p>
+        </div>
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon">🛡</div>
+            <h3 data-i18n="planet.secureTitle">Secure payments</h3>
+            <p data-i18n="planet.secureBody">Stripe-backed subscribe links on every paid product.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">⚡</div>
+            <h3 data-i18n="planet.instantTitle">Instant access</h3>
+            <p data-i18n="planet.instantBody">Open live products the moment they publish.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">🌐</div>
+            <h3 data-i18n="planet.langsTitle">100+ languages</h3>
+            <p data-i18n="planet.langsBody">Chrome translates for major locales; English always available.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">💬</div>
+            <h3 data-i18n="planet.supportTitle">Human support</h3>
+            <p data-i18n="planet.supportBody">Real people at support@ and hello@ — not a black box.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon">◇</div>
+            <h3 data-i18n="planet.fairTitle">Fair pricing</h3>
+            <p data-i18n="planet.fairBody">Free tiers to flexible subscriptions — pick what fits.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section tint" id="faq">
+      <div class="wrap">
+        <div class="section-head center">
+          <h2 data-i18n="faq.title">FAQ</h2>
+          <p data-i18n="faq.sub">Quick answers about the library.</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faq.q1">What is TrillionAI Tech?</summary>
+            <div class="faq-body" data-i18n="faq.a1">TrillionAI Tech Ltd publishes apps, games, AI agents, tools, software, and websites. This site is the public library where finished products appear so people can open them and subscribe.</div>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq.q2">How do subscriptions work?</summary>
+            <div class="faq-body" data-i18n="faq.a2">Each product can include a Subscribe URL — typically a Stripe payment link or checkout. Billing is handled by that product payment flow.</div>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq.q3">Can I try a product before paying?</summary>
+            <div class="faq-body" data-i18n="faq.a3">If a product has an Open URL, you can launch it directly. Free tiers depend on the individual product.</div>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq.q4">Who do I contact for support?</summary>
+            <div class="faq-body" data-i18n="faq.a4">Use the contact form below or email support@trillionaitech.com / hello@trillionaitech.com / anselm@trillionaitech.com.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="about">
+      <div class="wrap about-grid">
+        <div>
+          <h2 data-i18n="about.title">About</h2>
+          <p data-i18n="about.body">TrillionAI Tech Ltd is a global digital product house. We build and publish apps, games, AI agents, tools, software, and websites — then list them here so the world can open and subscribe.</p>
+        </div>
+        <div class="about-card">
+          <h3 data-i18n="about.platforms">Our platforms</h3>
+          <p class="muted" data-i18n="about.platformsNote">Soft links — this site is the storefront, not those apps.</p>
+          <ul class="link-list">
+            <li><a href="https://appforge-unfurling-moon-9058.fly.dev" rel="noopener">AppForge</a></li>
+            <li><a href="https://trillionai-marketing.fly.dev" rel="noopener">Marketing platform</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section tint" id="contact">
+      <div class="wrap">
+        <div class="section-head center">
+          <h2 data-i18n="contact.title">Contact</h2>
+          <p data-i18n="contact.sub">Questions about a product or subscription? Copy an address or send a message.</p>
+        </div>
+        <div class="contact-grid">
+          <div class="contact-emails">
+            <div class="contact-card">
+              <div>
+                <span class="label" data-i18n="contact.support">Support</span>
+                <strong>support@trillionaitech.com</strong>
+              </div>
+              <button type="button" class="copy-btn" data-copy="support@trillionaitech.com" data-i18n="contact.copy">Copy</button>
+            </div>
+            <div class="contact-card">
+              <div>
+                <span class="label" data-i18n="contact.direct">Direct</span>
+                <strong>anselm@trillionaitech.com</strong>
+              </div>
+              <button type="button" class="copy-btn" data-copy="anselm@trillionaitech.com" data-i18n="contact.copy">Copy</button>
+            </div>
+            <div class="contact-card">
+              <div>
+                <span class="label" data-i18n="contact.general">General</span>
+                <strong>hello@trillionaitech.com</strong>
+              </div>
+              <button type="button" class="copy-btn" data-copy="hello@trillionaitech.com" data-i18n="contact.copy">Copy</button>
+            </div>
+          </div>
+          <div class="contact-form-card">
+            <form id="contact-form">
+              <label><span data-i18n="contact.name">Name</span>
+                <input type="text" name="name" id="contact-name" required maxlength="120" autocomplete="name">
+              </label>
+              <label><span data-i18n="contact.email">Email</span>
+                <input type="email" name="email" id="contact-email" required autocomplete="email">
+              </label>
+              <label><span data-i18n="contact.message">Message</span>
+                <textarea name="message" id="contact-message" rows="4" required maxlength="5000"></textarea>
+              </label>
+              <button class="btn btn-primary" type="submit" data-i18n="contact.send">Send message</button>
+              <p id="contact-status" class="form-status" hidden></p>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="newsletter">
+      <div class="wrap" style="max-width:720px">
+        <div class="newsletter-box">
+          <h2 style="margin:0 0 .35rem" data-i18n="news.title">Stay in the loop</h2>
+          <p class="muted" style="margin:0 0 1rem" data-i18n="news.sub">Get notified when new products launch. No spam.</p>
+          <form id="newsletter-form" class="newsletter-row">
+            <input type="email" name="email" id="newsletter-email" required placeholder="you@company.com" autocomplete="email">
+            <button class="btn btn-primary" type="submit" data-i18n="news.cta">Subscribe</button>
+          </form>
+          <p id="newsletter-status" class="form-status" hidden></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">
+            <img src="/assets/logo-mark.png?v=20260911tiers" width="28" height="28" alt="">
+            <span>TrillionAI Tech</span>
+          </div>
+          <p class="muted" style="margin:0;font-size:.92rem" data-i18n="footer.tagline">One library for apps, games, AI agents, tools, software &amp; websites.</p>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.families">Families</h4>
+          <a href="#library" data-filter-link="Apps">Apps</a>
+          <a href="#library" data-filter-link="Games">Games</a>
+          <a href="#library" data-filter-link="AI Agents">AI Agents</a>
+          <a href="#library" data-filter-link="Tools">Tools</a>
+          <a href="#library" data-filter-link="Software">Software</a>
+          <a href="#library" data-filter-link="Websites">Websites</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.explore">Explore</h4>
+          <a href="#how">How it works</a>
+          <a href="#faq" data-i18n="nav.faq">FAQ</a>
+          <a href="#about" data-i18n="nav.about">About</a>
+          <a href="/products" data-i18n="nav.products">Products</a>
+          <a href="/admin" data-i18n="nav.admin">Admin</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer.contact">Contact</h4>
+          <a href="mailto:support@trillionaitech.com">support@</a>
+          <a href="mailto:anselm@trillionaitech.com">anselm@</a>
+          <a href="mailto:hello@trillionaitech.com">hello@</a>
+          <a href="/privacy" data-i18n="footer.privacy">Privacy</a>
+          <a href="/terms" data-i18n="footer.terms">Terms</a>
+        </div>
+      </div>
+      <p class="footer-copy">© <span id="year"></span> TrillionAI Tech Ltd. All rights reserved. <span class="footer-credit">Published by Anselm Perkins.</span></p>
+    </div>
+  </footer>
+
+  <div class="cookie-banner" id="cookie-banner" role="dialog" aria-label="Privacy notice">
+    <p data-i18n="cookie.text">We use local storage for theme and language preference. See our <a href="/privacy">Privacy</a> page.</p>
+    <div class="cookie-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="cookie-accept" data-i18n="cookie.accept">Got it</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="cookie-dismiss" data-i18n="cookie.dismiss">Dismiss</button>
+      <a class="btn btn-ghost btn-sm" href="/privacy" data-i18n="footer.privacy">Privacy</a>
+    </div>
+  </div>
+
+  <script src="/i18n.js?v=20260911phonfix" defer></script>
+  <script src="/site.js?v=20260911tiers" defer></script>
+  <script src="/home.js?v=20260911tiers" defer></script>
+</body>
+</html>
