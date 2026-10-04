@@ -4,6 +4,20 @@ on:
   push:
     paths:
       - ".github/workflows/build-commerce-worker.yml"
+      - "index.html"
+      - "styles.css"
+      - "app.js"
+      - "boot.js"
+      - "downloads/r/**"
+      - "free/**"
+      - "learn/**"
+      - "privacy.html"
+      - "terms.html"
+      - "refunds.html"
+      - "affiliate-disclosure.html"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "assets/**"
   workflow_dispatch:
 
 permissions:
@@ -30,7 +44,12 @@ jobs:
             'learn/why-your-first-offer-should-be-simple.html',
             'downloads/r/2d6e1c9b73af-planner.html',
             'downloads/r/7f9c2a4e8b61-starter.html',
-            'downloads/r/a84d39f62c17-bundle.html'
+            'downloads/r/a84d39f62c17-bundle.html',
+            'downloads/r/4c8d72a19e34-offer-pricing.html',
+            'downloads/r/91b6f0e3a247-automation-audit.html',
+            'downloads/r/63ad9e7c4f12-digital-launch.html',
+            'downloads/r/c2719ab84d55-90day-growth.html',
+            'downloads/r/e5f49c20b713-prompt-systems.html'
           ];
           const files={};
           for(const p of paths) files['/'+p]=fs.readFileSync(p,'utf8');
