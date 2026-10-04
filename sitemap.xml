@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://trillionaitech.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://trillionaitech.com/free/ai-business-clarity-check.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://trillionaitech.com/learn/choose-a-digital-product.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://trillionaitech.com/learn/what-ai-should-automate-first.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://trillionaitech.com/learn/why-your-first-offer-should-be-simple.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://trillionaitech.com/privacy.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
-  <url><loc>https://trillionaitech.com/terms.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
-  <url><loc>https://trillionaitech.com/refunds.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
-  <url><loc>https://trillionaitech.com/affiliate-disclosure.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://trillionaitech.com/</loc><priority>1.0</priority></url>
+  <url><loc>https://trillionaitech.com/products</loc><priority>0.9</priority></url>
+  <url><loc>https://trillionaitech.com/privacy</loc><priority>0.3</priority></url>
+  <url><loc>https://trillionaitech.com/terms</loc><priority>0.3</priority></url>
 </urlset>

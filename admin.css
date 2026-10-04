@@ -1,0 +1,35 @@
+
+/* Never show hidden controls (Log out must stay invisible until authed) */
+[hidden], .is-hidden { display: none !important; }
+#logout-btn[hidden] { display: none !important; visibility: hidden !important; }
+
+.admin-body {
+  min-height: 100vh;
+  background:
+    radial-gradient(800px 360px at 0% 0%, rgba(139,92,246,.22), transparent 55%),
+    radial-gradient(700px 320px at 100% 0%, rgba(236,72,153,.16), transparent 50%),
+    var(--bg);
+  color: var(--text);
+}
+.admin-wrap { width: min(920px, calc(100% - 2rem)); margin: 2rem auto 3rem; }
+.admin-header { display: flex; justify-content: space-between; gap: 1rem; align-items: start; margin-bottom: 1.25rem; }
+.admin-header h1 { margin: .6rem 0 .25rem; letter-spacing: -0.03em; font-family: var(--display); }
+.admin-header .brand { margin-bottom: .25rem; }
+.admin-card {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid var(--border); border-radius: 18px;
+  padding: 1.25rem; margin-bottom: 1rem; box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+.admin-card h2 { margin: 0 0 1rem; font-size: 1.15rem; font-family: var(--display); }
+.admin-card label { display: grid; gap: .35rem; margin-bottom: .9rem; font-weight: 600; font-size: .92rem; }
+.admin-card input[type="text"],
+.admin-card input[type="password"],
+.admin-card input[type="email"],
+.admin-card input[type="url"],
+.admin-card input[type="number"],
+.admin-card textarea {
+  width: 100%; border: 1px solid var(--border); border-radius: 12px;
+  padding: .7rem .85rem; font: inherit; background: var(--bg); color: var(--text);
+}
+.form-grid { display: grid; grid-templat --- TRUNCATED --- 7,866 chars

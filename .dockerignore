@@ -1,9 +1,0 @@
-src
-wrangler.jsonc
-fly.toml
-README.md
-Dockerfile
-.dockerignore
-.git
-.gitignore
-node_modules
