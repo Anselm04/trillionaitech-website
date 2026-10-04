@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /downloads/
 
-Sitemap: https://trillionaitech.com/index.html
+Sitemap: https://trillionaitech.com/sitemap.xml
