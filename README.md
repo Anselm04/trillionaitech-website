@@ -1,61 +1,61 @@
 # TrillionAI Tech website
 
-Static brand site for [trillionaitech.com](https://trillionaitech.com). Pure HTML, CSS, and a little JavaScript. Open `index.html` in a browser — no build step.
+Production source for **trillionaitech.com**.
 
-Trading name: **TrillionAI Tech** (not a limited company). Founder & CEO: Anselm Perkins. Platforms: [AppForge](https://appforge-unfurling-moon-9058.fly.dev) — a hosted generate-to-live web product: sign up, describe an idea, Generate, get a real live working app/game/agent/tool/software/website at a public Fly URL — and [TrillionAI Marketing](https://trillionai-marketing.fly.dev). The homepage also lists a Library of generated products you can open and subscribe to (not AppForge itself).
+The site is now a static digital-commerce storefront for TrillionAI Tech. It sells practical digital products while larger software products remain in development.
 
-## Preview locally
+## Current revenue products
+
+| Product | Price | Stripe payment link |
+| --- | ---: | --- |
+| AI Business Starter Kit | NZ$29 | https://buy.stripe.com/fZu6oIa1Xd6WbKPaClao80k |
+| 30-Day AI Content & Marketing Planner | NZ$19 | https://buy.stripe.com/3cIbJ23Dz5Eu8yDeSBao80l |
+| TrillionAI Digital Business Bundle | NZ$69 | https://buy.stripe.com/14AbJ22zvd6WeX139Tao80m |
+
+Stripe products and Payment Links are live-mode objects in the Trillionaitech Stripe account. Payment delivery currently uses Stripe's post-checkout redirect to the matching `/downloads/` page.
+
+## Important launch note
+
+The `/downloads/` pages are excluded from search indexing, but this first-release static delivery mechanism is not access-controlled. A buyer can share a download URL. Before higher sales volume, replace this with webhook-backed entitlement delivery or signed download links.
+
+## Local preview
 
 ```bash
-# Fastest: open the file
-open index.html
-
-# Or a tiny local server (correct MIME types, nicer for some browsers)
 python3 -m http.server 8080
-# then visit http://127.0.0.1:8080
 ```
 
-## Deploy — Cloudflare Workers (preferred)
+Then open http://127.0.0.1:8080.
 
-Worker name: `trillion-ai-tech-website`.
+## Deployment
 
-Requires the Cloudflare Wrangler CLI and a logged-in account (`npx wrangler login`). No secrets live in this repo.
+### Cloudflare Workers — preferred
+
+Worker: `trillion-ai-tech-website`
 
 ```bash
 npx wrangler deploy
 ```
 
-The worker in `src/index.ts` serves the static files via the `ASSETS` binding and blocks deploy config paths (`Dockerfile`, `wrangler.jsonc`, `src/`, and so on) from public requests.
+The Worker in `src/index.ts` serves the static assets.
 
-Custom domain: in the Cloudflare dashboard, attach `trillionaitech.com` (and `www` if you use it) to this worker.
+### Fly.io — fallback
 
-## Deploy — Fly.io (fallback)
-
-App name: `trillionaitech-web`. Nginx serves the same files from `/usr/share/nginx/html`.
-
-```bash
-fly launch --copy-config --no-deploy   # first time only, if the app does not exist
-fly deploy
-```
-
-Or, if the app already exists:
+App: `trillionaitech-web`
 
 ```bash
 fly deploy
 ```
 
-Do not put API tokens, Cloudflare credentials, or Fly tokens in this repository. Use `wrangler login` / `fly auth login` on the machine that deploys.
+## Main files
 
-## Files
+- `index.html` — revenue storefront
+- `styles.css` — responsive brand styling
+- `app.js` / `boot.js` — navigation and theme behavior
+- `privacy.html`, `terms.html`, `refunds.html`, `affiliate-disclosure.html` — legal/support pages
+- `free/` — free acquisition resources
+- `downloads/` — paid digital deliverables
+- `sitemap.xml` / `robots.txt` — search discovery controls
+- `src/index.ts` / `wrangler.jsonc` — Cloudflare Worker
+- `Dockerfile` / `nginx.conf` / `fly.toml` — Fly fallback
 
-| Path | Role |
-| --- | --- |
-| `index.html` | Homepage |
-| `styles.css` | Brand styles |
-| `app.js` | Nav + header behaviour |
-| `assets/logo.svg` | Full SVG wordmark |
-| `assets/mark.svg` / `favicon.svg` | Forge-plate mark |
-| `src/index.ts` | Cloudflare Worker |
-| `wrangler.jsonc` | Workers config |
-| `Dockerfile` + `nginx.conf` | Fly / container image |
-| `fly.toml` | Fly app config |
+Never commit Stripe secret keys, Cloudflare tokens, Fly tokens, or other credentials.
