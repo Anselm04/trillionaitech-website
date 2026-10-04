@@ -1,0 +1,23 @@
+{
+  "snapshot_date": "2026-10-04",
+  "domain": "trillionaitech.com",
+  "purpose": "Preserve the existing apps/product-library website for later restoration when TrillionAI apps are customer-ready.",
+  "observed_origin": {
+    "provider": "Fly.io",
+    "server": "Fly/6d530f8f2 (2026-09-29)",
+    "fly_app": "trillionaitech-web"
+  },
+  "public_resource_hashes_sha256": {
+    "index.html": "7e9bab4cbf63d2b36a37be047dc4dcf1cf218e436243ed787e8793597d6b03ec",
+    "styles.css": "081e918a3572bb6ba33621ff5e03ff7b53c0ebcb9eaedfbe3ee31701f0f96755",
+    "assets/hero-brand.png": "69e4d1cdbd5e1c9b17bfba4a0be4515ea592e54c59887eafaacd10f72f81797b",
+    "assets/logo-full.png": "69e4d1cdbd5e1c9b17bfba4a0be4515ea592e54c59887eafaacd10f72f81797b",
+    "assets/logo-mark.png": "b6bbac9c83efe1267bdcd4c50ca2c8e4e028612eb1c078804ac6446296d46aa2",
+    "i18n.js": "a6e385f7521f501be41d33db02beabf45c3c3d21c6a4ba6aa0455158bc90c6e6",
+    "site.js": "9dfc27f2d2b27aa56ceeeae3a301835d7c83208e042aef269cf66f9e76ca303b",
+    "home.js": "fcbc6cdc7cbd6a933404dc2372bc9f5ba0429cdc1ba141a0acb5410e77f831ab",
+    "locales/en.json": "60f57733ff9b3c27de0747cf19af91f8ff2c4055fa6eebebb95e0852e8e08a87",
+    "assets/favicon.svg": "25ac9bebeaa247061a42f889c2113e0999dce83ce368b16feb7079f529283e95",
+    "favicon.ico": "a3c672ddd6f0f3a98c02a070b7e58c2bdb5235f707372342b0b2c1252da09bf8"
+  }
+}
