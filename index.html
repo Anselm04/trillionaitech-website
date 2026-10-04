@@ -4,411 +4,232 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="boot.js"></script>
-  <title>TrillionAI Tech — sign up, generate a real live product</title>
-  <meta name="description" content="AppForge is a hosted generate-to-live web product. Sign up, describe an idea, Generate, and get a real live working app, game, agent, tool, software, or website at a public Fly URL. Founded by Anselm Perkins.">
+  <title>TrillionAI Tech — practical AI business tools and digital products</title>
+  <meta name="description" content="Practical AI business kits, content planners and digital resources from TrillionAI Tech. One-time purchases, instant access, built for people who want to turn ideas into action.">
   <meta name="theme-color" content="#07080b" id="theme-color-meta">
   <meta name="color-scheme" content="dark light" id="color-scheme-meta">
   <link rel="canonical" href="https://trillionaitech.com/">
-  <meta property="og:title" content="TrillionAI Tech">
-  <meta property="og:description" content="Sign up on AppForge. Describe an idea, Generate, and get a real live working product at a public Fly URL.">
+  <meta property="og:title" content="TrillionAI Tech — AI business tools that help you move">
+  <meta property="og:description" content="Digital products for planning, launching and marketing an AI-enabled business.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://trillionaitech.com/">
-  <meta property="og:image" content="https://trillionaitech.com/assets/mark.svg">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://trillionaitech.com/assets/logo.svg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20260903">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261004">
 </head>
 <body>
-  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
 
   <header class="site-header" id="top">
-    <div class="wrap">
-      <div class="brand-cluster">
-        <a class="brand" href="#top" aria-label="TrillionAI Tech home">
-          <img class="brand-mark" src="assets/mark.svg" width="36" height="36" alt="">
-          <span class="brand-name">
-            <strong>TrillionAI</strong>
-            <span>Tech</span>
-          </span>
-        </a>
-        <a class="brand-appforge" href="https://appforge-unfurling-moon-9058.fly.dev" aria-label="Open AppForge" data-i18n-aria="openAppForge">
-          <img src="appforge-logo.png" width="48" height="48" alt="AppForge">
-        </a>
-      </div>
+    <div class="wrap header-row">
+      <a class="brand" href="#top" aria-label="TrillionAI Tech home">
+        <img src="assets/mark.svg" width="38" height="38" alt="">
+        <span><strong>TrillionAI</strong><small>Tech</small></span>
+      </a>
       <nav class="nav" id="site-nav" aria-label="Primary">
-        <a href="#products" data-i18n="navProducts">Products</a>
-        <a href="#library" data-i18n="navLibrary">Library</a>
-        <a href="#appforge">AppForge</a>
-        <a href="#marketing" data-i18n="navMarketing">Marketing</a>
-        <a href="#founder" data-i18n="navFounder">Founder</a>
-        <a href="#contact" data-i18n="navContact">Contact</a>
-        <a class="nav-cta" href="https://appforge-unfurling-moon-9058.fly.dev" data-i18n="openAppForge">Open AppForge</a>
+        <a href="#shop">Shop</a>
+        <a href="#free">Free resources</a>
+        <a href="#learn">Learn</a>
+        <a href="#future">Apps &amp; software</a>
+        <a href="#about">About</a>
+        <a class="nav-cta" href="#shop">Start here</a>
       </nav>
       <div class="header-tools">
-        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to day theme">
-          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/>
-            <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.64 5.64l1.56 1.56M16.8 16.8l1.56 1.56M18.36 5.64l-1.56 1.56M7.2 16.8 5.64 18.36" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M15.2 3.6A8.4 8.4 0 1 0 20.4 14 7 7 0 0 1 15.2 3.6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/>
-          </svg>
-        </button>
-        <div class="lang-switch">
-          <label class="visually-hidden" for="lang-select" data-i18n="langLabel">Language</label>
-          <select id="lang-select" name="language" aria-label="Language">
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="fr">Français</option>
-            <option value="de">Deutsch</option>
-            <option value="pt">Português</option>
-            <option value="zh">中文</option>
-            <option value="ja">日本語</option>
-            <option value="ko">한국어</option>
-            <option value="ar">العربية</option>
-            <option value="hi">हिन्दी</option>
-          </select>
-        </div>
-        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
-          <span></span>
-        </button>
+        <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch theme">◐</button>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><span></span></button>
       </div>
     </div>
   </header>
 
   <main id="main">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap">
-        <p class="kicker" data-i18n="heroKicker">Hosted generate-to-live</p>
-        <h1 id="hero-title" data-i18n="heroTitle" data-i18n-html>Describe an idea.<br><em>Generate</em> a real live product.</h1>
-        <p class="lede" data-i18n="heroLede">AppForge is a hosted generate-to-live web product. Sign up or log in with email and password — email confirm and forgot password included. Describe an idea, Generate, and get a real live working app, game, agent, tool, software, or website at a public URL on Fly — not a mockup. TrillionAI Marketing remains a second live product.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="https://appforge-unfurling-moon-9058.fly.dev" data-i18n="signUpAppForge">Sign up on AppForge</a>
-          <a class="btn btn-ghost" href="https://trillionai-marketing.fly.dev" data-i18n="openMarketing">Open Marketing</a>
-        </div>
-        <dl class="hero-meta">
-          <div>
-            <dt data-i18n="metaLive">Live products</dt>
-            <dd>AppForge · Marketing</dd>
-          </div>
-          <div>
-            <dt data-i18n="metaFounder">Founder &amp; CEO</dt>
-            <dd>Anselm Perkins</dd>
-          </div>
-          <div>
-            <dt data-i18n="metaStudio">Studio</dt>
-            <dd>TrillionAI Tech</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <section class="live-products" id="products" aria-labelledby="products-title">
-      <div class="wrap">
-        <header class="section-head split-head">
-          <div>
-            <p class="kicker" data-i18n="productsKicker">Live products</p>
-            <h2 id="products-title" data-i18n="productsTitle">Two platforms. Both live.</h2>
-          </div>
-          <p data-i18n="productsIntro">Two live platforms. AppForge is the hosted generate-to-live web product: sign up, describe an idea, Generate, and get a real live working product at a public Fly URL. TrillionAI Marketing runs autonomous marketing. Generated titles you can use and subscribe to live in the library below — they are not AppForge itself.</p>
-        </header>
-
-        <div class="product-cards">
-          <article class="product-card reveal">
-            <p class="kicker" data-i18n="productKicker">Product</p>
-            <h3>AppForge</h3>
-            <p data-i18n="appforgeCardBody">Sign up. Describe an idea. Generate. You get a real live working app, game, agent, tool, software, or website at a public Fly URL — not a mockup.</p>
-            <p class="card-note" data-i18n="appforgeCardNote">Plans: Starter $49, Builder $149, Studio $399, Enterprise $1,499 per month. No checkout here.</p>
-            <a class="btn btn-primary" href="https://appforge-unfurling-moon-9058.fly.dev" data-i18n="openAppForge">Open AppForge</a>
-          </article>
-          <article class="product-card reveal" id="marketing-card">
-            <p class="kicker" data-i18n="productKicker">Product</p>
-            <h3>TrillionAI Marketing</h3>
-            <p data-i18n="marketingCardBody">Autonomous marketing across social, ads, and SEO. Campaigns that keep running after you look away.</p>
-            <p class="card-note" data-i18n="marketingCardNote">Plans live on the Marketing site — this page does not list them.</p>
-            <a class="btn btn-primary" href="https://trillionai-marketing.fly.dev" data-i18n="openMarketing">Open Marketing</a>
-          </article>
-        </div>
-      </div>
-    </section>
-
-
-    <section class="library" id="library" aria-labelledby="library-title">
-      <div class="wrap">
-        <header class="section-head split-head">
-          <div>
-            <p class="kicker" data-i18n="libraryKicker">Portfolio</p>
-            <h2 id="library-title" data-i18n="libraryTitle">Library. Generated, and live.</h2>
-          </div>
-          <p data-i18n="libraryIntro">The first generated products you can open and subscribe to. They are not AppForge itself — AppForge generated them. Subscribe is Stripe checkout. Open is the live product, hosted as its own Fly app.</p>
-        </header>
-
-        <div class="library-grid">
-          <article class="library-card reveal">
-            <p class="kicker" data-i18n="catApp">App</p>
-            <h3>Quick Tasks</h3>
-            <p data-i18n="quickTasksBody">Add tasks, mark them done. Saved on this device.</p>
-            <p class="price">$9 <span data-i18n="usdMonth">USD / month</span></p>
-            <div class="library-actions">
-              <a class="btn btn-ghost" href="https://trillionai-quick-tasks.fly.dev" data-i18n="open">Open</a>
-              <a class="btn btn-primary" href="https://buy.stripe.com/3cIbJ25LH4Aq8yD11Lao80e" data-i18n="subscribe">Subscribe</a>
-            </div>
-          </article>
-          <article class="library-card reveal">
-            <p class="kicker" data-i18n="catGame">Game</p>
-            <h3>Skyline Invaders</h3>
-            <p data-i18n="skylineInvadersBody">Pilot from the bottom. Shoot upward. Waves of invaders, bosses, and firepower upgrades. Free to play.</p>
-            <p class="price"><span data-i18n="freePlay">Free</span></p>
-            <div class="library-actions">
-              <a class="btn btn-primary" href="https://trillionai-skyline-invaders.fly.dev" data-i18n="open">Open</a>
-            </div>
-          </article>
-          <article class="library-card reveal">
-            <p class="kicker" data-i18n="catAgent">Agent</p>
-            <h3>Brief Agent</h3>
-            <p data-i18n="briefAgentBody">Ask a question. The agent replies from a product brief in your browser.</p>
-            <p class="price">$15 <span data-i18n="usdMonth">USD / month</span></p>
-            <div class="library-actions">
-              <a class="btn btn-ghost" href="https://trillionai-brief-agent.fly.dev" data-i18n="open">Open</a>
-              <a class="btn btn-primary" href="https://buy.stripe.com/7sY6oIca51oe3ej25Pao80g" data-i18n="subscribe">Subscribe</a>
-            </div>
-          </article>
-          <article class="library-card reveal">
-            <p class="kicker" data-i18n="catTool">Tool</p>
-            <h3>CaseCount</h3>
-            <p data-i18n="caseCountBody">Paste text. Counts update live. Convert case with one click.</p>
-            <p class="price">$5 <span data-i18n="usdMonth">USD / month</span></p>
-            <div class="library-actions">
-              <a class="btn btn-ghost" href="https://trillionai-casecount.fly.dev" data-i18n="open">Open</a>
-              <a class="btn btn-primary" href="https://buy.stripe.com/eVq6oI4HD8QGcOT6m5ao80h" data-i18n="subscribe">Subscribe</a>
-            </div>
-          </article>
-          <article class="library-card reveal">
-            <p class="kicker" data-i18n="catSoftware">Software</p>
-            <h3>Quick Notes</h3>
-            <p data-i18n="quickNotesBody">Create a note, save it, open it again. Local-only software workspace.</p>
-            <p class="price">$9 <span data-i18n="usdMonth">USD / month</span></p>
-            <div class="library-actions">
-              <a class="btn btn-ghost" href="https://trillionai-quick-notes.fly.dev" data-i18n="open">Open</a>
-              <a class="btn btn-primary" href="https://buy.stripe.com/fZucN60rn2sidSXaClao80i" data-i18n="subscribe">Subscribe</a>
-            </div>
-          </article>
-          <article class="library-card reveal">
-            <p class="kicker" data-i18n="catWebsite">Website</p>
-            <h3>Northstar Waitlist</h3>
-            <p data-i18n="northstarBody">A marketing landing site. Join the waitlist with your work email.</p>
-            <p class="price">$12 <span data-i18n="usdMonth">USD / month</span></p>
-            <div class="library-actions">
-              <a class="btn btn-ghost" href="https://trillionai-northstar.fly.dev" data-i18n="open">Open</a>
-              <a class="btn btn-primary" href="https://buy.stripe.com/7sYbJ2fmhaYOdSX39Tao80j" data-i18n="subscribe">Subscribe</a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="build" id="build" aria-labelledby="build-title">
-      <div class="wrap">
-        <header class="section-head split-head">
-          <div>
-            <p class="kicker">AppForge</p>
-            <h2 id="build-title" data-i18n="buildTitle">What AppForge generates.</h2>
-          </div>
-          <p data-i18n="buildIntro">AppForge is a hosted generate-to-live web product. Sign up, describe an idea, Generate, and it ships a real live working app, game, agent, tool, software, or website to a public Fly URL — not a mockup, and not a catalogue of separate shipped titles.</p>
-        </header>
-
-        <div class="cat-grid">
-          <article class="cat reveal">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect x="5" y="7" width="22" height="16" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M5 11h22" stroke="currentColor" stroke-width="1.4"/>
-              <circle cx="8.5" cy="9" r="0.7" fill="currentColor"/>
-              <circle cx="11.5" cy="9" r="0.7" fill="#6ec9d0"/>
-            </svg>
-            <h3 data-i18n="appsTitle">Apps</h3>
-            <p data-i18n="appsBody">Product-grade applications with real interfaces and real logic — the kind you hand to a user, not a slide.</p>
-          </article>
-          <article class="cat reveal">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M8 22 V12 l8-5 8 5 v10 l-8 5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="miter"/>
-              <path d="M16 7v10l8 5" stroke="#6ec9d0" stroke-width="1.2"/>
-            </svg>
-            <h3 data-i18n="gamesTitle">Games</h3>
-            <p data-i18n="gamesBody">Playable worlds and systems. If it does not run, it is not a game — and we do not ship the idea of one.</p>
-          </article>
-          <article class="cat reveal">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <circle cx="16" cy="16" r="9" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M16 10 v6 l4 3" stroke="#6ec9d0" stroke-width="1.4" stroke-linecap="square"/>
-            </svg>
-            <h3 data-i18n="agentsTitle">Agents</h3>
-            <p data-i18n="agentsBody">Software that acts: research, operations, and long-running work that keeps going after you look away.</p>
-          </article>
-          <article class="cat reveal">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M9 16 h14" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M16 9 v14" stroke="currentColor" stroke-width="1.4"/>
-              <rect x="13" y="13" width="6" height="6" stroke="#6ec9d0" stroke-width="1.3"/>
-            </svg>
-            <h3 data-i18n="toolsTitle">Tools</h3>
-            <p data-i18n="toolsBody">Focused instruments for a job that needs doing. Narrow on purpose. Sharp where it counts.</p>
-          </article>
-          <article class="cat reveal">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <rect x="7" y="8" width="18" height="16" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M11 12 h10 M11 16 h7 M11 20 h5" stroke="#6ec9d0" stroke-width="1.3"/>
-            </svg>
-            <h3 data-i18n="softwareTitle">Software</h3>
-            <p data-i18n="softwareBody">Systems and platforms built to last past the demo: the unglamorous backbone that actually has to work.</p>
-          </article>
-          <article class="cat reveal">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M6 24 L16 8 26 24" stroke="currentColor" stroke-width="1.4"/>
-              <path d="M11 24 h10" stroke="#6ec9d0" stroke-width="1.4"/>
-            </svg>
-            <h3 data-i18n="websitesTitle">Websites</h3>
-            <p data-i18n="websitesBody">Brand sites and web products with the finish of a studio — including the one you are on now.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="product" id="appforge" aria-labelledby="appforge-title">
-      <div class="wrap">
-        <div class="product-panel">
-          <p class="kicker" data-i18n="primaryProduct">Primary product</p>
-          <img class="product-logo" src="appforge-logo.png" width="96" height="96" alt="">
-          <h2 id="appforge-title">AppForge</h2>
-          <p class="product-intro" data-i18n="appforgeIntro">AppForge is a hosted generate-to-live web product at appforge-unfurling-moon-9058.fly.dev. Sign up or log in with email and password (email confirm and forgot password included). Describe an idea, Generate, and receive a real live working app, game, agent, tool, software, or website at a public URL on Fly — not a mockup. Plans: Starter $49, Builder $149, Studio $399, Enterprise $1,499 per month. Listed as studio copy — no checkout on this site.</p>
-
-          <div class="plans">
-            <article class="plan">
-              <div class="label" data-i18n="planStart">Start</div>
-              <h3 data-i18n="planStarter">Starter</h3>
-              <p class="price">$49 <span data-i18n="perMonth">per month</span></p>
-              <p data-i18n="starterBody">For a single product in motion. Enough generation to get a working application into the world.</p>
-            </article>
-            <article class="plan">
-              <div class="label" data-i18n="planShip">Ship</div>
-              <h3 data-i18n="planBuilder">Builder</h3>
-              <p class="price">$149 <span data-i18n="perMonth">per month</span></p>
-              <p data-i18n="builderBody">For people shipping more than one thing. Room to iterate without treating every build as a special occasion.</p>
-            </article>
-            <article class="plan featured">
-              <div class="label" data-i18n="planPractice">Practice</div>
-              <h3 data-i18n="planStudio">Studio</h3>
-              <p class="price">$399 <span data-i18n="perMonth">per month</span></p>
-              <p data-i18n="studioBody">For a full generation practice — the pace of a small studio that lives in the product every day.</p>
-            </article>
-            <article class="plan">
-              <div class="label" data-i18n="planOrg">Organisation</div>
-              <h3 data-i18n="planEnterprise">Enterprise</h3>
-              <p class="price">$1,499 <span data-i18n="perMonth">per month</span></p>
-              <p data-i18n="enterpriseBody">For organisations that need the lot, with room to grow. Talk to us if the work is larger than a plan.</p>
-            </article>
-          </div>
-
-          <p class="product-note" data-i18n="appforgeNote">Sign up or log in on AppForge to start. This page does not take payment.</p>
-          <div class="product-cta">
-            <a class="btn btn-primary" href="https://appforge-unfurling-moon-9058.fly.dev" data-i18n="signUpAppForge">Sign up on AppForge</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="product marketing-product" id="marketing" aria-labelledby="marketing-title">
-      <div class="wrap">
-        <div class="product-panel">
-          <p class="kicker" data-i18n="secondProduct">Second product</p>
-          <h2 id="marketing-title">TrillionAI Marketing</h2>
-          <p class="product-intro" data-i18n="marketingIntro">Autonomous marketing across social, ads, and SEO. TrillionAI Marketing is a live product — open it to run the work. Plans live on that site; they are not listed here.</p>
-          <p class="product-note" data-i18n="marketingNote">Open Marketing to start. This page does not take payment.</p>
-          <div class="product-cta">
-            <a class="btn btn-primary" href="https://trillionai-marketing.fly.dev" data-i18n="openMarketing">Open Marketing</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="founder" id="founder" aria-labelledby="founder-title">
-      <div class="wrap founder-grid">
-        <figure class="portrait">
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <defs>
-              <linearGradient id="pg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#e8d5a3"/>
-                <stop offset="100%" stop-color="#6ec9d0"/>
-              </linearGradient>
-            </defs>
-            <rect x="18" y="18" width="164" height="164" fill="none" stroke="url(#pg)" stroke-width="1"/>
-            <path d="M50 58 H150 M100 58 V148" fill="none" stroke="#c4a35a" stroke-width="8" stroke-linecap="square"/>
-            <path d="M100 68 V138" fill="none" stroke="#6ec9d0" stroke-width="2"/>
-            <text x="100" y="178" text-anchor="middle" fill="#9a9488" font-family="Georgia, serif" font-size="9" letter-spacing="3">AP</text>
-          </svg>
-          <figcaption data-i18n="portraitCap">Forge mark · founder lockup</figcaption>
-        </figure>
+    <section class="hero">
+      <div class="wrap hero-grid">
         <div>
-          <p class="kicker" data-i18n="peopleKicker">People</p>
-          <h2 id="founder-title">Anselm Perkins</h2>
-          <p class="role" data-i18n="roleFounder">Founder &amp; CEO</p>
-          <p data-i18n="founderP1">Anselm Perkins founded TrillionAI Tech to close the gap between describing software and having software. The studio’s wager is simple: generation should produce things that run.</p>
-          <p data-i18n="founderP2">He leads the company and the products. AppForge is a hosted generate-to-live web product: sign up, describe an idea, Generate, and get a real live working product at a public Fly URL. TrillionAI Marketing runs autonomous marketing across social, ads, and SEO.</p>
-          <p><a href="mailto:anselm@trillionaitech.com">anselm@trillionaitech.com</a></p>
+          <p class="eyebrow">AI BUSINESS TOOLKIT · DIGITAL PRODUCTS · ONE-TIME PURCHASES</p>
+          <h1>Turn a good idea into a <em>working plan.</em></h1>
+          <p class="lede">TrillionAI Tech creates practical digital tools for people building with AI. Start with a clear offer, a realistic launch plan and content you can actually publish — without waiting for complicated software to be ready.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="#shop">Explore the products</a>
+            <a class="btn btn-secondary" href="#free">Get a free resource</a>
+          </div>
+          <div class="trust-row">
+            <span>Secure Stripe checkout</span>
+            <span>Instant digital access</span>
+            <span>NZD pricing</span>
+          </div>
+        </div>
+        <aside class="hero-card">
+          <p class="eyebrow">START SIMPLE</p>
+          <h2>Three products. One goal.</h2>
+          <p>Help you move from idea → offer → content → launch with less guesswork.</p>
+          <ul class="checklist">
+            <li>Clarify what you are selling</li>
+            <li>Choose who it is for</li>
+            <li>Set a practical price</li>
+            <li>Create 30 days of marketing direction</li>
+            <li>Track what works and improve it</li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="shop">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">SHOP</p>
+            <h2>Digital products built for action.</h2>
+          </div>
+          <p>One-time purchases. No subscription required. You are redirected to your digital resource immediately after successful Stripe checkout.</p>
+        </div>
+
+        <div class="product-grid">
+          <article class="product-card">
+            <p class="tag">STARTER</p>
+            <h3>AI Business Starter Kit</h3>
+            <p>Build a stronger foundation before you spend months making the wrong thing.</p>
+            <ul>
+              <li>Idea clarity worksheet</li>
+              <li>Ideal customer profile</li>
+              <li>Offer and pricing builder</li>
+              <li>Competitor research prompts</li>
+              <li>Revenue target calculator</li>
+              <li>Launch checklist + 30-day plan</li>
+              <li>Reusable AI prompt library</li>
+            </ul>
+            <p class="price">NZ$29 <span>one time</span></p>
+            <a class="btn btn-primary full" href="https://buy.stripe.com/fZu6oIa1Xd6WbKPaClao80k">Buy the Starter Kit</a>
+          </article>
+
+          <article class="product-card">
+            <p class="tag">MARKETING</p>
+            <h3>30-Day AI Content &amp; Marketing Planner</h3>
+            <p>A month of structure for people who know they need to market, but do not want to stare at a blank page every day.</p>
+            <ul>
+              <li>30-day publishing calendar</li>
+              <li>Content pillars and audience focus</li>
+              <li>Hook and headline bank</li>
+              <li>CTA library</li>
+              <li>Short-form and Pinterest planning</li>
+              <li>Email campaign planner</li>
+              <li>Performance tracker + repurposing prompts</li>
+            </ul>
+            <p class="price">NZ$19 <span>one time</span></p>
+            <a class="btn btn-primary full" href="https://buy.stripe.com/3cIbJ23Dz5Eu8yDeSBao80l">Buy the Planner</a>
+          </article>
+
+          <article class="product-card featured">
+            <div class="best-value">BEST VALUE</div>
+            <p class="tag">BUNDLE</p>
+            <h3>TrillionAI Digital Business Bundle</h3>
+            <p>Everything in both products, plus bonus business resources to connect the pieces.</p>
+            <ul>
+              <li>AI Business Starter Kit</li>
+              <li>30-Day Content &amp; Marketing Planner</li>
+              <li>Launch readiness checklist</li>
+              <li>Affiliate opportunity tracker</li>
+              <li>Revenue + KPI dashboard template</li>
+              <li>Business AI prompt library</li>
+              <li>90-day growth roadmap</li>
+            </ul>
+            <p class="price">NZ$69 <span>one time</span></p>
+            <a class="btn btn-primary full" href="https://buy.stripe.com/14AbJ22zvd6WeX139Tao80m">Buy the Complete Bundle</a>
+          </article>
+        </div>
+        <p class="purchase-note">By purchasing you agree to our <a href="terms.html">Terms</a> and <a href="refunds.html">Digital Product &amp; Refund Policy</a>. Your rights under applicable consumer law are not limited.</p>
+      </div>
+    </section>
+
+    <section class="section alt" id="free">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow">FREE RESOURCE</p>
+          <h2>The 10-Minute AI Business Clarity Check.</h2>
+          <p>Use this before buying anything. It helps you test whether your idea has a clear customer, problem, outcome and next step.</p>
+          <a class="btn btn-secondary" href="free/ai-business-clarity-check.html">Open the free checklist</a>
+        </div>
+        <div class="mini-card">
+          <strong>Ask yourself:</strong>
+          <ol>
+            <li>Who has the problem?</li>
+            <li>What does the problem cost them?</li>
+            <li>What outcome are they willing to pay for?</li>
+            <li>Can I explain the offer in one sentence?</li>
+            <li>What is the smallest useful version I can sell?</li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="contact" id="contact" aria-labelledby="contact-title">
+    <section class="section" id="learn">
       <div class="wrap">
-        <header class="section-head">
-          <p class="kicker" data-i18n="contactKicker">Studio</p>
-          <h2 id="contact-title" data-i18n="contactTitle">Write to us.</h2>
-          <p data-i18n="contactIntro">New work, product help, or a direct line to the founder. These are live addresses — use them.</p>
-        </header>
-        <ul class="contact-list">
-          <li>
-            <a href="mailto:hello@trillionaitech.com">
-              <strong>hello@trillionaitech.com</strong>
-              <span data-i18n="helloRole">New work, press, and partnerships</span>
-            </a>
-          </li>
-          <li>
-            <a href="mailto:support@trillionaitech.com">
-              <strong>support@trillionaitech.com</strong>
-              <span data-i18n="supportRole">AppForge, Marketing, Library, and product help</span>
-            </a>
-          </li>
-        </ul>
-        <p class="direct"><span data-i18n="directFounder">Direct to the founder:</span> <a href="mailto:anselm@trillionaitech.com">anselm@trillionaitech.com</a></p>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">LEARN</p>
+            <h2>Useful guidance, not hype.</h2>
+          </div>
+          <p>Our learning section will focus on practical AI business building, digital products, content systems, automation and responsible use.</p>
+        </div>
+        <div class="article-grid">
+          <article><h3>How to choose a digital product people may actually buy</h3><p>Start with a painful, specific problem and a useful outcome — not the format.</p></article>
+          <article><h3>What AI should automate first in a small business</h3><p>Start with repetitive research, drafting, organisation and measurement before high-risk decisions.</p></article>
+          <article><h3>Why your first offer should be simple</h3><p>A clear promise and usable deliverable usually beats a giant bundle nobody understands.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="future">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow">APPS &amp; SOFTWARE</p>
+          <h2>Coming when they are genuinely customer-ready.</h2>
+          <p>TrillionAI Tech is still developing software and AI products. We are not rushing unfinished software into customers' hands. When AppForge, the marketing platform and future products pass production readiness, they can return here as part of the wider TrillionAI ecosystem.</p>
+        </div>
+        <div class="status-card">
+          <span>SOFTWARE STATUS</span>
+          <strong>In development</strong>
+          <p>Digital products are available now. Software launches only after testing and production readiness.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="about">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow">ABOUT TRILLIONAI TECH</p>
+          <h2>Build useful things. Make them understandable. Improve what works.</h2>
+          <p>TrillionAI Tech is an independent digital product and software studio founded by Anselm Perkins in New Zealand. The current focus is practical digital products and AI-assisted business systems, with larger software products continuing in development.</p>
+        </div>
+        <div class="contact-card">
+          <h3>Contact</h3>
+          <p><a href="mailto:hello@trillionaitech.com">hello@trillionaitech.com</a></p>
+          <p><a href="mailto:support@trillionaitech.com">support@trillionaitech.com</a></p>
+          <p class="muted">For product support, include the email address used at checkout.</p>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
+  <footer>
+    <div class="wrap footer-grid">
       <div>
-        <div class="footer-brand">
-          <img src="assets/mark.svg" width="28" height="28" alt="">
-          <span>TrillionAI Tech</span>
-        </div>
-        <p class="fine" data-i18n="footerFine">Trading name of the studio — not a limited company. Platforms: AppForge, a hosted generate-to-live web product, and TrillionAI Marketing. Library of generated products listed above.</p>
+        <div class="footer-brand"><img src="assets/mark.svg" width="28" height="28" alt=""><strong>TrillionAI Tech</strong></div>
+        <p>Practical AI business tools and digital products.</p>
       </div>
-      <div>
-        <div class="footer-mail">
-          <a href="mailto:hello@trillionaitech.com">hello@trillionaitech.com</a>
-          <a href="mailto:support@trillionaitech.com">support@trillionaitech.com</a>
-        </div>
-        <p class="fine" style="margin:0.7rem 0 0">
-          <a href="mailto:anselm@trillionaitech.com">anselm@trillionaitech.com</a>
-          · <span data-i18n="copyright">© 2026 TrillionAI Tech</span>
-        </p>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms</a>
+        <a href="refunds.html">Refunds</a>
+        <a href="affiliate-disclosure.html">Affiliate disclosure</a>
       </div>
     </div>
+    <div class="wrap fine">© 2026 TrillionAI Tech. Published by Anselm Perkins.</div>
   </footer>
 
-  <script src="app.js?v=20260903" defer></script>
+  <script src="app.js?v=20261004" defer></script>
 </body>
 </html>
