@@ -10,6 +10,7 @@ const BLOCKED: RegExp[] = [
   /^\/README\.md$/i,
   /^\/nginx\.conf$/i,
   /^\/\.dockerignore$/i,
+  /^\/\.gitignore$/i,
 ];
 
 const SECURITY: Record<string, string> = {
@@ -32,8 +33,14 @@ export default {
 
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
+
     for (const [key, value] of Object.entries(SECURITY)) {
       headers.set(key, value);
+    }
+
+    if (url.pathname.startsWith("/downloads/")) {
+      headers.set("cache-control", "private, no-store, max-age=0");
+      headers.set("x-robots-tag", "noindex, nofollow, noarchive");
     }
 
     return new Response(asset.body, {
