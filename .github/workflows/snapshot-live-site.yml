@@ -1,0 +1,72 @@
+name: Snapshot live trillionaitech.com
+
+on:
+  push:
+    paths:
+      - ".github/workflows/snapshot-live-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Capture live public site
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/trillion-live
+          mkdir -p /tmp/trillion-live/assets /tmp/trillion-live/locales /tmp/trillion-live/api
+
+          curl -fsSL https://trillionaitech.com/ -o /tmp/trillion-live/index.html
+          curl -fsSL 'https://trillionaitech.com/styles.css?v=20260911phonfix' -o /tmp/trillion-live/styles.css
+          curl -fsSL 'https://trillionaitech.com/i18n.js?v=20260911phonfix' -o /tmp/trillion-live/i18n.js
+          curl -fsSL 'https://trillionaitech.com/site.js?v=20260911tiers' -o /tmp/trillion-live/site.js
+          curl -fsSL 'https://trillionaitech.com/home.js?v=20260911tiers' -o /tmp/trillion-live/home.js
+          curl -fsSL 'https://trillionaitech.com/assets/hero-brand.png?v=20260911fullbleed' -o /tmp/trillion-live/assets/hero-brand.png
+          curl -fsSL 'https://trillionaitech.com/assets/logo-full.png?v=20260911tiers' -o /tmp/trillion-live/assets/logo-full.png
+          curl -fsSL 'https://trillionaitech.com/assets/logo-mark.png?v=20260911tiers' -o /tmp/trillion-live/assets/logo-mark.png
+          curl -fsSL 'https://trillionaitech.com/assets/favicon.svg?v=20260911tiers' -o /tmp/trillion-live/assets/favicon.svg
+          curl -fsSL 'https://trillionaitech.com/assets/apple-touch-icon.png?v=20260911tiers' -o /tmp/trillion-live/assets/apple-touch-icon.png || true
+          curl -fsSL 'https://trillionaitech.com/favicon.ico?v=20260911tiers' -o /tmp/trillion-live/favicon.ico
+          curl -fsSL https://trillionaitech.com/locales/en.json -o /tmp/trillion-live/locales/en.json
+          curl -fsSL https://trillionaitech.com/api/products -o /tmp/trillion-live/api/products.json
+          curl -fsSL https://trillionaitech.com/robots.txt -o /tmp/trillion-live/robots.txt
+          curl -fsSL https://trillionaitech.com/sitemap.xml -o /tmp/trillion-live/sitemap.xml || true
+
+          for route in privacy terms products; do
+            mkdir -p "/tmp/trillion-live/$route"
+            curl -fsSL "https://trillionaitech.com/$route" -o "/tmp/trillion-live/$route/index.html"
+          done
+
+          cat > /tmp/trillion-live/SNAPSHOT.md <<'EOF'
+          # TrillionAI Tech live-site snapshot
+
+          Captured directly from https://trillionaitech.com on 2026-10-04 before the digital-commerce repurpose.
+
+          This branch is an archive of the public website and its public static assets. It is intended as a rollback/reuse source when TrillionAI apps and software are ready to be advertised again.
+
+          The live production host at capture time was Fly.io.
+          EOF
+
+          find /tmp/trillion-live -type f -maxdepth 4 -print | sort
+
+      - name: Publish archive branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan archive/live-trillionaitech-2026-10-04
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -a /tmp/trillion-live/. .
+          git add -A
+          git commit -m "archive: snapshot live trillionaitech.com before commerce repurpose"
+          git push --force origin archive/live-trillionaitech-2026-10-04
