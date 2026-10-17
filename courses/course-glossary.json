@@ -1,0 +1,442 @@
+{
+  "target customer": {
+    "simple": "The group of people you are trying to help first.",
+    "beginner": "A target customer is not everyone who might ever buy. It is the first clearly defined group whose problem, language, buying situation and needs you are studying so you can build and test something relevant.",
+    "practical": "Write the role or type of person, the situation they are in, the problem they face, and the trigger that makes the problem important now. Use that description when recruiting interviews, writing offers and choosing marketing channels.",
+    "expert": "Treat the target customer as a testable segment hypothesis. Useful segmentation can combine role, context, behaviour, urgency, willingness/ability to pay and channel reachability. A segment is valuable only if it changes product, message, channel, pricing or sales decisions.",
+    "example": "Self-employed residential electricians who prepare quotes at night after site visits is more useful than small businesses.",
+    "confuse": "Do not confuse a target customer with a broad demographic such as adults aged 25–54. Demographics can describe people without explaining the buying situation."
+  },
+  "buying trigger": {
+    "simple": "The thing that makes someone say, ‘I need to deal with this now.’",
+    "beginner": "A buying trigger is an event or change that turns a background problem into an urgent one, such as a deadline, breakdown, new customer, new law, new job, lost sale or rising cost.",
+    "practical": "Ask customers what happened just before they started looking for a solution. Record repeated triggers and use them to time outreach, onboarding and messages.",
+    "expert": "Triggers are useful because intent is often event-driven. Strong trigger evidence can improve segmentation and channel timing, but correlation does not prove a trigger causes purchase. Validate against actual behaviour.",
+    "example": "A tradesperson starts looking for quoting software after losing a job because a quote took three days.",
+    "confuse": "Do not confuse a trigger with the underlying problem. The problem may exist for months; the trigger makes action more urgent."
+  },
+  "alternative": {
+    "simple": "What the customer does instead of using your idea.",
+    "beginner": "An alternative can be a competitor, spreadsheet, manual process, employee, agency, free tool or doing nothing. Customers compare your offer with whatever they already do.",
+    "practical": "List at least five realistic alternatives and record price, effort, strengths, weaknesses and switching difficulty. This tells you what your offer must beat or simplify.",
+    "expert": "The true competitive set is defined by the job the customer is trying to complete, not by product category. Substitute solutions often matter more than direct competitors.",
+    "example": "For an invoicing app, alternatives could include Xero, a Word template, handwritten invoices and an accountant.",
+    "confuse": "Do not assume alternative means direct competitor. Doing nothing can be the strongest alternative."
+  },
+  "direct evidence": {
+    "simple": "Information you got straight from the people who have the problem.",
+    "beginner": "Direct evidence includes interviews, observed behaviour, support conversations, proposals, orders and other information collected from relevant customers rather than guessed from your own opinion.",
+    "practical": "Keep the customer’s words and observed facts separate from your interpretation. Record date, source, context and what happened.",
+    "expert": "Direct evidence still has bias. Sampling, interviewer effects and self-report error matter. Prefer behaviour and commercial commitment when deciding whether demand is strong enough to invest further.",
+    "example": "Five target customers independently describe spending two hours every Friday reconciling records.",
+    "confuse": "Do not confuse direct evidence with proof that your specific product will sell. It may prove the problem only."
+  },
+  "behavioural evidence": {
+    "simple": "Proof that someone actually did something, not just said they would.",
+    "beginner": "Behavioural evidence is a meaningful action such as joining a waitlist, booking a call, starting checkout, uploading data, completing a trial task or changing an existing process.",
+    "practical": "Define the action before the test, count it, and compare it with the number of relevant people who had the chance to act.",
+    "expert": "Behaviour is stronger than stated intent but still needs context. Friction, incentives, audience quality and novelty can distort the result. Use a funnel and qualitative follow-up to locate the reason behind behaviour.",
+    "example": "Twelve of forty qualified prospects visit the pricing page and five begin checkout.",
+    "confuse": "Do not treat likes or impressions as strong behavioural evidence of purchase intent unless the goal being tested is specifically engagement."
+  },
+  "commercial evidence": {
+    "simple": "Evidence involving a real buying decision.",
+    "beginner": "Commercial evidence includes payment, a signed proposal, paid pilot, deposit, purchase order or another serious commitment that has a real cost to the buyer.",
+    "practical": "Record the exact offer, price, audience, date and outcome so you know what was actually tested.",
+    "expert": "Commercial evidence is stronger when the transaction resembles the future business model. Heavy discounts, friends-and-family sales or custom work may not generalise to a scalable offer.",
+    "example": "Three target customers each pay NZ$49 for the same defined pilot.",
+    "confuse": "Do not confuse one purchase with proven product-market fit. It is one strong data point."
+  },
+  "scope": {
+    "simple": "The line around what you will do and what you will not do.",
+    "beginner": "Scope describes the exact deliverables, limits, customer responsibilities, timing and support included in an offer or project.",
+    "practical": "Write inclusions and exclusions beside the promise. Test whether another person interprets the offer the same way you do.",
+    "expert": "Scope is a risk-control mechanism. Ambiguous scope creates margin erosion, support overload, disputes and uncontrolled change. Version scope when requirements materially change.",
+    "example": "Includes one setup call and one review; excludes ongoing content creation and legal advice.",
+    "confuse": "Do not confuse scope with features. Scope includes boundaries, responsibilities and service limits as well as deliverables."
+  },
+  "mechanism": {
+    "simple": "How the thing gets the job done.",
+    "beginner": "The mechanism is the process or method that turns the customer’s inputs into the promised output or improvement.",
+    "practical": "Describe the main steps from input to output without marketing language. If a customer cannot understand the process at a high level, your promise may be too vague.",
+    "expert": "A mechanism should be specific enough to test and operate. Distinguish causal mechanism from branding language; measure whether each stage contributes to the intended outcome.",
+    "example": "Site notes are converted into a structured draft, the tradesperson checks pricing, then a branded quote is generated.",
+    "confuse": "Do not confuse mechanism with a slogan such as ‘AI-powered growth engine.’"
+  },
+  "mvp": {
+    "simple": "The smallest useful version you can test for real.",
+    "beginner": "MVP means minimum viable product. It is a version with enough value and reliability to test the core customer problem without building every possible feature.",
+    "practical": "Keep only the capabilities needed to complete the core job safely. Define what the test must prove before adding more.",
+    "expert": "An MVP is an experiment vehicle, not permission to ship something unsafe or misleading. Viability includes usability, compliance and sufficient quality for the chosen test context.",
+    "example": "A manual quoting service with a template may test demand before building a full app.",
+    "confuse": "Do not confuse minimum with low quality. Remove unnecessary scope, not essential reliability."
+  },
+  "variable cost": {
+    "simple": "A cost that grows when you make another sale.",
+    "beginner": "Variable costs are costs caused directly by serving one more customer or transaction, such as payment fees, per-use software, shipping or delivery labour.",
+    "practical": "List each per-sale cost and calculate the total at expected usage. Use current provider pricing where possible.",
+    "expert": "Some costs are step-variable or usage-sensitive rather than perfectly linear. Model realistic bands and worst-case support/usage scenarios when margins are tight.",
+    "example": "If each sale creates a NZ$2 payment fee and NZ$3 fulfilment cost, variable cost is at least NZ$5 per sale.",
+    "confuse": "Do not confuse variable cost with monthly fixed subscriptions that stay the same at zero sales."
+  },
+  "fixed cost": {
+    "simple": "A cost you pay even if nobody buys today.",
+    "beginner": "Fixed costs are expenses that do not change directly with each individual sale over the period being analysed, such as a base software plan, rent or recurring service fee.",
+    "practical": "List monthly fixed costs separately from per-sale costs so break-even calculations use the right numbers.",
+    "expert": "Fixed is always relative to a time period and capacity range. Costs can become step-fixed when growth requires another employee, server tier or premises.",
+    "example": "A NZ$30 monthly website subscription remains NZ$30 whether you make zero or ten sales that month.",
+    "confuse": "Do not assume a cost is permanently fixed at all scales."
+  },
+  "contribution": {
+    "simple": "The money left from a sale after the costs caused by that sale are removed.",
+    "beginner": "Contribution per sale equals selling price minus variable cost per sale. The remaining amount contributes toward fixed costs and then profit.",
+    "practical": "Calculate contribution for each product or tier before using revenue as a success measure.",
+    "expert": "Contribution analysis is useful for unit economics, but it is not net profit. Include all relevant variable costs and model support/usage sensitivity.",
+    "example": "NZ$60 price minus NZ$10 variable cost gives NZ$50 contribution.",
+    "confuse": "Do not confuse contribution with profit. Fixed costs, tax and other expenses still remain."
+  },
+  "contribution margin": {
+    "simple": "The percentage of each sale left after variable costs.",
+    "beginner": "Contribution margin is contribution divided by selling price, usually shown as a percentage.",
+    "practical": "Use it to compare products with different prices and to see how sensitive the business is to variable cost changes.",
+    "expert": "Margin percentage can hide absolute contribution, capacity constraints and customer-acquisition costs. Use it alongside dollars per sale and operational load.",
+    "example": "NZ$50 contribution on a NZ$100 sale equals a 50% contribution margin.",
+    "confuse": "Do not confuse margin with markup. They use different denominators."
+  },
+  "sensitivity analysis": {
+    "simple": "Changing one number to see what happens to the result.",
+    "beginner": "Sensitivity analysis tests how an outcome changes when assumptions such as price, support time, conversion rate or cost change.",
+    "practical": "Change one assumption at a time first. Record low, base and high cases and identify which assumptions have the biggest effect.",
+    "expert": "One-way sensitivity is easy to interpret; scenario and probabilistic analysis can model interacting uncertainty. Avoid presenting a precise forecast when the input assumptions are weak.",
+    "example": "Increase support time by 25% and see whether contribution is still acceptable.",
+    "confuse": "Do not confuse sensitivity analysis with predicting what will definitely happen."
+  },
+  "gst": {
+    "simple": "A tax added to many things sold in New Zealand.",
+    "beginner": "GST means Goods and Services Tax. Whether you must register, charge it and file returns depends on current Inland Revenue rules and your circumstances.",
+    "practical": "Check current IRD guidance before pricing or invoicing. Record whether you are registered and make sure customer-facing prices are displayed consistently with applicable requirements.",
+    "expert": "GST treatment can vary by transaction type, customer location and registration status. Cross-border digital supplies and mixed activities can require specialist advice.",
+    "example": "A seller approaching the current registration threshold should verify the rule with IRD rather than relying on an old blog post.",
+    "confuse": "Do not confuse GST collected from customers with business income you can freely keep."
+  },
+  "nzbn": {
+    "simple": "A number that helps identify a New Zealand business.",
+    "beginner": "NZBN means New Zealand Business Number. It provides a consistent identifier that businesses and government services can use.",
+    "practical": "Use official NZBN/Companies Office guidance to check whether you have or need one for your structure and activity.",
+    "expert": "An NZBN is an identifier, not a substitute for legal structure, tax registration, licensing or contractual obligations.",
+    "example": "A company can use its NZBN when sharing business details with suppliers.",
+    "confuse": "Do not confuse an NZBN with an IRD number or company number."
+  },
+  "mfa": {
+    "simple": "A second lock on your account.",
+    "beginner": "Multi-factor authentication requires another proof of identity in addition to a password, such as an authenticator code or security key.",
+    "practical": "Turn MFA on for email, domain, payment, cloud, accounting and government accounts. Store recovery codes securely.",
+    "expert": "Prefer phishing-resistant methods such as hardware security keys where supported. SMS is usually better than password-only but can be weaker than app- or key-based methods.",
+    "example": "Logging into a payment account requires both the password and a code from an authenticator app.",
+    "confuse": "Do not confuse MFA with using two passwords. The factors should be meaningfully different."
+  },
+  "personal information": {
+    "simple": "Information that can tell you who a person is.",
+    "beginner": "Personal information is information about an identifiable person. Names, email addresses, phone numbers, account data and combinations of details can qualify.",
+    "practical": "Collect only what you need, document why, restrict access, protect storage and delete it according to an appropriate retention plan.",
+    "expert": "Identifiability depends on context and combinations of data. Privacy obligations can cover collection, purpose, access, disclosure, storage, correction, retention and breach handling.",
+    "example": "A customer email address linked to order history is personal information.",
+    "confuse": "Do not assume removing a name always makes data anonymous."
+  },
+  "checkout": {
+    "simple": "The place where the customer pays.",
+    "beginner": "Checkout is the part of the buying process where the customer confirms the purchase, provides required details and completes payment.",
+    "practical": "Use a reputable payment provider, show the correct product and total price, test success/cancel paths and confirm fulfilment happens after successful payment.",
+    "expert": "Checkout quality includes security, tax/price presentation, authentication requirements, failure handling, fraud controls, idempotent payment processing and reconciliation.",
+    "example": "A Stripe-hosted checkout collects card details while your website receives confirmation of successful payment.",
+    "confuse": "Do not confuse the sales page with checkout. The sales page explains; checkout completes the transaction."
+  },
+  "fulfilment": {
+    "simple": "Giving the customer what they paid for.",
+    "beginner": "Fulfilment is the process that delivers the product or service after a valid order, such as sending a download, activating an account or scheduling a service.",
+    "practical": "Define the trigger, delivery action, confirmation, support path and what happens if delivery fails.",
+    "expert": "Reliable fulfilment needs idempotency, audit logs, retries, entitlement checks and reconciliation between payment and delivery state where automation is involved.",
+    "example": "After payment succeeds, the buyer receives an email containing their protected course link.",
+    "confuse": "Do not confuse payment success with fulfilment success. Both must be verified."
+  },
+  "cta": {
+    "simple": "The thing you ask someone to do next.",
+    "beginner": "CTA means call to action. It is a clear next step such as buy, book, reply, download, start a trial or read more.",
+    "practical": "Give a content item one primary CTA that matches the audience’s readiness and make sure the destination works.",
+    "expert": "CTA performance depends on intent, message continuity, friction and destination quality. Measure the full path rather than optimising click rate alone.",
+    "example": "Book a 20-minute fit call is a CTA.",
+    "confuse": "Do not confuse a CTA with the whole marketing objective. It is one requested action."
+  },
+  "content pillar": {
+    "simple": "A main topic you talk about again and again.",
+    "beginner": "A content pillar is a recurring subject area tied to customer needs, questions and your offer. It helps you create consistent useful content without random posting.",
+    "practical": "Choose four to six pillars, connect each to a customer question and business purpose, then create several angles under each.",
+    "expert": "A pillar is a planning taxonomy, not a performance strategy by itself. Review whether each pillar contributes to meaningful audience and business outcomes.",
+    "example": "For a bookkeeping service, tax basics and record keeping can be separate pillars.",
+    "confuse": "Do not confuse pillars with formats such as video, reel or carousel."
+  },
+  "hook": {
+    "simple": "The first bit that makes someone want to keep reading or watching.",
+    "beginner": "A hook is the opening that earns attention by making relevance, curiosity, value or stakes clear.",
+    "practical": "Write the hook after identifying the audience problem. Test whether it accurately represents the content rather than using clickbait.",
+    "expert": "Hooks affect attention but can also distort audience quality. Optimise for qualified attention and message continuity, not raw views.",
+    "example": "Three mistakes that make a first invoice harder to get paid is a specific hook.",
+    "confuse": "Do not confuse a hook with an unsupported sensational claim."
+  },
+  "proof": {
+    "simple": "Something real that shows a claim is true.",
+    "beginner": "Proof is evidence supporting what you say, such as a demonstration, source, measurement, verified testimonial or documented process result.",
+    "practical": "Map every strong claim to the evidence that supports it. Remove or qualify claims that have no adequate support.",
+    "expert": "Evidence strength depends on relevance, sample quality, controls, recency and whether the proof actually supports the precise claim being made.",
+    "example": "A live demonstration that the workflow completes in under ten minutes supports a speed claim better than saying ‘fast’ with no test.",
+    "confuse": "Do not confuse confidence, popularity or a polished testimonial with independent proof."
+  },
+  "objection": {
+    "simple": "A reason someone is not ready to buy.",
+    "beginner": "An objection is a concern about fit, price, trust, timing, effort, risk or another factor that prevents a buyer from moving forward.",
+    "practical": "Record real objections, classify them, answer with facts and evidence, and accept when the correct answer is that the product is not a fit.",
+    "expert": "Objections are diagnostic data. Repeated objections can indicate segmentation, offer, positioning, proof, pricing or product problems rather than a need for stronger persuasion.",
+    "example": "I need ongoing support, but this package includes only one review.",
+    "confuse": "Do not assume every objection should be ‘overcome.’ Some should disqualify the sale."
+  },
+  "owned media": {
+    "simple": "A way to reach your audience that you control more directly.",
+    "beginner": "Owned media includes channels such as your email list or website where access is less dependent on a social platform deciding who sees your content.",
+    "practical": "Build consented contact methods and keep accurate subscriber/customer records while respecting privacy and unsubscribe requirements.",
+    "expert": "Owned does not mean risk-free or fully controlled. Email deliverability, hosting and providers still create dependencies; maintain backups and portability.",
+    "example": "A consented email newsletter is more owned than a social-media follower list.",
+    "confuse": "Do not confuse owned media with ownership of a person’s data or unlimited permission to contact them."
+  },
+  "platform analytics": {
+    "simple": "Numbers a website or app gives you about what people did there.",
+    "beginner": "Platform analytics are metrics supplied by the service you publish or advertise on, such as impressions, clicks, watch time or engagement.",
+    "practical": "Record the metric definition and use business-relevant actions alongside platform metrics.",
+    "expert": "Definitions, attribution windows and counting rules differ by platform. Avoid comparing numbers across platforms as if they are measured identically.",
+    "example": "LinkedIn may report impressions and clicks for a post.",
+    "confuse": "Do not assume a platform metric automatically equals revenue or customer intent."
+  },
+  "repurpose": {
+    "simple": "Use one good idea again in a different useful shape.",
+    "beginner": "Repurposing adapts a core idea into another format, length or channel while keeping the useful substance.",
+    "practical": "Start with one strong source asset, then create channel-specific derivatives with their own context and CTA.",
+    "expert": "Effective repurposing preserves message integrity while adapting to audience intent and platform constraints. Blind duplication can reduce relevance and create fatigue.",
+    "example": "A detailed guide becomes an email summary, checklist and short FAQ video.",
+    "confuse": "Do not confuse repurposing with copying the same text everywhere."
+  },
+  "source grounding": {
+    "simple": "Checking that facts come from something real you can point to.",
+    "beginner": "Source grounding means tying factual statements to trustworthy evidence instead of relying on memory or an AI-generated answer.",
+    "practical": "Use current primary or authoritative sources for laws, pricing, technical behaviour and other time-sensitive claims. Keep URLs and verification dates.",
+    "expert": "Grounding quality depends on source authority, recency, scope and whether the cited material actually entails the claim. A citation alone does not make a claim correct.",
+    "example": "A GST threshold claim should be checked against current IRD guidance.",
+    "confuse": "Do not confuse a source existing with the source supporting your exact statement."
+  },
+  "editorial qa": {
+    "simple": "A final check before you publish.",
+    "beginner": "Editorial quality assurance checks accuracy, clarity, tone, evidence, permissions, privacy and whether the final content says what you intended.",
+    "practical": "Use a repeatable checklist and require source verification for factual or regulated claims before publication.",
+    "expert": "For higher-risk content, separate drafting and approval roles, retain evidence and version history, and define escalation criteria.",
+    "example": "Before publishing a tax post, verify the IRD source, dates, wording and disclaimer context.",
+    "confuse": "Do not confuse proofreading with full editorial QA. Spelling is only one part."
+  },
+  "consent": {
+    "simple": "Permission from someone to do a specific thing.",
+    "beginner": "Consent means a person has agreed to a particular use or communication in a way that satisfies the applicable rules and context.",
+    "practical": "Record how and when marketing permission was obtained, what the person was told, and provide a working way to withdraw where required.",
+    "expert": "Consent standards vary by law and purpose. It can be invalid if bundled, unclear, coerced or used outside the original scope; verify jurisdiction-specific requirements.",
+    "example": "A person ticks an unticked box asking to receive product updates and the system records the date.",
+    "confuse": "Do not assume having someone’s email address automatically means you have permission to market to them."
+  },
+  "unsubscribe": {
+    "simple": "A way for someone to say ‘stop sending me these messages.’",
+    "beginner": "An unsubscribe mechanism lets recipients stop future commercial messages and should be clear and functional where required.",
+    "practical": "Test the link with a real test address and confirm the person is suppressed from future relevant sends.",
+    "expert": "Operational compliance requires propagation across lists, automations and integrated systems, not merely displaying a link.",
+    "example": "Clicking unsubscribe changes the subscriber status and prevents the next campaign from sending.",
+    "confuse": "Do not confuse hiding a preference page with actually stopping sends."
+  },
+  "ctr": {
+    "simple": "The percentage of people who clicked after having a chance to see something.",
+    "beginner": "CTR means click-through rate. It is usually clicks divided by impressions, views or delivered messages, depending on the system’s definition.",
+    "practical": "Write down the numerator and denominator before calculating. Compare like with like.",
+    "expert": "CTR is an intermediate metric. High CTR can still produce poor business outcomes if targeting, message continuity or landing-page quality is weak.",
+    "example": "50 clicks from 1,000 impressions is a 5% CTR using impressions as the denominator.",
+    "confuse": "Do not compare CTR values from systems that use different definitions without checking the denominator."
+  },
+  "conversion": {
+    "simple": "When someone completes the action you wanted them to complete.",
+    "beginner": "A conversion is completion of a defined action such as purchase, booking, registration or download.",
+    "practical": "Define the conversion event before measuring and ensure tracking actually fires when the event completes.",
+    "expert": "Conversion rate depends on denominator choice, attribution, eligibility and funnel stage. Use event definitions and raw counts alongside percentages.",
+    "example": "Two purchases from forty qualified landing-page visitors is a 5% visitor-to-purchase conversion rate.",
+    "confuse": "Do not call every click a conversion unless click is explicitly the target action."
+  },
+  "qualified lead": {
+    "simple": "A possible customer who actually fits what you sell.",
+    "beginner": "A qualified lead meets predefined fit criteria such as customer type, need, timing, budget or authority rather than being any person who provides contact details.",
+    "practical": "Define qualification criteria before counting leads as meaningful pipeline.",
+    "expert": "Qualification can be marketing-, sales- or product-led. Criteria should correlate with successful customer outcomes and be reviewed for bias and false negatives.",
+    "example": "A NZ retailer actively seeking inventory automation this quarter may be qualified for a relevant B2B service.",
+    "confuse": "Do not treat every follower or email subscriber as a qualified lead."
+  },
+  "sop": {
+    "simple": "A written recipe for doing a job the same good way each time.",
+    "beginner": "SOP means standard operating procedure. It documents the steps, inputs, outputs, checks, responsibilities and exceptions for a repeatable process.",
+    "practical": "Write observable actions, name the owner, define what ‘done’ looks like and include failure/escalation steps.",
+    "expert": "An SOP should be versioned, auditable and linked to controls where risk is material. Overly rigid SOPs can become stale; review them after process or system changes.",
+    "example": "A weekly content SOP defines research, draft, fact check, approval, publish and logging steps.",
+    "confuse": "Do not confuse an SOP with a vague goal such as ‘do marketing every Monday.’"
+  },
+  "outcome": {
+    "simple": "What is different or better at the end.",
+    "beginner": "An outcome is the observable state the customer or learner wants to reach, rather than the feature or activity used to get there.",
+    "practical": "Describe the before state, after state and how you would recognise the change.",
+    "expert": "Outcomes can be leading, intermediate or final. Separate controllable implementation outcomes from market or commercial outcomes influenced by external factors.",
+    "example": "A complete client-ready proposal draft exists in under 30 minutes is an observable outcome.",
+    "confuse": "Do not confuse an outcome with an activity such as ‘use AI.’"
+  },
+  "trigger": {
+    "simple": "The event that starts something.",
+    "beginner": "In automation, a trigger is the event that tells a workflow to begin, such as receiving a form submission, payment event or scheduled time.",
+    "practical": "Define exactly what event starts the workflow and what data the trigger supplies.",
+    "expert": "Triggers can be polling-, event- or schedule-based. Reliability depends on delivery guarantees, duplicate handling, ordering, authentication and replay behaviour.",
+    "example": "A successful Stripe checkout event starts a customer fulfilment workflow.",
+    "confuse": "Do not confuse a trigger with an action performed after the workflow starts."
+  },
+  "input": {
+    "simple": "The information a process receives to work with.",
+    "beginner": "Inputs are the data, files, settings or user choices a process needs before it can produce an output.",
+    "practical": "List required fields, allowed formats, defaults and validation rules before automating.",
+    "expert": "Treat all external input as untrusted. Validate type, length, format, authorization and business rules at trust boundaries.",
+    "example": "Customer email, product ID and payment status can be inputs to a fulfilment workflow.",
+    "confuse": "Do not confuse receiving data with trusting that it is correct or authorised."
+  },
+  "condition": {
+    "simple": "A rule that decides which path to take.",
+    "beginner": "A condition checks whether something is true before the workflow continues down a particular branch.",
+    "practical": "Write the rule in plain language first, then implement it with explicit values and an else/failure path.",
+    "expert": "Complex conditions can hide business logic. Use deterministic rules, handle null/unknown states and test boundary values.",
+    "example": "If payment status equals paid, deliver the course; otherwise do not grant access.",
+    "confuse": "Do not treat missing data as automatically false unless that behaviour is intentionally designed."
+  },
+  "webhook": {
+    "simple": "A message one system sends another system when something happens.",
+    "beginner": "A webhook is an HTTP request sent to a URL when an event occurs so another system can react without constantly checking for changes.",
+    "practical": "Create the receiving URL, inspect the event payload, verify authenticity, process only expected events and return the appropriate response.",
+    "expert": "Production webhook handling needs signature validation, replay protection, idempotency, queueing/retries, observability and tolerance for duplicate or out-of-order delivery.",
+    "example": "Stripe sends a checkout.session.completed event to your server after a successful checkout.",
+    "confuse": "Do not confuse a webhook with an API request your system initiates. A webhook is typically pushed to you."
+  },
+  "api": {
+    "simple": "A set of rules that lets two pieces of software talk to each other.",
+    "beginner": "API means application programming interface. It defines what requests another program can make, what data it must send and what response it can expect.",
+    "practical": "Read the current documentation, identify the endpoint, authentication method, required inputs, response fields, limits and errors before integrating.",
+    "expert": "API design involves contracts, versioning, schemas, rate limits, idempotency, pagination, consistency, authorization and backwards compatibility.",
+    "example": "Your app asks a payment provider API for the status of a payment and receives structured data back.",
+    "confuse": "Do not confuse an API with the graphical website humans click through."
+  },
+  "api key": {
+    "simple": "A secret code software may use to prove which account is making a request.",
+    "beginner": "An API key is a credential issued by a service to identify or authenticate API requests. It often grants access to billable or private capabilities.",
+    "practical": "Store keys in secret/environment configuration, never in public source code, rotate exposed keys and grant the narrowest permissions available.",
+    "expert": "API keys are bearer credentials in many systems. Prefer scoped short-lived credentials where available and monitor usage for abuse.",
+    "example": "A server reads a payment-provider secret key from its protected environment rather than hard-coding it in JavaScript sent to a browser.",
+    "confuse": "Do not confuse a public/publishable key with a secret server key."
+  },
+  "environment variable": {
+    "simple": "A setting kept outside the main program so the program can read it when it runs.",
+    "beginner": "Environment variables commonly store configuration such as API URLs, feature settings and secret references without hard-coding them into source files.",
+    "practical": "Create separate values for development, test and production. Document the variable name and purpose without committing the secret value.",
+    "expert": "Environment variables are configuration, not automatically a secure secret store. Access controls, logging, process inspection and deployment-platform behaviour still matter.",
+    "example": "PAYMENT_SECRET_KEY is configured in the hosting platform and read by the backend at runtime.",
+    "confuse": "Do not put a secret in a frontend environment variable that gets bundled into public browser code."
+  },
+  "backend": {
+    "simple": "The hidden part of an app that does the behind-the-scenes work.",
+    "beginner": "The backend is server-side software that can process business rules, access databases, protect secrets and communicate with external services.",
+    "practical": "Use the backend for operations that require trusted credentials, authorization checks, data persistence or server-side integrations.",
+    "expert": "Backend architecture includes service boundaries, data consistency, scaling, queues, caching, observability, security controls and failure recovery.",
+    "example": "A Node.js service verifies a payment webhook and records an order in the database.",
+    "confuse": "Do not put secret-key operations in frontend code just because the frontend can make network requests."
+  },
+  "frontend": {
+    "simple": "The part of an app the person can see and touch.",
+    "beginner": "The frontend is the user interface running in a browser or app. It displays information, collects user input and communicates with trusted backend services.",
+    "practical": "Keep sensitive secrets out of frontend code and validate important permissions on the backend even if the frontend hides buttons.",
+    "expert": "Frontend architecture includes state management, accessibility, rendering, caching, network resilience, client security and performance trade-offs.",
+    "example": "A checkout button and customer dashboard are frontend features.",
+    "confuse": "Do not assume hiding something in the frontend prevents an attacker from calling the backend directly."
+  },
+  "authentication": {
+    "simple": "Checking who you are.",
+    "beginner": "Authentication verifies identity, for example by password, passkey, social login or another trusted credential.",
+    "practical": "Use proven identity systems, secure session handling and MFA where risk warrants it.",
+    "expert": "Authentication security includes credential lifecycle, phishing resistance, session binding, token expiry, account recovery and anomaly detection.",
+    "example": "A customer signs in with email and passkey.",
+    "confuse": "Do not confuse authentication with authorization. Knowing who someone is does not decide what they may do."
+  },
+  "authorization": {
+    "simple": "Checking what you are allowed to do.",
+    "beginner": "Authorization decides whether an authenticated user can access a particular resource or perform an action.",
+    "practical": "Check authorization on the backend for every protected operation using ownership, role or policy rules.",
+    "expert": "Prefer least privilege and deny by default. Model horizontal and vertical privilege escalation risks and test object-level authorization.",
+    "example": "A customer may view their own invoice but not another customer’s invoice.",
+    "confuse": "Do not confuse a successful login with permission to access every record."
+  },
+  "idempotency": {
+    "simple": "Doing the same request twice should not accidentally do the job twice.",
+    "beginner": "Idempotency prevents duplicate processing when the same event or request is retried, which is common in payments and webhooks.",
+    "practical": "Store a unique event or request identifier and refuse or safely reuse the result when that identifier has already been processed.",
+    "expert": "True idempotency requires atomic state changes and carefully defined keys, scope and retention. Race conditions can still produce duplicates without transactional protection.",
+    "example": "The same payment webhook arrives twice but only one order is created.",
+    "confuse": "Do not confuse retries with duplicates being harmless automatically."
+  },
+  "retry": {
+    "simple": "Try again after something temporary goes wrong.",
+    "beginner": "A retry repeats a failed operation when the failure may be temporary, such as a timeout or unavailable service.",
+    "practical": "Retry only appropriate failures, wait between attempts, cap the number of attempts and make the operation idempotent.",
+    "expert": "Use exponential backoff and jitter for distributed systems, respect provider guidance and route persistent failures to a dead-letter/manual-review path.",
+    "example": "An email API timeout is retried after a delay, but an invalid email address is not retried forever.",
+    "confuse": "Do not retry permanent validation or authorization errors as if they were temporary outages."
+  },
+  "logging": {
+    "simple": "A record of what the system did and what happened.",
+    "beginner": "Logs help you understand events, errors and workflow history so failures can be diagnosed.",
+    "practical": "Record timestamps, event IDs, safe context and outcomes. Avoid passwords, secret keys and unnecessary personal data.",
+    "expert": "Production logging needs structured fields, correlation IDs, retention, access controls, redaction, alerting and a distinction between logs, metrics and traces.",
+    "example": "A fulfilment log records order ID, payment event ID, delivery result and timestamp.",
+    "confuse": "Do not confuse more logs with better observability if the logs cannot connect a failure across steps."
+  },
+  "human review": {
+    "simple": "A person checks something before the system is allowed to finish an important job.",
+    "beginner": "Human review is a deliberate checkpoint where a person validates an output or decision that is too risky, subjective or uncertain to automate fully.",
+    "practical": "Define what must be reviewed, who can approve, what evidence they see and what happens if they reject it.",
+    "expert": "Use review where expected error cost exceeds automation benefit. Measure reviewer consistency, queue delays and whether automation bias causes humans to rubber-stamp outputs.",
+    "example": "AI drafts a legal-sensitive customer response, but a trained person approves it before sending.",
+    "confuse": "Do not call a process ‘human reviewed’ if the reviewer has no realistic time or information to detect errors."
+  },
+  "crm": {
+    "simple": "A system for keeping track of customers and sales conversations.",
+    "beginner": "CRM means customer relationship management. A CRM stores contact details, interactions, sales stages, tasks and other information used to manage customer relationships.",
+    "practical": "Define the minimum fields and sales stages you need before automating CRM updates. Keep permissions and data quality under control.",
+    "expert": "A CRM is a system of record only if processes enforce consistent identifiers, lifecycle stages, ownership, deduplication and integration rules.",
+    "example": "A lead moves from new enquiry to qualified to proposal sent to won/lost.",
+    "confuse": "Do not confuse buying CRM software with having a functioning sales process."
+  },
+  "funnel": {
+    "simple": "The steps people move through from first finding you to becoming a customer.",
+    "beginner": "A funnel is a model of stages such as awareness, visit, enquiry, checkout and purchase. It helps locate where people stop progressing.",
+    "practical": "Define each stage with an observable event, count entrants and completions, then investigate the earliest weak stage.",
+    "expert": "Real journeys are not always linear. Use funnels as diagnostic models, not as proof of causation; segment by source, audience and intent when enough data exists.",
+    "example": "100 landing-page visitors → 20 checkout starts → 8 purchases.",
+    "confuse": "Do not assume every person follows the same sequence."
+  },
+  "offer": {
+    "simple": "Exactly what someone gets, for what price, and under what rules.",
+    "beginner": "An offer combines the customer, promised outcome, deliverables, scope, price, timing, support and important conditions into something a buyer can evaluate.",
+    "practical": "Write the offer so a reasonable buyer can explain what is included and excluded before paying.",
+    "expert": "Offer design integrates value proposition, economics, risk allocation, segmentation, fulfilment capacity and evidence. Packaging changes can alter perceived and actual value without changing the underlying product.",
+    "example": "NZ$249 includes one setup session, template pack and one review within 14 days; ongoing support is excluded.",
+    "confuse": "Do not confuse an offer with a vague product name or a list of features."
+  }
+}
