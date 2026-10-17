@@ -4,7 +4,7 @@
   const root = document.getElementById('course-root');
   if (!c || !root) return;
 
-  const esc = (v='') => String(v).replace(/[&<>\"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[ch]));
+  const esc = (v='') => String(v).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
   const arr = v => Array.isArray(v) ? v : (v ? [v] : []);
   const list = (items, cls='') => `<ul class="${cls}">${arr(items).map(x=>`<li>${x}</li>`).join('')}</ul>`;
   const ol = items => `<ol>${arr(items).map(x=>`<li>${x}</li>`).join('')}</ol>`;
