@@ -30,64 +30,30 @@
 ---
 
 ### Task 1: Shared deep-learning renderer
-**Files:**
-- Create: `courses/course-workbook-enhancer.js`
-- Create: `courses/course-book-print.css`
-
-**Interfaces:**
-- Consumes: `window.TRILLIONAI_COURSE`, `window.TRILLIONAI_DEPTH`, rendered `.course-module` elements.
-- Produces: module deep-dive lessons and print-safe course-book sections.
-
-- [ ] Add validation that depth module count equals course module count.
-- [ ] Render beginner explanation, practical model, expert notes, instructor demonstration, guided practice, independent practice, answer guide and misconceptions for every module.
-- [ ] Add a course-level learning outcomes page and learner self-assessment.
-- [ ] Add A4 print rules with intentional module/major-section page breaks and normal internal flow.
-- [ ] Verify syntax with `node --check`.
+- [x] Add validation that depth module count equals course module count.
+- [x] Render beginner explanation, practical model, expert notes, instructor demonstration, guided practice, independent practice, answer guide and misconceptions for every module.
+- [x] Add a course-level learning outcomes page and learner self-assessment.
+- [x] Add A4 print rules with intentional module/major-section page breaks and normal internal flow.
+- [ ] Verify syntax with executable `node --check` (GitHub runner currently fails before executing; independent runner still required).
 
 ### Task 2: Eight course-specific depth packs
-**Files:**
-- Create: `courses/depth/starter-depth.js`
-- Create: `courses/depth/content-planner-depth.js`
-- Create: `courses/depth/offer-pricing-depth.js`
-- Create: `courses/depth/automation-audit-depth.js`
-- Create: `courses/depth/digital-launch-depth.js`
-- Create: `courses/depth/90day-growth-depth.js`
-- Create: `courses/depth/prompt-systems-depth.js`
-- Create: `courses/depth/bundle-depth.js`
-
-**Interfaces:**
-- Produces: `window.TRILLIONAI_DEPTH` with one substantive entry for each module.
-
-- [ ] Write measurable course-level learning outcomes.
-- [ ] Write every module's beginner explanation and plain analogy.
-- [ ] Add practical and expert detail with real failure modes/trade-offs.
-- [ ] Add a complete instructor demonstration with concrete values/decisions.
-- [ ] Add guided and independent exercises plus model answer/check rubric.
-- [ ] Add misconceptions and corrective explanations.
-- [ ] Verify all depth files parse with Node VM.
+- [x] Write measurable course-level learning outcomes.
+- [x] Write every module's beginner explanation and plain analogy.
+- [x] Add practical and expert detail with real failure modes/trade-offs.
+- [x] Add a complete instructor demonstration with concrete values/decisions.
+- [x] Add guided and independent exercises plus model answer/check rubric.
+- [x] Add misconceptions and corrective explanations.
+- [ ] Verify all depth files parse with Node VM (runner unavailable; executable verification pending).
 
 ### Task 3: Customer delivery wiring
-**Files:**
-- Modify: all eight `downloads/r/*.html` paid delivery pages.
-
-**Interfaces:**
-- Loads the matching depth pack, existing course renderer, workbook enhancer and print stylesheet.
-
-- [ ] Add matching depth pack script to each protected page.
-- [ ] Add `course-book-print.css`.
-- [ ] Add `course-workbook-enhancer.js` after the renderer.
-- [ ] Preserve `noindex,nofollow`, prices, protected paths and existing specialist-course links.
+- [x] Add matching depth pack script to each protected page.
+- [x] Add `course-book-print.css`.
+- [x] Add `course-workbook-enhancer.js` after the renderer.
+- [x] Preserve `noindex,nofollow`, prices, protected paths and existing specialist-course links.
 
 ### Task 4: Release QA
-**Files:**
-- Modify: `.github/workflows/validate-paid-courses.yml`
-- Modify: `courses/COURSE_COMPLETION_LEDGER.md`
-
-**Interfaces:**
-- CI loads each base course and depth pack and validates module alignment and minimum educational substance.
-
-- [ ] Fail if any course has fewer depth entries than modules.
-- [ ] Fail if any depth entry lacks simple/beginner/practical/expert teaching, demonstration, guided practice, independent practice, answers and misconceptions.
-- [ ] Fail if customer pages omit the matching depth pack/enhancer/print CSS.
-- [ ] Keep ledger IN REBUILD until CI and customer-facing print review are actually complete.
-- [ ] Run/inspect CI; do not merge while substantive validation is red.
+- [x] Fail if any course has fewer depth entries than modules.
+- [x] Fail if any depth entry lacks simple/beginner/practical/expert teaching, demonstration, guided practice, independent practice, answers and misconceptions.
+- [x] Fail if customer pages omit the matching depth pack/enhancer/print CSS.
+- [x] Keep ledger IN REBUILD until CI and customer-facing print review are actually complete.
+- [ ] Run/inspect executable validation; do not merge while substantive validation is unproven. GitHub Actions currently fails before runner startup, and Vercel preview-project creation is denied (403).
