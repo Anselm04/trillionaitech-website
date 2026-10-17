@@ -42,4 +42,4 @@ The implementation is built but not yet labelled complete in the completion ledg
 
 ## Branch hygiene
 
-A temporary QA placeholder file was accidentally created while switching connector actions and was removed immediately on the same QA branch. It was never present on `main` or the production site.
+A temporary QA placeholder file was accidentally created while switching connector actions and was removed immediately on the same QA branch. It was never present on `main` or the production site. The final PR changed-file list contains only the intended 26 course, QA and protected-delivery files.
