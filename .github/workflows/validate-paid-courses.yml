@@ -1,0 +1,93 @@
+name: Validate paid courses
+
+on:
+  push:
+    branches: [main, feat/full-paid-courses]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate course syntax, completeness and delivery wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check courses/course-renderer.js
+          for f in courses/*-course.js; do node --check "$f"; done
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+
+          const courseFiles = [
+            'courses/starter-course.js',
+            'courses/content-planner-course.js',
+            'courses/offer-pricing-course.js',
+            'courses/automation-audit-course.js',
+            'courses/digital-launch-course.js',
+            'courses/90day-growth-course.js',
+            'courses/prompt-systems-course.js',
+            'courses/bundle-course.js',
+          ];
+
+          const courseRequired = [
+            'name','price','verifiedDate','promise','finishedOutput','limitations','forWho','notFor',
+            'prerequisites','tools','architecture','architectureExplanation','modules','workedExample','resources',
+            'ai','failures','finalProject','acceptance','completion','plan','references','dependencies'
+          ];
+          const moduleRequired = [
+            'title','objective','finished','why','concepts','terminology','prerequisites','tools','steps','example',
+            'exercise','expected','verification','pass','fail','mistakes','troubleshooting','security','costs',
+            'alternatives','checklist','next'
+          ];
+
+          for (const file of courseFiles) {
+            const sandbox = { window: {} };
+            vm.runInNewContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
+            const c = sandbox.window.TRILLIONAI_COURSE;
+            if (!c) throw new Error(`${file}: TRILLIONAI_COURSE missing`);
+            for (const key of courseRequired) {
+              if (c[key] == null || (Array.isArray(c[key]) && c[key].length === 0)) throw new Error(`${file}: missing ${key}`);
+            }
+            if (c.modules.length < 8) throw new Error(`${file}: expected at least 8 substantive modules, got ${c.modules.length}`);
+            c.modules.forEach((m, i) => {
+              for (const key of moduleRequired) {
+                if (m[key] == null || (Array.isArray(m[key]) && m[key].length === 0)) throw new Error(`${file} module ${i + 1}: missing ${key}`);
+              }
+              if (!Array.isArray(m.steps) || m.steps.length < 5) throw new Error(`${file} module ${i + 1}: needs at least 5 build steps`);
+              if (!Array.isArray(m.pass) || m.pass.length < 2) throw new Error(`${file} module ${i + 1}: incomplete pass gate`);
+            });
+            if (!Array.isArray(c.acceptance) || c.acceptance.length < 5) throw new Error(`${file}: acceptance test too small`);
+            if (!Array.isArray(c.failures) || c.failures.length < 3) throw new Error(`${file}: failure library too small`);
+            console.log(`PASS course: ${c.name}`);
+          }
+
+          const wiring = {
+            'downloads/r/7f9c2a4e8b61-starter.html': 'starter-course.js',
+            'downloads/r/2d6e1c9b73af-planner.html': 'content-planner-course.js',
+            'downloads/r/4c8d72a19e34-offer-pricing.html': 'offer-pricing-course.js',
+            'downloads/r/91b6f0e3a247-automation-audit.html': 'automation-audit-course.js',
+            'downloads/r/63ad9e7c4f12-digital-launch.html': 'digital-launch-course.js',
+            'downloads/r/c2719ab84d55-90day-growth.html': '90day-growth-course.js',
+            'downloads/r/e5f49c20b713-prompt-systems.html': 'prompt-systems-course.js',
+            'downloads/r/a84d39f62c17-bundle.html': 'bundle-course.js',
+          };
+          for (const [page, course] of Object.entries(wiring)) {
+            const html = fs.readFileSync(page, 'utf8');
+            if (!html.includes(`/courses/${course}`)) throw new Error(`${page}: missing ${course}`);
+            if (!html.includes('/courses/course-renderer.js')) throw new Error(`${page}: missing course renderer`);
+            if (!html.includes('/courses/course.css')) throw new Error(`${page}: missing course stylesheet`);
+            if (!html.includes('noindex,nofollow')) throw new Error(`${page}: protected course should remain noindex,nofollow`);
+          }
+          console.log('PASS: all 8 paid delivery pages wired to full courses');
+          NODE
