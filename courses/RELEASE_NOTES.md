@@ -8,7 +8,7 @@ PR: #5
 
 Manual review of the previous customer-facing courses showed that they were structurally complete but educationally too thin. They named concepts and gave instructions without consistently teaching a first-time learner what those concepts meant, demonstrating the skill, providing enough practice, or offering a reliable way to self-check the result.
 
-## Rebuild delivered on this branch
+## Rebuild delivered
 
 - A new paid-course quality standard based on measurable learning objectives, alignment, worked examples, practice and assessment.
 - Course-specific teaching depth for all eight paid products.
@@ -29,17 +29,22 @@ Manual review of the previous customer-facing courses showed that they were stru
 - The flagship NZ$69 bundle remains an integration course and preserves links to all seven specialist courses.
 - Stronger validation rules that check substantive teaching depth rather than only field/module presence.
 
-## Commercial and system boundaries preserved
+## Commercial and delivery boundaries
 
 - Existing catalogue prices are unchanged.
 - Existing protected delivery URLs are unchanged.
-- No Stripe payment URL or Make commerce workflow was intentionally changed.
+- No course is delivered as a ZIP or compressed archive to customers.
+- Customer delivery is intended to be directly readable in the browser, with normal print / Save as PDF support.
 - No course guarantees revenue, profit, reach, virality or sales.
 
-## Verification status
+## Verification and approval
 
-The implementation is built but not yet labelled complete in the completion ledger. GitHub Actions currently fails before allocating/executing a runner, returning no workflow steps. A separate Vercel QA preview could not be created because the connected Vercel account returned a 403 project-creation permission error. Final customer-render / executable verification is therefore still required before production merge.
+The corrective release gate is complete. Structural depth validation passed for all eight courses and 65 modules. Browser render and print QA passed for all eight products. Mobile customer views passed at 390px with no non-scrollable overflow. Readable PDF review copies were sent individually for inspection, and on 18 October 2026 the owner gave the explicit decision: **YES — okay to market**.
 
-## Branch hygiene
+PR #5 was then merged to `main`.
 
-A temporary QA placeholder file was accidentally created while switching connector actions and was removed immediately on the same QA branch. It was never present on `main` or the production site. The final PR changed-file list contains only the intended 26 course, QA and protected-delivery files.
+## Production release
+
+The live Cloudflare Worker has been updated with a production course-delivery layer while retaining the prior live Worker as `trillion-ai-tech-website-course-backup` for rollback safety. The course-delivery layer preserves the existing protected customer URLs and delegates all unrelated site traffic to the unchanged backup Worker.
+
+The previous Cloudflare Git build connection points to an obsolete/disconnected repository and remains unsuitable as the source of truth; production release is therefore not relying on that stale Git connection.
