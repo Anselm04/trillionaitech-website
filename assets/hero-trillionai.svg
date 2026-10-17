@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="TrillionAI Tech futuristic global AI business graphic">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#030615"/><stop offset=".55" stop-color="#071436"/><stop offset="1" stop-color="#16052f"/></linearGradient>
+  <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#23f4ff"/><stop offset=".36" stop-color="#0b7cff"/><stop offset=".7" stop-color="#7c38ff"/><stop offset="1" stop-color="#ff31d2"/></linearGradient>
+  <radialGradient id="globe"><stop stop-color="#1b85ff" stop-opacity=".55"/><stop offset=".58" stop-color="#0b2a8c" stop-opacity=".8"/><stop offset="1" stop-color="#050b24"/></radialGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="24"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1260" cy="145" r="340" fill="#6a24ff" opacity=".16" filter="url(#soft)"/>
+<circle cx="1120" cy="245" r="255" fill="url(#globe)" stroke="url(#neon)" stroke-width="4"/>
+<ellipse cx="1120" cy="245" rx="270" ry="78" fill="none" stroke="#ff40d8" stroke-width="2" opacity=".72" transform="rotate(-18 1120 245)"/>
+<ellipse cx="1120" cy="245" rx="270" ry="93" fill="none" stroke="#2bf3ff" stroke-width="2" opacity=".58" transform="rotate(22 1120 245)"/>
+<ellipse cx="1120" cy="245" rx="118" ry="255" fill="none" stroke="#238dff" stroke-width="2" opacity=".48" transform="rotate(13 1120 245)"/>
+<g fill="#6eefff" opacity=".85" filter="url(#glow)">
+  <circle cx="938" cy="134" r="5"/><circle cx="1021" cy="88" r="4"/><circle cx="1170" cy="92" r="5"/><circle cx="1295" cy="156" r="5"/><circle cx="1210" cy="282" r="4"/><circle cx="1048" cy="330" r="5"/><circle cx="1336" cy="300" r="4"/>
+</g>
+<g stroke="#548dff" stroke-width="1.5" opacity=".55"><path d="M938 134L1021 88L1170 92L1295 156L1210 282L1048 330L938 134" fill="none"/><path d="M1021 88L1210 282M1170 92L1048 330M938 134L1295 156"/></g>
+<g opacity=".98">
+  <rect x="930" y="470" width="44" height="165" rx="5" fill="#0c70ff"/><rect x="982" y="430" width="38" height="205" rx="5" fill="#21dfff"/><rect x="1034" y="388" width="52" height="247" rx="5" fill="#7663ff"/><rect x="1102" y="342" width="42" height="293" rx="5" fill="#ff4ed7"/><rect x="1163" y="415" width="48" height="220" rx="5" fill="#0ec9ff"/><rect x="1230" y="318" width="56" height="317" rx="5" fill="#214bff"/><rect x="1304" y="258" width="62" height="377" rx="5" fill="#18e1ff"/><rect x="1381" y="365" width="45" height="270" rx="5" fill="#a03cff"/><rect x="1441" y="214" width="70" height="421" rx="5" fill="#315bff"/>
+</g>
+<g fill="#ffffff" opacity=".45"><rect x="938" y="485" width="28" height="3"/><rect x="990" y="448" width="22" height="3"/><rect x="1044" y="408" width="30" height="3"/><rect x="1110" y="360" width="25" height="3"/><rect x="1240" y="337" width="35" height="3"/><rect x="1316" y="278" width="38" height="3"/><rect x="1455" y="236" width="42" height="3"/></g>
+<path d="M650 740C890 680 1110 690 1555 540" fill="none" stroke="#1be7ff" stroke-width="15" opacity=".72" filter="url(#glow)"/>
+<path d="M650 770C900 710 1140 720 1580 560" fill="none" stroke="#ff32dc" stroke-width="12" opacity=".72" filter="url(#glow)"/>
+<path d="M520 820C890 720 1200 790 1600 590" fill="none" stroke="#6e58ff" stroke-width="8" opacity=".62"/>
+<path d="M810 630C980 590 1160 520 1440 430" fill="none" stroke="#8dffff" stroke-width="5" filter="url(#glow)"/>
+<g fill="#9bdfff" opacity=".58"><circle cx="874" cy="614" r="7"/><circle cx="1000" cy="570" r="7"/><circle cx="1124" cy="528" r="7"/><circle cx="1262" cy="486" r="7"/><circle cx="1385" cy="446" r="7"/></g>
+<g opacity=".36" fill="none" stroke="url(#neon)" stroke-width="2"><path d="M0 640C180 570 340 700 560 625S840 560 930 600"/><path d="M0 675C220 620 300 760 570 670S760 620 910 655"/><path d="M0 712C205 658 330 800 570 714S780 670 930 710"/></g>
+<g transform="translate(86 155)">
+  <path d="M18 12h220c18 0 27 19 17 33l-22 31c-5 7-13 11-22 11H115l-43 59H24c-12 0-18-14-11-23l29-39h162l10-16H18c-10 0-18-8-18-18S8 12 18 12z" fill="url(#neon)" filter="url(#glow)"/>
+  <path d="M113 87h86l-51 67v80c0 15-12 27-27 27H78c-12 0-19-14-12-24l34-54v-68c0-14 6-24 13-28z" fill="url(#neon)"/>
+</g>
+<text x="335" y="322" fill="white" font-family="Arial,Helvetica,sans-serif" font-size="106" font-weight="800" letter-spacing="-6">Trillion</text>
+<text x="720" y="322" fill="url(#neon)" font-family="Arial,Helvetica,sans-serif" font-size="106" font-weight="900" letter-spacing="-6">AI</text>
+<text x="850" y="322" fill="#d7e5ff" font-family="Arial,Helvetica,sans-serif" font-size="106" font-weight="800" letter-spacing="-6">Tech</text>
+<path d="M328 352h590" stroke="url(#neon)" stroke-width="3" opacity=".7" filter="url(#glow)"/>
+</svg>
