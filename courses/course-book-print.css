@@ -1,0 +1,23 @@
+.deep-learning-block{margin:26px 0 34px}.deep-card{margin:18px 0;padding:22px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(255,255,255,.035)}.deep-card h3{margin-top:0}.depth-level{margin:14px 0;padding:14px 16px;border-left:4px solid rgba(255,255,255,.18)}.depth-level.simple{background:rgba(79,209,197,.07)}.depth-level.expert{background:rgba(168,85,247,.07)}.demonstration{border-color:rgba(168,85,247,.45)}.guided{border-color:rgba(79,209,197,.45)}.independent{border-color:rgba(245,158,11,.45)}.answer-key{border-color:rgba(34,197,94,.45)}.misconception{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.09)}.misconception:last-child{border-bottom:0}.answer-item{margin:14px 0;padding:14px;background:rgba(255,255,255,.035);border-radius:12px}.answer-item h4{margin:0 0 8px}.workbook-writing{margin-top:16px}.writing-lines{min-height:130px;background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,rgba(128,128,128,.28) 28px);border:1px dashed rgba(255,255,255,.2);border-radius:10px;margin-top:10px}.writing-lines.tall{min-height:220px}.writing-lines.extra-tall{min-height:340px}.course-outcomes,.final-self-review{padding:18px 0}.course-workbook-ready .course-module{scroll-margin-top:20px}
+
+@page{size:A4;margin:16mm 15mm 18mm}
+@media print{
+  html,body{background:#fff!important;color:#111!important;font-family:Arial,Helvetica,sans-serif!important;font-size:10.5pt;line-height:1.48}
+  .course-shell{max-width:none!important;padding:0!important;margin:0!important}
+  .course-cover{min-height:245mm;display:flex;flex-direction:column;justify-content:center;page-break-after:always;break-after:page}
+  .front-matter,.course-outcomes,.toc-page{page-break-after:always;break-after:page}
+  .course-module{page-break-before:always;break-before:page;border-top:0!important;padding-top:0!important;margin-top:0!important}
+  .book-section,.final-self-review{page-break-before:always;break-before:page}
+  .deep-learning-block,.deep-card,.course-sub,.resource,.module-grid>div{break-inside:auto!important;page-break-inside:auto!important}
+  h1,h2,h3,h4{break-after:avoid-page;page-break-after:avoid}
+  p,li{orphans:3;widows:3}
+  pre,.table-wrap,table,.answer-item,.misconception{break-inside:avoid-page;page-break-inside:avoid}
+  .deep-card,.course-sub,.resource,.module-grid>div{background:#fff!important;border:1px solid #bbb!important;box-shadow:none!important;color:#111!important}
+  .depth-level{border-left:3px solid #777!important;background:#fff!important}
+  .writing-lines{border:1px solid #aaa!important;background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#cfcfcf 28px)!important}
+  .print-actions,.site-header{display:none!important}
+  a{color:#111!important;text-decoration:underline!important}
+  .architecture,.prompt{white-space:pre-wrap!important;background:#f6f6f6!important;color:#111!important;border:1px solid #bbb!important}
+  .callout{background:#f7f7f7!important;color:#111!important;border:1px solid #aaa!important}
+  .term-card{break-inside:auto!important;page-break-inside:auto!important}
+}
