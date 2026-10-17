@@ -1,0 +1,95 @@
+name: Release approved paid courses
+
+on:
+  push:
+    paths:
+      - ".github/workflows/release-approved-courses.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build self-contained readable course pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const path = require('path');
+
+          const css = fs.readFileSync('courses/course.css','utf8');
+          const printCss = fs.readFileSync('courses/course-book-print.css','utf8');
+          const glossary = JSON.parse(fs.readFileSync('courses/course-glossary.json','utf8'));
+          const renderer = fs.readFileSync('courses/course-renderer.js','utf8');
+          const enhancer = fs.readFileSync('courses/course-workbook-enhancer.js','utf8');
+
+          const items = [
+            ['7f9c2a4e8b61-starter.html','starter-course.js','starter-depth.js',120000],
+            ['2d6e1c9b73af-planner.html','content-planner-course.js','content-planner-depth.js',90000],
+            ['4c8d72a19e34-offer-pricing.html','offer-pricing-course.js','offer-pricing-depth.js',80000],
+            ['91b6f0e3a247-automation-audit.html','automation-audit-course.js','automation-audit-depth.js',80000],
+            ['63ad9e7c4f12-digital-launch.html','digital-launch-course.js','digital-launch-depth.js',75000],
+            ['c2719ab84d55-90day-growth.html','90day-growth-course.js','90day-growth-depth.js',75000],
+            ['e5f49c20b713-prompt-systems.html','prompt-systems-course.js','prompt-systems-depth.js',75000],
+            ['a84d39f62c17-bundle.html','bundle-course.js','bundle-depth.js',90000]
+          ];
+
+          fs.mkdirSync('/tmp/course-release',{recursive:true});
+          const glossaryScript = `window.TRILLIONAI_GLOSSARY=${JSON.stringify(glossary)};const __tatFetch=window.fetch.bind(window);window.fetch=(input,init)=>String(input).startsWith('/courses/course-glossary.json')?Promise.resolve(new Response(JSON.stringify(window.TRILLIONAI_GLOSSARY),{status:200,headers:{'content-type':'application/json'}})):__tatFetch(input,init);`;
+
+          for (const [htmlName, courseName, depthName, minLen] of items) {
+            const sourcePath = path.join('downloads/r',htmlName);
+            let html = fs.readFileSync(sourcePath,'utf8');
+            const course = fs.readFileSync(path.join('courses',courseName),'utf8');
+            const depth = fs.readFileSync(path.join('courses/depth',depthName),'utf8');
+
+            html = html
+              .replace(/<link rel="stylesheet" href="\/courses\/course\.css\?v=20261018"><link rel="stylesheet" href="\/courses\/course-book-print\.css\?v=20261018">/, `<style>${css}\n${printCss}</style>`)
+              .replace(new RegExp(`<script src="/courses/${courseName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\?v=20261018"><\\/script>`), `<script>${glossaryScript}</script><script>${course}</script>`)
+              .replace(new RegExp(`<script src="/courses/depth/${depthName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\?v=20261018"><\\/script>`), `<script>${depth}</script>`)
+              .replace('<script src="/courses/course-renderer.js?v=20261018"></script>', `<script>${renderer}</script>`)
+              .replace('<script src="/courses/course-workbook-enhancer.js?v=20261018"></script>', `<script>${enhancer}</script>`);
+
+            if (html.length < minLen) throw new Error(`${htmlName}: unexpectedly short ${html.length}`);
+            if (!html.includes('Explain it like I’m five')) throw new Error(`${htmlName}: missing simple teaching marker`);
+            if (!html.includes('Guided practice')) throw new Error(`${htmlName}: missing guided practice`);
+            if (!html.includes('Independent practice')) throw new Error(`${htmlName}: missing independent practice`);
+            if (!html.includes('Answer guide')) throw new Error(`${htmlName}: missing answer guide`);
+            if (html.includes('src="/courses/') || html.includes('href="/courses/')) throw new Error(`${htmlName}: still depends on external course assets`);
+
+            const out = path.join('/tmp/course-release',htmlName);
+            fs.writeFileSync(out,html);
+            console.log(htmlName, html.length, crypto.createHash('sha256').update(html).digest('hex'));
+          }
+          NODE
+
+      - name: Upload exact readable pages to Cloudflare course storage
+        shell: bash
+        env:
+          UPLOAD_URL: https://trillionai-course-uploader.anselm-perkins.workers.dev/
+          RELEASE_KEY: TRILLION-RELEASE-20261018-A7F3
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const names = fs.readdirSync('/tmp/course-release').filter(x=>x.endsWith('.html')).sort();
+          (async()=>{
+            for (const name of names) {
+              const body = fs.readFileSync(path.join('/tmp/course-release',name),'utf8');
+              const target = `/downloads/r/${name}`;
+              const u = `${process.env.UPLOAD_URL}?path=${encodeURIComponent(target)}`;
+              const r = await fetch(u,{method:'PUT',headers:{'x-release-key':process.env.RELEASE_KEY,'content-type':'text/html; charset=utf-8'},body});
+              const text = await r.text();
+              if(!r.ok) throw new Error(`${name}: upload ${r.status} ${text}`);
+              console.log(name, text);
+            }
+          })().catch(e=>{console.error(e);process.exit(1)});
+          NODE
