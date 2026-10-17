@@ -2,33 +2,40 @@
 
 Verified content date: 18 October 2026
 
-The previous ledger incorrectly treated structural completeness as educational completeness. That status is withdrawn. A course is now marked COMPLETE only after it satisfies `COURSE_QUALITY_STANDARD.md` and a human-readable print/PDF QA confirms the delivered product behaves like a real course book.
+The previous `COMPLETE` statuses were withdrawn after manual customer-view QA showed that the products were structurally populated but not yet deep enough to qualify as full paid educational courses.
 
-| Product | Deep teaching from plain-language to expert | Worked demonstrations | Guided practice | Independent practice | Knowledge checks / checking guide | Troubleshooting / edge cases | Final project | Printable multi-page course-book QA | Protected delivery wired |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI Business Starter Kit | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| 30-Day AI Content & Marketing Planner | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| AI Offer & Pricing Builder | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| AI Workflow Automation Audit Kit | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| Digital Product Launch Kit | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| 90-Day Solo Founder Growth System | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| AI Prompt Systems Library | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
-| TrillionAI Digital Business Bundle | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT BUT TOO THIN | REBUILD REQUIRED | PRESENT | PRESENT | REBUILD REQUIRED | WIRED |
+| Product | Deep beginner→expert lessons | Demonstrations | Guided + independent practice | Model/checking guides | Printable course-book wiring | Customer-view QA | Release status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AI Business Starter Kit | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| 30-Day AI Content & Marketing Planner | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| AI Offer & Pricing Builder | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| AI Workflow Automation Audit Kit | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| Digital Product Launch Kit | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| 90-Day Solo Founder Growth System | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| AI Prompt Systems Library | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| TrillionAI Digital Business Bundle | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
 
-## New release gate
+## New instructional release gate
 
-Passing the repository workflow is necessary but not sufficient. Release requires all of the following:
+No course may return to `COMPLETE` merely because it contains the required JavaScript fields or eight modules.
 
-1. JavaScript/data validation passes.
-2. Every important first-use term is explained in plain-language, beginner, practical and expert layers.
-3. Each module contains a complete instructor demonstration, guided practice and independent practical work.
-4. Each module contains a knowledge check and usable checking/answer guidance.
-5. A reviewer can complete the module without needing to search basic vocabulary elsewhere.
-6. Advanced caveats, edge cases, security/privacy/cost implications and troubleshooting are present where relevant.
-7. The course prints/saves as a genuine multi-page A4 course book with cover, contents, modules starting on new pages, worksheets, glossary, final project and references.
-8. The delivered course content matches the sales-page promise and represents reasonable value for money.
-9. Human QA has opened the actual customer delivery path and reviewed the rendered and printed result.
+A release requires all of the following:
 
-No product on this branch is to be marked COMPLETE until all nine conditions have been verified.
+1. Every module has a course-specific plain-language / child-simple explanation.
+2. Every module contains beginner teaching, practical working knowledge, expert trade-offs and edge cases.
+3. Every module contains a complete instructor demonstration.
+4. Every module contains guided practice and independent practice.
+5. Every module provides a model answer or checking guide and misconception corrections.
+6. All important vocabulary is taught before the learner is expected to use it.
+7. Every protected customer page loads its matching depth pack, shared workbook enhancer and A4 print stylesheet.
+8. Printing / Save as PDF produces a genuine multi-page course book and allows long lessons to flow naturally between pages.
+9. The full buyer-facing page is manually reviewed as a customer, including mobile readability and print/PDF behaviour.
+10. A substantive automated or equivalent executable validation passes for syntax, module/depth alignment and delivery-page wiring.
 
-Commercial results remain outside the guaranteed outcome. Courses may guarantee only the controllable learning/implementation process and outputs they can actually teach and verify.
+## Current verification issue
+
+GitHub Actions is currently failing before the hosted runner executes any workflow step. The job returns no step list or usable job log. That runner-startup failure is not being treated as a course-content pass or failure. Independent executable/customer-render verification remains required before this ledger can mark the products `COMPLETE`.
+
+The bundle delivery page continues to link to all seven specialist courses.
+
+Commercial results remain outside the controllable course guarantee. The courses teach implementation, evidence, testing and decision processes; they do not guarantee revenue, profit, reach, virality or sales.
