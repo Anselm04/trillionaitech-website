@@ -2,7 +2,7 @@ name: Validate paid courses
 
 on:
   push:
-    branches: [main, feat/full-paid-courses]
+    branches: [main, feat/full-paid-courses, fix/rebuild-paid-courses-as-real-workbooks]
   pull_request:
     branches: [main]
 
@@ -19,7 +19,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate course syntax, completeness and delivery wiring
+      - name: Validate course syntax, instructional depth and delivery wiring
         shell: bash
         run: |
           set -euo pipefail
@@ -51,6 +51,18 @@ jobs:
             'alternatives','checklist','next'
           ];
 
+          const glossary = JSON.parse(fs.readFileSync('courses/course-glossary.json', 'utf8'));
+          const normalize = (s='') => String(s).toLowerCase().replace(/\([^)]*\)/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+          const aliases = {
+            'minimum useful product':'mvp','minimum viable product':'mvp','multi factor authentication':'mfa',
+            'goods and services tax':'gst','new zealand business number':'nzbn','call to action':'cta',
+            'click through rate':'ctr','standard operating procedure':'sop','application programming interface':'api',
+            'customer relationship management':'crm'
+          };
+          const glossaryEntry = term => glossary[normalize(term)] || glossary[aliases[normalize(term)]];
+          const requiredGlossaryFields = ['simple','beginner','practical','expert','example','confuse'];
+          const uncoveredTerms = [];
+
           for (const file of courseFiles) {
             const sandbox = { window: {} };
             vm.runInNewContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
@@ -66,10 +78,37 @@ jobs:
               }
               if (!Array.isArray(m.steps) || m.steps.length < 5) throw new Error(`${file} module ${i + 1}: needs at least 5 build steps`);
               if (!Array.isArray(m.pass) || m.pass.length < 2) throw new Error(`${file} module ${i + 1}: incomplete pass gate`);
+              if (!Array.isArray(m.terminology) || m.terminology.length < 1) throw new Error(`${file} module ${i + 1}: needs taught terminology`);
+              for (const line of m.terminology) {
+                const term = String(line).split(/\s+[—-]\s+/)[0].trim();
+                const entry = glossaryEntry(term);
+                if (!entry) {
+                  uncoveredTerms.push(`${file} module ${i + 1}: ${term}`);
+                  continue;
+                }
+                for (const field of requiredGlossaryFields) {
+                  if (!entry[field] || String(entry[field]).trim().length < 20) throw new Error(`Glossary term ${term}: weak or missing ${field}`);
+                }
+              }
             });
             if (!Array.isArray(c.acceptance) || c.acceptance.length < 5) throw new Error(`${file}: acceptance test too small`);
             if (!Array.isArray(c.failures) || c.failures.length < 3) throw new Error(`${file}: failure library too small`);
-            console.log(`PASS course: ${c.name}`);
+            console.log(`STRUCTURE PASS: ${c.name}`);
+          }
+
+          if (uncoveredTerms.length) {
+            throw new Error(`Every taught term must have plain-language → expert coverage. Missing:\n${uncoveredTerms.join('\n')}`);
+          }
+
+          const css = fs.readFileSync('courses/course.css','utf8');
+          for (const marker of ['@page','size:A4','break-before:page','.course-cover','.course-module','.writing-lines']) {
+            if (!css.includes(marker)) throw new Error(`Printable course-book CSS missing ${marker}`);
+          }
+          if (/\.course-module[^}]*break-inside:avoid/.test(css)) throw new Error('Do not force whole long modules onto one printed page');
+
+          const renderer = fs.readFileSync('courses/course-renderer.js','utf8');
+          for (const marker of ['Explain it like I’m five','Beginner explanation','Expert detail','Guided practice','Independent practice','Knowledge check','Course glossary']) {
+            if (!renderer.includes(marker)) throw new Error(`Renderer missing instructional element: ${marker}`);
           }
 
           const wiring = {
@@ -89,5 +128,5 @@ jobs:
             if (!html.includes('/courses/course.css')) throw new Error(`${page}: missing course stylesheet`);
             if (!html.includes('noindex,nofollow')) throw new Error(`${page}: protected course should remain noindex,nofollow`);
           }
-          console.log('PASS: all 8 paid delivery pages wired to full courses');
+          console.log('INSTRUCTIONAL QA PASS: all 8 paid delivery pages satisfy automated depth/wiring checks');
           NODE
