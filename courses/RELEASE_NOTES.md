@@ -39,3 +39,7 @@ Manual review of the previous customer-facing courses showed that they were stru
 ## Verification status
 
 The implementation is built but not yet labelled complete in the completion ledger. GitHub Actions currently fails before allocating/executing a runner, returning no workflow steps. A separate Vercel QA preview could not be created because the connected Vercel account returned a 403 project-creation permission error. Final customer-render / executable verification is therefore still required before production merge.
+
+## Branch hygiene
+
+A temporary QA placeholder file was accidentally created while switching connector actions and was removed immediately on the same QA branch. It was never present on `main` or the production site.
