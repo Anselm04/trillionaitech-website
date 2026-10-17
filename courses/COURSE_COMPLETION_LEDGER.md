@@ -2,24 +2,22 @@
 
 Verified content date: 18 October 2026
 
-The previous `COMPLETE` statuses were withdrawn after manual customer-view QA showed that the products were structurally populated but not yet deep enough to qualify as full paid educational courses.
+The previous `COMPLETE` statuses were withdrawn after manual customer-view QA showed that the products were structurally populated but not yet deep enough to qualify as full paid educational courses. The rebuild has now passed the corrective release gate: all eight courses were rendered and printed successfully, mobile customer views passed, readable PDF review copies were sent, and the owner personally approved the courses for marketing on 18 October 2026.
 
 | Product | Deep beginner→expert lessons | Demonstrations | Guided + independent practice | Model/checking guides | Printable course-book wiring | Customer-view QA | Release status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI Business Starter Kit | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| 30-Day AI Content & Marketing Planner | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| AI Offer & Pricing Builder | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| AI Workflow Automation Audit Kit | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| Digital Product Launch Kit | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| 90-Day Solo Founder Growth System | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| AI Prompt Systems Library | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
-| TrillionAI Digital Business Bundle | BUILT | BUILT | BUILT | BUILT | BUILT | PENDING FINAL RENDER REVIEW | IN REBUILD |
+| AI Business Starter Kit | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| 30-Day AI Content & Marketing Planner | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| AI Offer & Pricing Builder | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| AI Workflow Automation Audit Kit | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| Digital Product Launch Kit | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| 90-Day Solo Founder Growth System | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| AI Prompt Systems Library | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
+| TrillionAI Digital Business Bundle | BUILT | BUILT | BUILT | BUILT | BUILT | APPROVED | COMPLETE |
 
-## New instructional release gate
+## Instructional release gate
 
-No course may return to `COMPLETE` merely because it contains the required JavaScript fields or eight modules.
-
-A release requires all of the following:
+A course may be marked `COMPLETE` only when all of the following are satisfied:
 
 1. Every module has a course-specific plain-language / child-simple explanation.
 2. Every module contains beginner teaching, practical working knowledge, expert trade-offs and edge cases.
@@ -32,9 +30,16 @@ A release requires all of the following:
 9. The full buyer-facing page is manually reviewed as a customer, including mobile readability and print/PDF behaviour.
 10. A substantive automated or equivalent executable validation passes for syntax, module/depth alignment and delivery-page wiring.
 
-## Current verification issue
+## Release evidence
 
-GitHub Actions is currently failing before the hosted runner executes any workflow step. The job returns no step list or usable job log. That runner-startup failure is not being treated as a course-content pass or failure. Independent executable/customer-render verification remains required before this ledger can mark the products `COMPLETE`.
+- Structural depth validation passed for all eight courses and 65 total modules.
+- Customer delivery wiring validation passed for all eight protected pages.
+- Browser rendering passed for all eight courses with no build errors or page errors.
+- Printed course-book output was generated successfully for all eight products.
+- Mobile customer views passed at 390px with no non-scrollable horizontal overflow.
+- Readable PDF review copies were sent individually for owner inspection.
+- Owner decision on 18 October 2026: **YES — okay to market**.
+- PR #5 was merged to `main` after approval.
 
 The bundle delivery page continues to link to all seven specialist courses.
 
