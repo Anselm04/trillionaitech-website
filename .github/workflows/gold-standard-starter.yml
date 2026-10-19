@@ -17,13 +17,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Run Gold Standard pilot tests
+      - name: Run Gold Standard production tests
         id: tests
         shell: bash
         run: |
           set +e
-          node --test tests/gold-standard-starter.test.mjs 2>&1 | tee gold-test-output.txt
-          status=${PIPESTATUS[0]}
+          node --check courses/gold-standard-starter.js
+          s1=$?
+          node --check workers/course-gate.js
+          s2=$?
+          node --test tests/gold-standard-starter.test.mjs tests/course-gate.test.mjs 2>&1 | tee gold-test-output.txt
+          s3=${PIPESTATUS[0]}
+          status=$(( s1 || s2 || s3 ))
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
       - name: Upload test evidence
