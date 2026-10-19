@@ -1,0 +1,21 @@
+name: Gold Standard starter course
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/gold-standard-starter-course]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run Gold Standard pilot tests
+        run: node --test tests/gold-standard-starter.test.mjs
