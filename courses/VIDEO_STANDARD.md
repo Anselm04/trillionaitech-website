@@ -1,15 +1,17 @@
-# TrillionAI Tech free-first course video standard
+# TrillionAI Tech video standard
 
-Gold Standard courses do not depend on paid avatar/video SaaS to be complete.
+TrillionAI Tech does not describe an animation, slideshow, scripted text panel, or placeholder as an AI-generated video lesson.
 
-## Default production path
+## Current free-first standard
 
-1. Browser-native animated visual micro-lessons ship with every suitable module. They use the course's own diagrams, typography and interaction layer and therefore have no per-video SaaS cost.
-2. Source scripts, scene copy and visual assets stay provider-independent so a rendered MP4/WebM can replace the browser animation later without changing lesson structure.
-3. When rendered video is useful, prefer open-source/local tooling such as Remotion + FFmpeg or equivalent free tooling. Premium third-party services are optional upgrades only after revenue justifies the recurring cost.
-4. Every video concept must still work as readable text/visual content when video is unavailable, blocked, muted or unsupported.
-5. Captions/transcripts are mandatory for rendered lessons. Do not make spoken audio the only source of essential information.
+Until a real free/open-source video rendering pipeline is connected and verified, courses may use clearly labelled **visual recaps** made from course graphics, diagrams and text. These must be described accurately and must not be marketed as narrated video lessons.
 
-## Course implementation
+When rendered video is added, prefer free/open-source and self-hosted tools where practical. Paid third-party video services are optional future upgrades after the business generates revenue; they are not required for a course to function.
 
-The AI Business Starter Kit currently ships browser-native animated lesson shorts as the zero-cost baseline. Future rendered assets plug into the same lesson slot rather than replacing the underlying teaching content.
+## Requirements for a real video lesson
+
+A real video lesson must be a rendered media asset that plays consistently on supported devices and includes useful instructional content. If narration is used, captions or an equivalent accessible transcript must be available. Any generated voice, avatar or synthetic presenter must be disclosed where appropriate and must not impersonate a real person.
+
+## Release rule
+
+Do not advertise video, AI tutoring, VR/XR or another premium feature unless that feature actually works in the customer-delivered product. A future capability, design mock, placeholder button or scripted simulation does not count as shipped functionality.
