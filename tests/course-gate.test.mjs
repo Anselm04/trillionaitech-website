@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+
+globalThis.crypto = webcrypto;
+globalThis.btoa ||= value => Buffer.from(value, 'binary').toString('base64');
+globalThis.atob ||= value => Buffer.from(value, 'base64').toString('binary');
+
+const gate = await import('../workers/course-gate.js');
+
+test('course access token is signed, product-scoped and expires', async () => {
+  const signingKey = 'unit-test-key';
+  const token = await gate.createAccessToken({ product: 'starter', sessionId: 'cs_live_ABC123', now: 1000 }, signingKey);
+  assert.equal(await gate.verifyAccessToken(token, 'starter', signingKey, 1001), true);
+  assert.equal(await gate.verifyAccessToken(token, 'other', signingKey, 1001), false);
+  assert.equal(await gate.verifyAccessToken(token, 'starter', 'different-key', 1001), false);
+  assert.equal(await gate.verifyAccessToken(token, 'starter', signingKey, 1000 + 60 * 60 * 24 * 181), false);
+});
+
+test('tampered course access token is rejected', async () => {
+  const token = await gate.createAccessToken({ product: 'starter', sessionId: 'cs_live_ABC123', now: 1000 }, 'unit-test-key');
+  assert.equal(await gate.verifyAccessToken(`${token}x`, 'starter', 'unit-test-key', 1001), false);
+});
+
+test('cookie parser returns only the named cookie', () => {
+  const request = new Request('https://example.com', { headers: { cookie: 'alpha=1; tat_starter_access=abc.def; beta=2' } });
+  assert.equal(gate.cookieValue(request, 'tat_starter_access'), 'abc.def');
+  assert.equal(gate.cookieValue(request, 'missing'), '');
+});
