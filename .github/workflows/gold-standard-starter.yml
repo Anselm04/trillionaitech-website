@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/gold-standard-starter-course]
+    branches: [feature/gold-standard-starter-course, feature/ai-tutor-foundation]
 
 permissions:
   contents: read
@@ -26,9 +26,24 @@ jobs:
           s1=$?
           node --check workers/course-gate.js
           s2=$?
-          node --test tests/gold-standard-starter.test.mjs tests/course-gate.test.mjs 2>&1 | tee gold-test-output.txt
-          s3=${PIPESTATUS[0]}
-          status=$(( s1 || s2 || s3 ))
+          node --check platform/capabilities.js
+          s3=$?
+          node --check platform/tutor/tutor-ui.js
+          s4=$?
+          node --test \
+            tests/gold-standard-starter.test.mjs \
+            tests/course-gate.test.mjs \
+            tests/capabilities.test.mjs \
+            tests/starter-knowledge.test.mjs \
+            tests/course-retrieval.test.mjs \
+            tests/tutor-provider.test.mjs \
+            tests/tutor-policy.test.mjs \
+            tests/webllm-provider.test.mjs \
+            tests/tutor-controller.test.mjs \
+            tests/starter-tutor-ui.test.mjs \
+            tests/tutor-production-gate.test.mjs 2>&1 | tee gold-test-output.txt
+          s5=${PIPESTATUS[0]}
+          status=$(( s1 || s2 || s3 || s4 || s5 ))
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
       - name: Upload test evidence
