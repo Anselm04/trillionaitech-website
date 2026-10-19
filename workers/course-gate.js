@@ -17,6 +17,10 @@ const PROTECTED = new Map([
   ['/assets/course-starter/pricing-engine.svg', 'starter'],
 ]);
 
+const PUBLIC_KV = new Map([
+  ['/ai-business-starter-kit.html', '/ai-business-starter-kit.html'],
+]);
+
 const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
 const SECURITY = {
   'x-content-type-options': 'nosniff',
@@ -139,6 +143,9 @@ export default {
     }
 
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD', ...SECURITY } });
+
+    const publicKey = PUBLIC_KV.get(path);
+    if (publicKey) return serveKv(request, env, publicKey, false);
 
     const product = PROTECTED.get(path);
     if (product) {
