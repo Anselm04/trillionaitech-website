@@ -32,12 +32,21 @@ const PUBLIC_KV = new Map([
 ]);
 
 const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
-const SECURITY = {
+const SECURITY_BASE = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-frame-options': 'SAMEORIGIN',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+export function permissionsPolicyFor(path) {
+  return path === STARTER_PAGE
+    ? 'camera=(), microphone=(self), geolocation=()'
+    : 'camera=(), microphone=(), geolocation=()';
+}
+
+function securityHeaders(path = '') {
+  return { ...SECURITY_BASE, 'permissions-policy': permissionsPolicyFor(path) };
+}
 
 function typeFor(path) {
   if (path.endsWith('.html')) return 'text/html; charset=utf-8';
@@ -128,13 +137,13 @@ async function hasEntitlement(env, sessionId) {
 }
 
 function accessRequired() {
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Purchase required — TrillionAI Tech</title><style>body{margin:0;background:#050716;color:#f8fbff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}.card{max-width:680px;border:1px solid #2c496e;border-radius:24px;background:#0b1530;padding:32px}.btn{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:12px;background:#25f4ff;color:#04101d;font-weight:800;text-decoration:none}a{color:#25f4ff}</style></head><body><main class="card"><h1>This course is for purchasers.</h1><p>If you have just paid, use the page Stripe redirected you to. Your completed purchase securely unlocks the course in this browser.</p><p>If you already purchased and need access restored, email <a href="mailto:support@trillionaitech.com">support@trillionaitech.com</a> from the email used at checkout.</p><a class="btn" href="/ai-business-starter-kit.html">View the AI Business Starter Kit</a></main></body></html>`, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SECURITY } });
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Purchase required — TrillionAI Tech</title><style>body{margin:0;background:#050716;color:#f8fbff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}.card{max-width:680px;border:1px solid #2c496e;border-radius:24px;background:#0b1530;padding:32px}.btn{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:12px;background:#25f4ff;color:#04101d;font-weight:800;text-decoration:none}a{color:#25f4ff}</style></head><body><main class="card"><h1>This course is for purchasers.</h1><p>If you have just paid, use the page Stripe redirected you to. Your completed purchase securely unlocks the course in this browser.</p><p>If you already purchased and need access restored, email <a href="mailto:support@trillionaitech.com">support@trillionaitech.com</a> from the email used at checkout.</p><a class="btn" href="/ai-business-starter-kit.html">View the AI Business Starter Kit</a></main></body></html>`, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...securityHeaders('') } });
 }
 
 async function serveKv(request, env, path, isProtected) {
   const body = await env.COURSE_KV.get(path);
-  if (body === null) return new Response('Course asset unavailable', { status: 502, headers: SECURITY });
-  const headers = new Headers({ 'content-type': typeFor(path), ...SECURITY });
+  if (body === null) return new Response('Course asset unavailable', { status: 502, headers: securityHeaders(path) });
+  const headers = new Headers({ 'content-type': typeFor(path), ...securityHeaders(path) });
   if (isProtected) {
     headers.set('cache-control', 'private, no-store, max-age=0');
     headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
@@ -152,21 +161,21 @@ export default {
       return recordStripeEntitlement(request, env);
     }
 
-    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD', ...SECURITY } });
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD', ...securityHeaders(path) } });
 
     const publicKey = PUBLIC_KV.get(path);
     if (publicKey) return serveKv(request, env, publicKey, false);
 
     const product = PROTECTED.get(path);
     if (product) {
-      if (!env.ACCESS_SIGNING_SECRET) return new Response('Course access is temporarily unavailable', { status: 503, headers: { 'cache-control': 'no-store', ...SECURITY } });
+      if (!env.ACCESS_SIGNING_SECRET) return new Response('Course access is temporarily unavailable', { status: 503, headers: { 'cache-control': 'no-store', ...securityHeaders(path) } });
       const sessionId = path === STARTER_PAGE ? url.searchParams.get('session_id') : null;
       if (sessionId) {
         if (!(await hasEntitlement(env, sessionId))) return accessRequired();
         const token = await createAccessToken({ product, sessionId }, env.ACCESS_SIGNING_SECRET);
         const clean = new URL(request.url);
         clean.searchParams.delete('session_id');
-        const headers = new Headers({ Location: clean.toString(), 'cache-control': 'no-store', ...SECURITY });
+        const headers = new Headers({ Location: clean.toString(), 'cache-control': 'no-store', ...securityHeaders(path) });
         headers.append('set-cookie', `${STARTER_COOKIE}=${token}; Path=/; Max-Age=${ACCESS_SECONDS}; HttpOnly; Secure; SameSite=Lax`);
         return new Response(null, { status: 303, headers });
       }
