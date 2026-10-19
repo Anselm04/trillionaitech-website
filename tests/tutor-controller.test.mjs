@@ -8,14 +8,14 @@ const bundle = { title:'AI Business Starter Kit', chunks:[
   {id:'customer',module:0,title:'Customer',text:'Define one specific customer problem and outcome.',sourceLabel:'Module 1 — Customer'},
 ]};
 
-function aiProvider({ available = true, fail = false } = {}) {
+function aiProvider({ available = true, fail = false, answer = 'grounded answer' } = {}) {
   let checks = 0;
   let requests = [];
   let cancels = 0;
   return {
     kind:'ai',
     async isAvailable(){ checks += 1; return available; },
-    async stream(request, handlers = {}) { requests.push(request); if (fail) throw new Error('provider failed'); handlers.onToken?.('grounded answer'); handlers.onComplete?.('grounded answer'); return 'grounded answer'; },
+    async stream(request, handlers = {}) { requests.push(request); if (fail) throw new Error('provider failed'); handlers.onToken?.(answer); handlers.onComplete?.(answer); return answer; },
     async cancel(){ cancels += 1; },
     async dispose(){},
     stats(){ return { checks, requests, cancels }; }
@@ -33,6 +33,13 @@ test('retrieves grounded context before invoking AI provider', async () => {
 
 test('provider failure falls back to deterministic course guide', async () => {
   const controller = createTutorController({ bundle, provider:aiProvider({fail:true}), fallbackProvider:createCourseGuideProvider() });
+  const result = await controller.ask('Explain pricing');
+  assert.equal(result.kind, 'course-guide');
+  assert.match(result.answer, /Module 4|pricing/i);
+});
+
+test('empty model answer fails closed to deterministic course guide', async () => {
+  const controller = createTutorController({ bundle, provider:aiProvider({answer:''}), fallbackProvider:createCourseGuideProvider() });
   const result = await controller.ask('Explain pricing');
   assert.equal(result.kind, 'course-guide');
   assert.match(result.answer, /Module 4|pricing/i);
