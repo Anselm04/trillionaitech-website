@@ -1,5 +1,8 @@
 {
   "name": "trillionaitech-website",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.86"
+  }
 }
