@@ -12,6 +12,16 @@ const PROTECTED = new Map([
   ['/courses/gold-standard-starter.js', 'starter'],
   ['/courses/gold-standard-starter.css', 'starter'],
   ['/courses/gold-standard-starter-visuals.css', 'starter'],
+  ['/courses/knowledge/ai-business-starter.json', 'starter'],
+  ['/platform/capabilities.js', 'starter'],
+  ['/platform/tutor/course-guide-provider.js', 'starter'],
+  ['/platform/tutor/course-retrieval.js', 'starter'],
+  ['/platform/tutor/tutor-controller.js', 'starter'],
+  ['/platform/tutor/tutor-policy.js', 'starter'],
+  ['/platform/tutor/tutor-provider.js', 'starter'],
+  ['/platform/tutor/webllm-provider.js', 'starter'],
+  ['/platform/tutor/tutor-ui.js', 'starter'],
+  ['/platform/tutor/tutor.css', 'starter'],
   ['/assets/course-starter/customer-evidence-map.svg', 'starter'],
   ['/assets/course-starter/offer-engine.svg', 'starter'],
   ['/assets/course-starter/pricing-engine.svg', 'starter'],
@@ -21,7 +31,7 @@ const PUBLIC_KV = new Map([
   ['/ai-business-starter-kit.html', '/ai-business-starter-kit.html'],
 ]);
 
-const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
+const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
 const SECURITY = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
