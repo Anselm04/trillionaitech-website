@@ -6,16 +6,7 @@ import { createCourseGuideProvider } from './course-guide-provider.js';
 const KNOWLEDGE_URL = '/courses/knowledge/ai-business-starter.json';
 
 function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-
-function getCurrentModuleIndex() {
-  const active = document.activeElement?.closest?.('[data-workbook], .course-module');
-  if (active?.dataset?.workbook != null) return Number(active.dataset.workbook);
-  if (active?.dataset?.moduleIndex != null) return Number(active.dataset.moduleIndex);
-  const focusedNote = document.querySelector('.gold-note:focus');
-  if (focusedNote?.dataset?.note != null) return Number(focusedNote.dataset.note);
-  return 0;
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot',"'":'&#39;'}[ch]));
 }
 
 function getWorkbookText(moduleIndex) {
@@ -84,6 +75,7 @@ async function bootTutor() {
   const share = host.querySelector('[data-share-workbook]');
   const form = host.querySelector('.trillion-tutor__form');
   const question = host.querySelector('#trillion-tutor-question');
+  let currentModuleIndex = 0;
 
   let bundle;
   try {
@@ -122,7 +114,7 @@ async function bootTutor() {
     bundle,
     provider,
     fallbackProvider,
-    learnerState: { moduleIndex: 0, mode: 'learn' },
+    learnerState: { moduleIndex: currentModuleIndex, mode: 'learn' },
   });
 
   if (localAiCapable) {
@@ -141,17 +133,30 @@ async function bootTutor() {
   });
 
   share.addEventListener('change', () => {
-    const moduleIndex = getCurrentModuleIndex();
-    controller.setModule(moduleIndex);
-    controller.setSharedWorkbook(share.checked ? getWorkbookText(moduleIndex) : null);
+    controller.setModule(currentModuleIndex);
+    controller.setSharedWorkbook(share.checked ? getWorkbookText(currentModuleIndex) : null);
   });
 
   document.addEventListener('focusin', event => {
     const note = event.target?.closest?.('.gold-note[data-note]');
     if (!note) return;
     const moduleIndex = Number(note.dataset.note);
-    if (Number.isInteger(moduleIndex)) controller.setModule(moduleIndex);
+    if (Number.isInteger(moduleIndex)) {
+      currentModuleIndex = moduleIndex;
+      controller.setModule(moduleIndex);
+    }
     if (share.checked) controller.setSharedWorkbook(note.value || '');
+  });
+
+  document.addEventListener('click', event => {
+    const module = event.target?.closest?.('[data-workbook]');
+    if (!module) return;
+    const moduleIndex = Number(module.dataset.workbook);
+    if (Number.isInteger(moduleIndex)) {
+      currentModuleIndex = moduleIndex;
+      controller.setModule(moduleIndex);
+      if (share.checked) controller.setSharedWorkbook(getWorkbookText(moduleIndex));
+    }
   });
 
   stop.addEventListener('click', async () => {
@@ -165,9 +170,8 @@ async function bootTutor() {
     const text = question.value.trim();
     if (!text) return;
 
-    const moduleIndex = getCurrentModuleIndex();
-    controller.setModule(moduleIndex);
-    controller.setSharedWorkbook(share.checked ? getWorkbookText(moduleIndex) : null);
+    controller.setModule(currentModuleIndex);
+    controller.setSharedWorkbook(share.checked ? getWorkbookText(currentModuleIndex) : null);
     answer.textContent = '';
     renderSources(sourceBox, []);
     stop.disabled = false;
