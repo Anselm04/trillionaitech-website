@@ -88,6 +88,43 @@ Every course must include:
 - one independent final project
 - one end-to-end acceptance test
 
+## Gold Standard course experience
+
+Every TrillionAI Tech paid course must now be designed as a friendly, exciting learning experience rather than a text-only information product.
+
+Required Gold Standard capabilities:
+
+- Premium visual teaching throughout: original diagrams, process maps, visual summaries, explanatory illustrations, screenshots or demonstrations where useful. Visuals must teach, not merely decorate.
+- A distinct visual personality for each course while remaining recognisably TrillionAI Tech.
+- Short video or animated micro-lessons for introductions, explanations, demonstrations and recaps. Social-ready derivatives should be planned from the same lesson material. If an external generation service is temporarily unavailable, the course may ship an accessible animated lesson fallback but the real video remains an open release item until produced.
+- Real interactive lesson pages with activities learners can complete rather than read only.
+- Saved learner work and progress where the delivery platform supports it.
+- Gamification that rewards useful learning behaviour: progress, XP, achievements/badges, quizzes, practical challenges and a completion certificate. Rewards must never replace meaningful assessment.
+- Friendly, relaxed, encouraging language. Avoid sterile corporate writing, hype and unnecessary jargon.
+- Clear visible outcomes: what the learner is building, what they will learn and what must exist when they finish.
+- Real worked examples followed by guided practice and independent practice.
+- Downloadable/printable worksheets, checklists, templates, reference material and the complete course book.
+- A course-aware assistant or coach where feasible. It must be grounded in course content and must not fabricate facts, outcomes, testimonials or income claims.
+- A real final project/capstone and evidence-based completion gate.
+- Accessibility: keyboard usability, readable contrast, responsive layouts, reduced-motion support and a complete non-immersive path.
+
+## Optional VR / XR rule
+
+Where spatial learning genuinely improves the subject, courses should expose a clearly labelled **Enter VR / Immersive Mode** control.
+
+VR/XR is always additive, never required. The complete course must remain usable on ordinary phones, tablets and computers.
+
+An immersive course experience must:
+
+- use standards-based WebXR or an equivalent supported platform capability where practical
+- detect capability rather than assuming a headset exists
+- fall back gracefully to an ordinary immersive/focus view when VR is unavailable
+- provide an obvious Exit VR / Exit immersive control
+- support reduced motion and readable interface scaling
+- avoid requiring standing or physical movement unless the lesson specifically needs it and an accessible alternative exists
+- keep essential lesson content and assessment available outside VR
+- never block course completion because a learner does not own a headset
+
 ## Printable course-book rule
 
 Every paid course must print/save to PDF as a genuine multi-page course book.
@@ -123,6 +160,9 @@ Before sale/re-release, a reviewer must be able to answer YES to all of these:
 - Are all tools and costs disclosed before use?
 - Are time-sensitive claims sourced and dated?
 - Does the final project prove the advertised controllable outcome?
+- Does the interactive experience provide useful progress, practice and feedback rather than decorative widgets?
+- Are visual elements instructional and high quality?
+- Can a learner complete the whole course without VR or any optional premium device?
 - Does the printed PDF look like a course book/workbook rather than a one-page web dump?
 - Would the delivered substance reasonably match what the sales page says the buyer receives?
 

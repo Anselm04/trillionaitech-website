@@ -1,0 +1,39 @@
+name: Gold Standard starter course
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/gold-standard-starter-course]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run Gold Standard production tests
+        id: tests
+        shell: bash
+        run: |
+          set +e
+          node --check courses/gold-standard-starter.js
+          s1=$?
+          node --check workers/course-gate.js
+          s2=$?
+          node --test tests/gold-standard-starter.test.mjs tests/course-gate.test.mjs 2>&1 | tee gold-test-output.txt
+          s3=${PIPESTATUS[0]}
+          status=$(( s1 || s2 || s3 ))
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gold-standard-test-evidence
+          path: gold-test-output.txt
