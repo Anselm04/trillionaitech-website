@@ -8,7 +8,7 @@ const ui = read('platform/tutor/tutor-ui.js');
 const webllm = read('platform/tutor/webllm-provider.js');
 const guide = read('platform/tutor/course-guide-provider.js');
 const workflow = read('.github/workflows/gold-standard-starter.yml');
-const quality = read('courses/COURSE_QUALITY_STANDARD.md');
+const quality = `${read('courses/COURSE_QUALITY_STANDARD.md')}\n${read('courses/AI_TUTOR_QUALITY_STANDARD.md')}`;
 const bundle = JSON.parse(read('courses/knowledge/ai-business-starter.json'));
 
 test('production course ships a non-empty grounded tutor knowledge bundle', () => {
