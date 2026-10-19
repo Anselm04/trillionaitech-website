@@ -7,30 +7,7 @@ const jsPath = 'courses/gold-standard-starter.js';
 const cssPath = 'courses/gold-standard-starter.css';
 const pagePath = 'downloads/r/7f9c2a4e8b61-starter.html';
 
-test('pilot page wires the Gold Standard experience', () => {
-  const html = fs.readFileSync(pagePath, 'utf8');
-  assert.match(html, /gold-standard-starter\.css/);
-  assert.match(html, /gold-standard-starter\.js/);
-  assert.match(html, /data-gold-standard="starter"/);
-});
-
-test('Gold Standard stylesheet contains interactive, gamification and immersive surfaces', () => {
-  const css = fs.readFileSync(cssPath, 'utf8');
-  for (const marker of [
-    '.gold-dashboard',
-    '.gold-progress',
-    '.gold-xp',
-    '.gold-badge',
-    '.gold-quiz',
-    '.gold-assistant',
-    '.gold-visual',
-    '.gold-video',
-    '.gold-vr-toggle',
-    '@media print'
-  ]) assert.ok(css.includes(marker), `missing CSS marker ${marker}`);
-});
-
-test('Gold Standard runtime exposes deterministic progress and reward helpers', () => {
+function loadRuntime() {
   const source = fs.readFileSync(jsPath, 'utf8');
   const storage = new Map();
   const context = {
@@ -40,32 +17,60 @@ test('Gold Standard runtime exposes deterministic progress and reward helpers', 
       setItem: (key, value) => storage.set(key, String(value)),
       removeItem: key => storage.delete(key)
     },
-    navigator: {},
     document: { readyState: 'loading', addEventListener() {} },
-    console
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval
   };
   context.window.localStorage = context.localStorage;
-  context.window.navigator = context.navigator;
   context.window.document = context.document;
   vm.runInNewContext(source, context, { filename: jsPath });
-  const api = context.window.TrillionGoldCourse;
+  return context.window.TrillionGoldCourse;
+}
+
+test('paid page wires the Gold Standard experience', () => {
+  const html = fs.readFileSync(pagePath, 'utf8');
+  assert.match(html, /gold-standard-starter\.css/);
+  assert.match(html, /gold-standard-starter\.js/);
+  assert.match(html, /data-gold-standard="starter"/);
+  assert.match(html, /noindex,nofollow/);
+});
+
+test('stylesheet contains the real interactive learning surfaces', () => {
+  const css = fs.readFileSync(cssPath, 'utf8');
+  for (const marker of ['.gold-dashboard','.gold-progress','.gold-xp','.gold-badge','.gold-quiz','.gold-visual','.gold-video','.gold-interactive','.gold-certificate','@media print']) {
+    assert.ok(css.includes(marker), `missing CSS marker ${marker}`);
+  }
+});
+
+test('runtime exposes deterministic progress, achievements and eight module quizzes', () => {
+  const api = loadRuntime();
   assert.ok(api, 'TrillionGoldCourse API missing');
   assert.equal(api.progressPercent(0, 8), 0);
   assert.equal(api.progressPercent(4, 8), 50);
   assert.equal(api.progressPercent(8, 8), 100);
-  assert.equal(api.xpFor({ completedModules: 3, quizCorrect: 4, challengeComplete: true }), 3 * 100 + 4 * 25 + 150);
-  assert.deepEqual(Array.from(api.badgesFor({ completedModules: 8, quizCorrect: 8, challengeComplete: true })), ['First Step', 'Momentum', 'Quiz Ace', 'Launch Ready']);
+  assert.equal(api.QUIZZES.length, 8);
+  for (const quiz of api.QUIZZES) assert.equal(quiz.length, 3);
+  assert.deepEqual(Array.from(api.badgesFor({ completedModules: 8, quizCorrect: 24, challengeComplete: true })), ['First Step','Evidence Builder','Quiz Ace','Launch Ready']);
 });
 
-test('VR support is opt-in and safely falls back when WebXR is unavailable', () => {
-  const source = fs.readFileSync(jsPath, 'utf8');
-  const context = { window: {}, localStorage: {getItem(){return null},setItem(){}}, navigator: {}, document: { readyState:'loading', addEventListener(){} }, console };
-  context.window.localStorage = context.localStorage;
-  context.window.navigator = context.navigator;
-  context.window.document = context.document;
-  vm.runInNewContext(source, context, { filename: jsPath });
-  assert.equal(context.window.TrillionGoldCourse.canUseVR({}), false);
-  assert.equal(context.window.TrillionGoldCourse.canUseVR({ xr: {} }), true);
+test('module completion requires both written evidence and a passing knowledge check', () => {
+  const api = loadRuntime();
+  const state = { notes: {0:'x'.repeat(79)}, quizScores: {0:3} };
+  assert.equal(api.moduleCanPass(state, 0), false);
+  state.notes[0] = 'x'.repeat(80);
+  state.quizScores[0] = 1;
+  assert.equal(api.moduleCanPass(state, 0), false);
+  state.quizScores[0] = 2;
+  assert.equal(api.moduleCanPass(state, 0), true);
+});
+
+test('runtime does not pretend to provide AI coaching, generated video or fake VR', () => {
+  const js = fs.readFileSync(jsPath, 'utf8');
+  assert.doesNotMatch(js, /Ask Course Coach|Course Coach|Enter VR|immersive-vr|requestSession\(/i);
+  assert.match(js, /Visual recap · no audio/);
 });
 
 test('runtime contains no fake income guarantees or fabricated social proof', () => {
