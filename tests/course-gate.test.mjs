@@ -27,3 +27,13 @@ test('cookie parser returns only the named cookie', () => {
   assert.equal(gate.cookieValue(request, 'tat_starter_access'), 'abc.def');
   assert.equal(gate.cookieValue(request, 'missing'), '');
 });
+
+test('Stripe signature verification accepts a valid signature and rejects tampering', async () => {
+  const payload = JSON.stringify({ type: 'checkout.session.completed' });
+  const timestamp = 1000;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('webhook-test-key'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${timestamp}.${payload}`)));
+  const signature = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  assert.equal(await gate.verifyStripeSignature(payload, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), true);
+  assert.equal(await gate.verifyStripeSignature(`${payload}x`, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), false);
+});
