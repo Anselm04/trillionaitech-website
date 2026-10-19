@@ -58,3 +58,9 @@ test('paid starter entitlement also protects tutor knowledge and runtime assets'
       `${path} must stay behind the starter entitlement gate`);
   }
 });
+
+test('security policy permits microphone only for the protected starter course page', () => {
+  assert.equal(gate.permissionsPolicyFor('/downloads/r/7f9c2a4e8b61-starter.html'), 'camera=(), microphone=(self), geolocation=()');
+  assert.equal(gate.permissionsPolicyFor('/platform/tutor/tutor-ui.js'), 'camera=(), microphone=(), geolocation=()');
+  assert.equal(gate.permissionsPolicyFor('/ai-business-starter-kit.html'), 'camera=(), microphone=(), geolocation=()');
+});
