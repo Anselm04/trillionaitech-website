@@ -36,4 +36,23 @@
       try{history.replaceState(null,"",id)}catch(_){}
     });
   });
+
+  function promoteGoldStarter(){
+    const cards=[...document.querySelectorAll('.product-card')];
+    const starter=cards.find(card=>card.querySelector('h3')?.textContent.trim()==='AI Business Starter Kit');
+    if(!starter||starter.querySelector('[data-gold-course-link]'))return;
+    starter.classList.add('featured');
+    const tag=starter.querySelector('.tag');
+    if(tag)tag.textContent='GOLD STANDARD COURSE';
+    const buy=starter.querySelector('a.btn-primary');
+    if(!buy)return;
+    const learn=document.createElement('a');
+    learn.href='ai-business-starter-kit.html';
+    learn.className='btn btn-secondary full';
+    learn.dataset.goldCourseLink='starter';
+    learn.style.marginTop='10px';
+    learn.textContent='See the full course experience';
+    buy.insertAdjacentElement('beforebegin',learn);
+  }
+  promoteGoldStarter();
 })();
