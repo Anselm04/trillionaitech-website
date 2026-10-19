@@ -6,7 +6,7 @@ import { createCourseGuideProvider } from './course-guide-provider.js';
 const KNOWLEDGE_URL = '/courses/knowledge/ai-business-starter.json';
 
 function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot',"'":'&#39;'}[ch]));
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
 
 function getWorkbookText(moduleIndex) {
