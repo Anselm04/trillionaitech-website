@@ -1,6 +1,6 @@
 import { rankChunks, buildTutorContext } from './course-retrieval.js';
 import { createTutorRequest } from './tutor-provider.js';
-import { buildSystemPrompt } from './tutor-policy.js';
+import { buildSystemPrompt, validateTutorAnswer } from './tutor-policy.js';
 
 const MAX_QUESTION_CHARS = 4000;
 const MAX_WORKBOOK_CHARS = 4000;
@@ -45,6 +45,8 @@ export function createTutorController({ bundle, provider, fallbackProvider, lear
       activeProvider = provider;
       try {
         const answer = await provider.stream(request, handlers);
+        const validation = validateTutorAnswer({ answer, sources });
+        if (!validation.ok) return useFallback(request, sources, handlers);
         return { kind: 'ai', answer, sources };
       } catch (_) {
         return useFallback(request, sources, handlers);
