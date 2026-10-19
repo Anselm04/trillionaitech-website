@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
+import fs from 'node:fs';
 
 globalThis.crypto = webcrypto;
 globalThis.btoa ||= value => Buffer.from(value, 'binary').toString('base64');
 globalThis.atob ||= value => Buffer.from(value, 'base64').toString('binary');
 
 const gate = await import('../workers/course-gate.js');
+const workerSource = fs.readFileSync('workers/course-gate.js', 'utf8');
 
 test('course access token is signed, product-scoped and expires', async () => {
   const signingKey = 'unit-test-key';
@@ -36,4 +38,23 @@ test('Stripe signature verification accepts a valid signature and rejects tamper
   const signature = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
   assert.equal(await gate.verifyStripeSignature(payload, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), true);
   assert.equal(await gate.verifyStripeSignature(`${payload}x`, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), false);
+});
+
+test('paid starter entitlement also protects tutor knowledge and runtime assets', () => {
+  const protectedPaths = [
+    '/courses/knowledge/ai-business-starter.json',
+    '/platform/capabilities.js',
+    '/platform/tutor/course-retrieval.js',
+    '/platform/tutor/tutor-controller.js',
+    '/platform/tutor/tutor-policy.js',
+    '/platform/tutor/tutor-provider.js',
+    '/platform/tutor/course-guide-provider.js',
+    '/platform/tutor/webllm-provider.js',
+    '/platform/tutor/tutor-ui.js',
+    '/platform/tutor/tutor.css',
+  ];
+  for (const path of protectedPaths) {
+    assert.match(workerSource, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      `${path} must stay behind the starter entitlement gate`);
+  }
 });
