@@ -29,6 +29,8 @@ const protectedPaths = [
   '/platform/xr/xr-runtime.js',
   '/courses/xr/ai-business-starter-scene.js',
   '/platform/video/video-ui.js',
+  '/vendor/webllm/0.2.86/manifest.json',
+  '/vendor/webllm/0.2.86/webllm.js',
 ];
 
 for (const path of protectedPaths) {
@@ -36,6 +38,34 @@ for (const path of protectedPaths) {
   record(`unauthorised denied ${path}`, denied.status === 401, { status: denied.status });
   const allowed = await request(path);
   record(`authorised loads ${path}`, allowed.status === 200, { status: allowed.status });
+}
+
+const healthResponse = await request('/api/platform-asset-health', { authorised: false });
+let health = null;
+try { health = healthResponse.ok ? await healthResponse.json() : null; } catch (_) {}
+record('platform asset health endpoint loads', healthResponse.status === 200 && health?.schema === 'trillionai-platform-asset-health-v1', { status: healthResponse.status });
+const readiness = health?.assetReadiness || {};
+for (const key of ['page','knowledge','tutor','aiRuntime','voice','xr','video']) {
+  record(`platform asset health ${key}`, readiness[key] === true);
+}
+record('platform health exposes readiness booleans only', Object.values(readiness).every(value => typeof value === 'boolean'));
+
+const aiManifestResponse = await request('/vendor/webllm/0.2.86/manifest.json');
+let aiManifest = null;
+try { aiManifest = aiManifestResponse.ok ? await aiManifestResponse.json() : null; } catch (_) {}
+record('self-hosted AI manifest loads', aiManifestResponse.status === 200 && aiManifest?.selfHosted === true, { status: aiManifestResponse.status });
+record('AI engine is WebLLM', aiManifest?.engine === 'webllm' && aiManifest?.version === '0.2.86');
+record('AI model is same-origin protected',
+  typeof aiManifest?.model?.baseUrl === 'string' && aiManifest.model.baseUrl.startsWith('/vendor/webllm/') &&
+  typeof aiManifest?.model?.modelLibUrl === 'string' && aiManifest.model.modelLibUrl.startsWith('/vendor/webllm/'));
+
+if (aiManifest?.model?.modelLibUrl) {
+  const denied = await request(aiManifest.model.modelLibUrl, { authorised:false, range:'bytes=0-1023' });
+  record('unauthorised AI model library denied', denied.status === 401, { status: denied.status });
+  const allowed = await request(aiManifest.model.modelLibUrl, { range:'bytes=0-1023' });
+  record('authorised AI model library is retrievable', [200,206].includes(allowed.status), { status: allowed.status });
+} else {
+  record('authorised AI model library is retrievable', false, { message:'AI manifest has no model library path' });
 }
 
 const voiceManifestResponse = await request('/vendor/sherpa-onnx/v1.13.8/manifest.json');
