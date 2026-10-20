@@ -33,8 +33,7 @@ function hashEntries(files) {
 }
 
 const criticalRoots = [
-  'platform/tutor','platform/voice','platform/xr','platform/video',
-  'courses','downloads/r','workers','scripts','tests',
+  'platform','courses','downloads/r','workers','scripts','tests',
 ];
 const criticalExact = ['package.json','wrangler.jsonc'];
 const criticalFiles = [
@@ -75,10 +74,10 @@ for (const file of criticalFiles.filter(file => /\.(?:js|mjs)$/.test(file))) run
 if (tests.length) run('node test suite', process.execPath, ['--test', ...tests]);
 
 const mandatory = [
-  'platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
+  'platform/progress/progress-sync.js','platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
   'platform/xr/xr-runtime.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js',
   'courses/video/ai-business-starter-video-projects.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js',
-  'scripts/release-qualified-platform.mjs',
+  'workers/progress-api.js','workers/root-gate.js','scripts/release-qualified-platform.mjs',
 ];
 for (const file of mandatory) record(`required ${file}`, exists(file));
 
