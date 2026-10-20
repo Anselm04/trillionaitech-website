@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { wranglerArgs, selectedWranglerConfig } from './wrangler-target.mjs';
 
 const root=process.cwd();
 const sourceRoot=path.join(root,'build','course-videos','ai-business-starter');
@@ -12,7 +13,7 @@ const CHUNK_BYTES=20*1024*1024;
 if(!fs.existsSync(manifestPath))throw new Error('Rendered video manifest is missing. Run npm run render:videos first.');
 fs.rmSync(stagingRoot,{recursive:true,force:true});fs.mkdirSync(stagingRoot,{recursive:true});
 
-function runWrangler(args){const result=spawnSync('npx',['wrangler',...args],{stdio:'inherit'});if(result.status!==0)throw new Error(`Wrangler failed: wrangler ${args.join(' ')}`);}
+function runWrangler(args){const resolved=wranglerArgs(args);const result=spawnSync('npx',['wrangler',...resolved],{stdio:'inherit'});if(result.status!==0)throw new Error(`Wrangler failed: wrangler ${resolved.join(' ')}`);}
 function put(key,file){runWrangler(['kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote']);}
 function contentType(publicPath){if(publicPath.endsWith('.mp4'))return'video/mp4';if(publicPath.endsWith('.vtt'))return'text/vtt; charset=utf-8';if(publicPath.endsWith('.srt'))return'application/x-subrip; charset=utf-8';if(publicPath.endsWith('.json'))return'application/json; charset=utf-8';if(publicPath.endsWith('.txt'))return'text/plain; charset=utf-8';return'application/octet-stream';}
 
@@ -62,7 +63,7 @@ function deployFile(publicPath){
 const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
 const approvedAssets=customerAssets(manifest);
 const deployed=approvedAssets.map(deployFile);
-// Publish manifest only after every referenced customer asset has completed successfully.
 put(`${PUBLIC_PREFIX}manifest.json`,manifestPath);
 const direct=deployed.filter(x=>x.mode==='direct').length,chunked=deployed.filter(x=>x.mode==='chunked').length;
-console.log(`Deployed ${deployed.length} approved customer video assets (${direct} direct, ${chunked} chunked), then published manifest last.`);
+const target=selectedWranglerConfig()||'default production config';
+console.log(`Deployed ${deployed.length} approved customer video assets via ${target} (${direct} direct, ${chunked} chunked), then published manifest last.`);
