@@ -5,7 +5,12 @@ const originalWorker = globalThis.Worker;
 const originalAudioContext = globalThis.AudioContext;
 const originalFetch = globalThis.fetch;
 
-const { prepareSelfHostedVoiceRuntime } = await import('../platform/voice/voice-runtime-bootstrap.js');
+const {
+  prepareSelfHostedVoiceRuntime,
+  SHERPA_COMMIT,
+  ASR_MODEL_REVISION,
+  TTS_MODEL_REVISION,
+} = await import('../platform/voice/voice-runtime-bootstrap.js');
 
 function installCapabilities() {
   globalThis.Worker = class FakeWorker {};
@@ -19,6 +24,19 @@ function cleanup() {
   if (originalFetch === undefined) delete globalThis.fetch; else globalThis.fetch = originalFetch;
 }
 
+const validManifest = () => ({
+  selfHosted:true,
+  engine:'sherpa-onnx',
+  version:'v1.13.8',
+  engineCommit:SHERPA_COMMIT,
+  asrModelRevision:ASR_MODEL_REVISION,
+  ttsModelRevision:TTS_MODEL_REVISION,
+  asrModelLicense:'Apache-2.0',
+  ttsModelLicense:'Apache-2.0',
+  asrLanguage:'en',
+  ttsLanguage:'en',
+});
+
 test('voice runtime is not exposed when protected readiness manifest is missing', async () => {
   delete globalThis.TRILLIONAI_LOCAL_VOICE_RUNTIME;
   installCapabilities();
@@ -31,18 +49,20 @@ test('voice runtime is not exposed when protected readiness manifest is missing'
 test('voice runtime rejects stale or untrusted manifest metadata', async () => {
   delete globalThis.TRILLIONAI_LOCAL_VOICE_RUNTIME;
   installCapabilities();
+  const stale = validManifest();
+  stale.ttsModelRevision = '0'.repeat(40);
   const runtime = await prepareSelfHostedVoiceRuntime({
-    fetchImpl: async () => ({ ok: true, async json() { return { selfHosted:true, engine:'other-engine', version:'v1.13.8', asrLanguage:'en', ttsLanguage:'en' }; } }),
+    fetchImpl: async () => ({ ok: true, async json() { return stale; } }),
   });
   assert.equal(runtime, null);
   assert.equal(globalThis.TRILLIONAI_LOCAL_VOICE_RUNTIME, undefined);
   cleanup();
 });
 
-test('voice runtime becomes available only after verified self-hosted manifest', async () => {
+test('voice runtime becomes available only after verified pinned self-hosted manifest', async () => {
   delete globalThis.TRILLIONAI_LOCAL_VOICE_RUNTIME;
   installCapabilities();
-  const manifest = { selfHosted:true, engine:'sherpa-onnx', version:'v1.13.8', asrLanguage:'en', ttsLanguage:'en' };
+  const manifest = validManifest();
   const runtime = await prepareSelfHostedVoiceRuntime({
     fetchImpl: async () => ({ ok: true, async json() { return manifest; } }),
   });
