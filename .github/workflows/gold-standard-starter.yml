@@ -29,7 +29,10 @@ jobs:
             workers/course-products.js
             workers/course-gate.js
             workers/platform-gate.js
+            workers/progress-api.js
+            workers/root-gate.js
             platform/capabilities.js
+            platform/progress/progress-sync.js
             platform/tutor/tutor-ui.js
             platform/tutor/tutor-controller.js
             platform/tutor/webllm-provider.js
