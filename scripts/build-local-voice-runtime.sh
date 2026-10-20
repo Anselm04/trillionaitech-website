@@ -15,8 +15,10 @@ rm -rf "${WORK}"
 mkdir -p "$(dirname "${WORK}")" "${OUT}/asr" "${OUT}/tts"
 git clone --depth 1 --branch "${SHERPA_VERSION}" https://github.com/k2-fsa/sherpa-onnx.git "${WORK}"
 
+# Launch with the compact English streaming model. Language-specific models stay
+# replaceable behind the TrillionAI speech provider interface.
 pushd "${WORK}/wasm/asr/assets" >/dev/null
-ASR_ARCHIVE="sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2"
+ASR_ARCHIVE="sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2"
 wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${ASR_ARCHIVE}"
 tar xf "${ASR_ARCHIVE}"
 ASR_DIR="${ASR_ARCHIVE%.tar.bz2}"
@@ -58,6 +60,8 @@ cat > "${OUT}/manifest.json" <<JSON
   "engine": "sherpa-onnx",
   "version": "${SHERPA_VERSION}",
   "engineLicense": "Apache-2.0",
+  "asrModel": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17",
+  "asrLanguage": "en",
   "ttsModel": "kokoro-int8-en-v0_19",
   "ttsModelLicense": "Apache-2.0",
   "asr": "/vendor/sherpa-onnx/${SHERPA_VERSION}/asr/",
