@@ -45,14 +45,21 @@ function createSttRuntime({ WorkerCtor, AudioContextCtor, AudioWorkletNodeCtor, 
   });
 
   async function ensureWorker() {
-    if (worker) return workerReady;
-    const url = `${workerUrl}?base=${encodeURIComponent(baseUrl)}`;
-    worker = new WorkerCtor(url, { type: 'classic', name: 'trillionai-local-asr' });
-    workerReady = waitForReady(worker);
-    worker.addEventListener('message', event => {
+    if (worker && workerReady) return workerReady;
+    const candidate = new WorkerCtor(`${workerUrl}?base=${encodeURIComponent(baseUrl)}`, { type: 'classic', name: 'trillionai-local-asr' });
+    worker = candidate;
+    candidate.addEventListener('message', event => {
       if (event.data?.type === 'partial') handlers.onPartial?.(event.data.text || '');
       else if (event.data?.type === 'final') handlers.onFinal?.(event.data.text || '');
       else if (event.data?.type === 'error') handlers.onError?.(new Error(event.data.message || 'Local speech recognition failed'));
+    });
+    workerReady = waitForReady(candidate).catch(error => {
+      try { candidate.terminate?.(); } catch (_) {}
+      if (worker === candidate) {
+        worker = null;
+        workerReady = null;
+      }
+      throw error;
     });
     return workerReady;
   }
@@ -64,7 +71,7 @@ function createSttRuntime({ WorkerCtor, AudioContextCtor, AudioWorkletNodeCtor, 
       await ensureWorker();
       await capture.start(stream, (input, inputRate) => {
         const pcm = downsample(input, inputRate, 16000);
-        worker.postMessage({ type: 'audio', sampleRate: 16000, samples: pcm }, [pcm.buffer]);
+        worker?.postMessage({ type: 'audio', sampleRate: 16000, samples: pcm }, [pcm.buffer]);
       });
     },
     async stop() {
@@ -89,10 +96,10 @@ function createTtsRuntime({ WorkerCtor, workerUrl, baseUrl }) {
   const pending = new Map();
 
   async function ensureWorker() {
-    if (worker) return ready;
-    worker = new WorkerCtor(`${workerUrl}?base=${encodeURIComponent(baseUrl)}`, { type: 'classic', name: 'trillionai-local-tts' });
-    ready = waitForReady(worker);
-    worker.addEventListener('message', event => {
+    if (worker && ready) return ready;
+    const candidate = new WorkerCtor(`${workerUrl}?base=${encodeURIComponent(baseUrl)}`, { type: 'classic', name: 'trillionai-local-tts' });
+    worker = candidate;
+    candidate.addEventListener('message', event => {
       const data = event.data || {};
       if (data.type === 'result' && pending.has(data.id)) {
         const { resolve } = pending.get(data.id);
@@ -103,6 +110,14 @@ function createTtsRuntime({ WorkerCtor, workerUrl, baseUrl }) {
         pending.delete(data.id);
         reject(new Error(data.message || 'Local speech synthesis failed'));
       }
+    });
+    ready = waitForReady(candidate).catch(error => {
+      try { candidate.terminate?.(); } catch (_) {}
+      if (worker === candidate) {
+        worker = null;
+        ready = null;
+      }
+      throw error;
     });
     return ready;
   }
@@ -123,7 +138,7 @@ function createTtsRuntime({ WorkerCtor, workerUrl, baseUrl }) {
       });
     },
     async stop() {
-      if (!worker) return;
+      if (!worker || pending.size === 0) return;
       rejectPending('Speech synthesis interrupted');
       worker.terminate?.();
       worker = null;
