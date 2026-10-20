@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createLocalSTTProvider } from '../platform/voice/local-stt-provider.js';
 
 function fakeRuntimeFactory({ fail = false } = {}) {
-  let loads = 0, stops = 0, disposes = 0;
+  let loads = 0, prepares = 0, stops = 0, disposes = 0;
   const runtime = {
+    async prepare(){ prepares += 1; },
     async start(_stream, handlers = {}) {
       handlers.onPartial?.('hello');
       handlers.onFinal?.('hello world');
@@ -14,7 +15,7 @@ function fakeRuntimeFactory({ fail = false } = {}) {
   };
   return {
     factory: async () => { loads += 1; if (fail) throw new Error('stt load failed'); return runtime; },
-    stats: () => ({ loads, stops, disposes }),
+    stats: () => ({ loads, prepares, stops, disposes }),
   };
 }
 
@@ -30,13 +31,20 @@ test('loads local STT lazily once and emits partial/final transcripts', async ()
   assert.deepEqual(events, [['partial','hello'],['final','hello world']]);
 });
 
+test('prepare warms the real local runtime without starting capture', async () => {
+  const fake = fakeRuntimeFactory();
+  const provider = createLocalSTTProvider({ runtimeFactory: fake.factory });
+  await provider.prepare();
+  assert.deepEqual(fake.stats(), { loads:1, prepares:1, stops:0, disposes:0 });
+});
+
 test('stop and dispose reach runtime', async () => {
   const fake = fakeRuntimeFactory();
   const provider = createLocalSTTProvider({ runtimeFactory: fake.factory });
   await provider.isAvailable();
   await provider.stop();
   await provider.dispose();
-  assert.deepEqual(fake.stats(), { loads:1, stops:1, disposes:1 });
+  assert.deepEqual(fake.stats(), { loads:1, prepares:0, stops:1, disposes:1 });
 });
 
 test('initialization failure reports unavailable', async () => {
