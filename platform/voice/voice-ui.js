@@ -21,7 +21,7 @@ function renderVoiceShell(tutorHost) {
       <button type="button" data-voice-stop disabled>End voice</button>
     </div>
     <div class="trillion-voice__transcript" aria-live="polite"><strong>Live transcript</strong><p data-voice-transcript>Voice has not started.</p></div>
-    <p class="trillion-voice__privacy">Microphone access starts only after you press <strong>Start voice</strong>. The text tutor remains available if voice is unsupported or unavailable.</p>
+    <p class="trillion-voice__privacy">Microphone access starts only after you press <strong>Start voice</strong>, and local speech models are prepared before the microphone opens. The text tutor remains available if voice is unsupported or unavailable.</p>
   `;
   tutorHost.appendChild(section);
   return section;
@@ -80,10 +80,13 @@ function bootVoice(bridge) {
       tutor: bridge.controller,
       onState(next) {
         state.textContent = next;
-        if (next === 'thinking') {
+        if (next === 'preparing') status.textContent = 'Preparing private local speech models on this device…';
+        else if (next === 'requesting-permission') status.textContent = 'Local speech is ready. Requesting microphone permission…';
+        else if (next === 'thinking') {
+          status.textContent = 'Using the grounded course tutor to answer…';
           bridge.replaceAnswer?.('');
           bridge.renderSources?.([]);
-        }
+        } else if (next === 'speaking') status.textContent = 'Speaking the grounded answer. You can interrupt at any time.';
         const active = !['stopped','disposed'].includes(next);
         startButton.disabled = active;
         muteButton.disabled = !active;
@@ -105,7 +108,7 @@ function bootVoice(bridge) {
   }
 
   startButton.addEventListener('click', async () => {
-    status.textContent = 'Requesting microphone permission…';
+    status.textContent = 'Preparing local voice. Your microphone is not open yet…';
     try {
       const active = await ensureSession();
       bridge.controller.setModule?.(bridge.getCurrentModuleIndex?.() ?? 0);
@@ -123,9 +126,13 @@ function bootVoice(bridge) {
     muted = !muted;
     if (muted) session.mute(); else session.unmute();
     muteButton.textContent = muted ? 'Unmute' : 'Mute';
+    status.textContent = muted ? 'Microphone input is muted.' : 'Listening again.';
   });
 
-  interruptButton.addEventListener('click', async () => { await session?.interrupt(); });
+  interruptButton.addEventListener('click', async () => {
+    await session?.interrupt();
+    status.textContent = 'Tutor speech stopped. Listening again.';
+  });
   stopButton.addEventListener('click', async () => {
     await session?.stop();
     status.textContent = 'Voice ended. Press Start voice whenever you want to talk again.';
