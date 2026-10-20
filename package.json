@@ -11,6 +11,8 @@
     "render:videos": "node scripts/render-course-videos.mjs",
     "package:videos": "node scripts/package-course-videos.mjs",
     "deploy:videos": "node scripts/deploy-course-videos.mjs",
+    "qualify": "node scripts/qualify-trillion-platform.mjs",
+    "qualify:runtime": "node scripts/qualify-trillion-platform.mjs --runtime",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
