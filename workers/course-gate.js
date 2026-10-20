@@ -35,12 +35,14 @@ function protectedProductFor(path) {
   if (PROTECTED.has(path)) return PROTECTED.get(path);
   if (path.startsWith('/platform/voice/')) return 'starter';
   if (path.startsWith('/platform/xr/')) return 'starter';
+  if (path.startsWith('/platform/video/')) return 'starter';
   if (path.startsWith('/courses/xr/')) return 'starter';
+  if (path.startsWith('/courses/video/')) return 'starter';
   if (path.startsWith('/vendor/sherpa-onnx/')) return 'starter';
   return null;
 }
 
-const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path.startsWith('/platform/voice/') || path.startsWith('/platform/xr/') || path.startsWith('/vendor/sherpa-onnx/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
+const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path.startsWith('/platform/voice/') || path.startsWith('/platform/xr/') || path.startsWith('/platform/video/') || path.startsWith('/vendor/sherpa-onnx/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
 const SECURITY_BASE = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -63,16 +65,43 @@ function typeFor(path) {
   if (path.endsWith('.js') || path.endsWith('.mjs')) return 'application/javascript; charset=utf-8';
   if (path.endsWith('.json')) return 'application/json; charset=utf-8';
   if (path.endsWith('.svg')) return 'image/svg+xml; charset=utf-8';
+  if (path.endsWith('.vtt')) return 'text/vtt; charset=utf-8';
+  if (path.endsWith('.srt')) return 'application/x-subrip; charset=utf-8';
+  if (path.endsWith('.txt')) return 'text/plain; charset=utf-8';
+  if (path.endsWith('.mp4')) return 'video/mp4';
+  if (path.endsWith('.webm')) return 'video/webm';
   if (path.endsWith('.wasm')) return 'application/wasm';
   if (path.endsWith('.data') || path.endsWith('.onnx') || path.endsWith('.bin')) return 'application/octet-stream';
   return 'text/plain; charset=utf-8';
 }
 
 function isBinaryPath(path) {
-  return path.endsWith('.wasm') || path.endsWith('.data') || path.endsWith('.onnx') || path.endsWith('.bin');
+  return path.endsWith('.wasm') || path.endsWith('.data') || path.endsWith('.onnx') || path.endsWith('.bin') || path.endsWith('.mp4') || path.endsWith('.webm');
 }
 
 export function binaryMetadataKey(path) { return `binary-meta:${path}`; }
+
+export function parseByteRange(header, size) {
+  const total = Number(size);
+  if (!header || !Number.isFinite(total) || total <= 0) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  let start;
+  let end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = Number(match[1]);
+    if (!Number.isInteger(start) || start < 0 || start >= total) return null;
+    end = match[2] ? Number(match[2]) : total - 1;
+    if (!Number.isInteger(end) || end < start) return null;
+    end = Math.min(total - 1, end);
+  }
+  return { start, end };
+}
 
 function bytesToBase64Url(bytes) {
   let binary = '';
@@ -184,7 +213,7 @@ async function serveChunkedBinary(request, env, path, isProtected, metadata) {
       if (index >= count) { controller.close(); return; }
       const chunk = await env.COURSE_KV.get(`${prefix}:${index}`, { type:'arrayBuffer' });
       if (chunk === null) {
-        controller.error(new Error(`Missing protected model chunk ${index}`));
+        controller.error(new Error(`Missing protected binary chunk ${index}`));
         return;
       }
       controller.enqueue(new Uint8Array(chunk));
@@ -194,6 +223,28 @@ async function serveChunkedBinary(request, env, path, isProtected, metadata) {
   return new Response(stream, { status:200, headers });
 }
 
+function serveDirectBinary(request, path, isProtected, body) {
+  const bytes = new Uint8Array(body);
+  const size = bytes.byteLength;
+  const headers = responseHeaders(path, isProtected);
+  headers.set('accept-ranges', 'bytes');
+  const rangeHeader = request.headers.get('range');
+  if (rangeHeader) {
+    const range = parseByteRange(rangeHeader, size);
+    if (!range) {
+      headers.set('content-range', `bytes */${size}`);
+      headers.set('content-length', '0');
+      return new Response(null, { status:416, headers });
+    }
+    const slice = bytes.slice(range.start, range.end + 1);
+    headers.set('content-range', `bytes ${range.start}-${range.end}/${size}`);
+    headers.set('content-length', String(slice.byteLength));
+    return new Response(request.method === 'HEAD' ? null : slice, { status:206, headers });
+  }
+  headers.set('content-length', String(size));
+  return new Response(request.method === 'HEAD' ? null : bytes, { status:200, headers });
+}
+
 async function serveKv(request, env, path, isProtected) {
   if (isBinaryPath(path)) {
     const metadata = await env.COURSE_KV.get(binaryMetadataKey(path), { type:'json' });
@@ -201,10 +252,11 @@ async function serveKv(request, env, path, isProtected) {
       const response = await serveChunkedBinary(request, env, path, isProtected, metadata);
       if (response) return response;
     }
+    const body = await env.COURSE_KV.get(path, { type:'arrayBuffer' });
+    if (body === null) return new Response('Course asset unavailable', { status:502, headers:securityHeaders(path) });
+    return serveDirectBinary(request, path, isProtected, body);
   }
-  const body = isBinaryPath(path)
-    ? await env.COURSE_KV.get(path, { type: 'arrayBuffer' })
-    : await env.COURSE_KV.get(path);
+  const body = await env.COURSE_KV.get(path);
   if (body === null) return new Response('Course asset unavailable', { status: 502, headers: securityHeaders(path) });
   return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers: responseHeaders(path, isProtected) });
 }
