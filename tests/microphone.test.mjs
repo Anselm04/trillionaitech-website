@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMicrophoneController } from '../platform/voice/microphone.js';
 
+const expectedConstraints={audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false};
+
 function fakeMediaDevices({ reject = false } = {}) {
   let calls = 0;
   let stopped = 0;
   const stream = { getTracks: () => [{ stop(){ stopped += 1; } }, { stop(){ stopped += 1; } }] };
   return {
-    mediaDevices: { async getUserMedia(constraints){ calls += 1; assert.deepEqual(constraints,{audio:true,video:false}); if (reject) throw new Error('denied'); return stream; } },
+    mediaDevices: { async getUserMedia(constraints){ calls += 1; assert.deepEqual(constraints,expectedConstraints); if (reject) throw new Error('denied'); return stream; } },
     stats: () => ({ calls, stopped, stream }),
   };
 }
@@ -18,7 +20,7 @@ test('construction never requests microphone permission', () => {
   assert.equal(fake.stats().calls, 0);
 });
 
-test('request obtains one stream and reuses it', async () => {
+test('request obtains one echo-controlled stream and reuses it', async () => {
   const fake = fakeMediaDevices();
   const mic = createMicrophoneController({ mediaDevices: fake.mediaDevices });
   const first = await mic.request();
