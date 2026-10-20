@@ -40,35 +40,101 @@ npx --yes esbuild@0.25.0 "${ENTRY}" \
 
 echo "Resolving and snapshotting ${MODEL_REPO} into TrillionAI vendor storage..."
 MODEL_REVISION_RESOLVED="$(python3 - "${MODEL_REPO}" "${MODEL_REVISION_REQUESTED}" "${MODEL_DIR}" "${PROVENANCE}" <<'PY'
-import json, sys
-from huggingface_hub import HfApi, snapshot_download
+import json, os, shutil, sys
+from huggingface_hub import HfApi, hf_hub_download, snapshot_download
+
 repo_id, requested, local_dir, provenance = sys.argv[1:]
-api=HfApi()
-info=api.model_info(repo_id, revision=requested or None)
-revision=info.sha
+api = HfApi()
+
+def card_dict(info):
+    card = getattr(info, 'card_data', None)
+    if card is None:
+        card = getattr(info, 'cardData', None)
+    if isinstance(card, dict):
+        return card
+    if card is not None:
+        try:
+            return card.to_dict()
+        except Exception:
+            try:
+                return dict(card)
+            except Exception:
+                pass
+    return {}
+
+def first_base_model(value):
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        for item in value:
+            if isinstance(item, str):
+                return item
+            if isinstance(item, dict) and isinstance(item.get('repo'), str):
+                return item['repo']
+    if isinstance(value, dict):
+        for key in ('repo', 'id', 'name'):
+            if isinstance(value.get(key), str):
+                return value[key]
+    return None
+
+info = api.model_info(repo_id, revision=requested or None)
+revision = info.sha
 if not revision:
     raise SystemExit('Could not resolve immutable model revision')
-snapshot_download(repo_id=repo_id, revision=revision, local_dir=local_dir)
-card=getattr(info,'cardData',None)
-license_name=None
-if isinstance(card,dict):
-    license_name=card.get('license')
-elif card is not None:
+
+repo_card = card_dict(info)
+repo_license = repo_card.get('license')
+base_repo = first_base_model(repo_card.get('base_model'))
+base_revision = None
+base_license = None
+license_source_repository = repo_id
+license_source_revision = revision
+license_source = 'model-card'
+
+if not repo_license:
+    if not base_repo:
+        raise SystemExit('Model repository has no licence metadata and declares no base_model; refusing to infer licence')
+    base_info = api.model_info(base_repo)
+    base_revision = base_info.sha
+    if not base_revision:
+        raise SystemExit('Could not resolve immutable base-model revision for licence provenance')
+    base_card = card_dict(base_info)
+    base_license = base_card.get('license')
+    if not base_license:
+        raise SystemExit('Base model has no licence metadata; refusing to package')
+    license_source_repository = base_repo
+    license_source_revision = base_revision
+    license_source = 'base-model-card'
+
+license_name = repo_license or base_license
+license_file = None
+for candidate_repo, candidate_revision in ((repo_id, revision), (base_repo, base_revision)):
+    if not candidate_repo or not candidate_revision:
+        continue
     try:
-        license_name=card.get('license')
+        license_file = hf_hub_download(repo_id=candidate_repo, filename='LICENSE', revision=candidate_revision)
+        break
     except Exception:
-        try:
-            license_name=card.to_dict().get('license')
-        except Exception:
-            pass
-record={
-    'repository':repo_id,
-    'revision':revision,
-    'requestedRevision':requested or None,
-    'license':license_name,
+        continue
+if not license_file:
+    raise SystemExit('Could not retrieve a LICENSE file from the model or declared base model; refusing to package')
+
+snapshot_download(repo_id=repo_id, revision=revision, local_dir=local_dir)
+out_dir = os.path.dirname(provenance)
+shutil.copyfile(license_file, os.path.join(out_dir, 'MODEL-LICENSE.txt'))
+record = {
+    'repository': repo_id,
+    'revision': revision,
+    'requestedRevision': requested or None,
+    'license': license_name,
+    'licenseSource': license_source,
+    'licenseSourceRepository': license_source_repository,
+    'licenseSourceRevision': license_source_revision,
+    'baseModelRepository': base_repo,
+    'baseModelRevision': base_revision,
 }
-with open(provenance,'w',encoding='utf-8') as f:
-    json.dump(record,f,indent=2,sort_keys=True)
+with open(provenance, 'w', encoding='utf-8') as f:
+    json.dump(record, f, indent=2, sort_keys=True)
     f.write('\n')
 print(revision)
 PY
@@ -76,6 +142,7 @@ PY
 
 test -n "${MODEL_REVISION_RESOLVED}"
 test -s "${PROVENANCE}"
+test -s "${OUT}/MODEL-LICENSE.txt"
 
 # snapshot_download may leave its own local cache metadata next to runtime files.
 # It is build machinery, not part of the learner runtime, so never publish it.
@@ -98,15 +165,27 @@ done
 test -s "${OUT}/webllm.js"
 test -s "${LIB_DIR}/${MODEL_LIB_FILE}"
 
-MODEL_LICENSE="$(python3 - "${PROVENANCE}" <<'PY'
+readarray -t LICENSE_FIELDS < <(python3 - "${PROVENANCE}" <<'PY'
 import json,sys
 try:
-    value=json.load(open(sys.argv[1],encoding='utf-8')).get('license')
+    record=json.load(open(sys.argv[1],encoding='utf-8'))
 except Exception:
-    value=None
-print(value or 'unknown')
+    record={}
+print(record.get('license') or 'unknown')
+print(record.get('licenseSource') or 'unknown')
+print(record.get('licenseSourceRepository') or 'unknown')
+print(record.get('licenseSourceRevision') or 'unknown')
+print(record.get('baseModelRepository') or '')
+print(record.get('baseModelRevision') or '')
 PY
-)"
+)
+MODEL_LICENSE="${LICENSE_FIELDS[0]}"
+MODEL_LICENSE_SOURCE="${LICENSE_FIELDS[1]}"
+MODEL_LICENSE_REPOSITORY="${LICENSE_FIELDS[2]}"
+MODEL_LICENSE_REVISION="${LICENSE_FIELDS[3]}"
+BASE_MODEL_REPOSITORY="${LICENSE_FIELDS[4]}"
+BASE_MODEL_REVISION="${LICENSE_FIELDS[5]}"
+
 if [ "$(printf '%s' "${MODEL_LICENSE}" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "${EXPECTED_MODEL_LICENSE}" | tr '[:upper:]' '[:lower:]')" ]; then
   echo "Model licence '${MODEL_LICENSE}' does not match required commercial-use policy '${EXPECTED_MODEL_LICENSE}'. Refusing to package." >&2
   exit 1
@@ -130,8 +209,13 @@ cat > "${OUT}/manifest.json" <<JSON
   "version": "${WEBLLM_VERSION}",
   "runtimeLicense": "Apache-2.0",
   "modelLicense": "${MODEL_LICENSE}",
+  "modelLicenseSource": "${MODEL_LICENSE_SOURCE}",
+  "modelLicenseRepository": "${MODEL_LICENSE_REPOSITORY}",
+  "modelLicenseRevision": "${MODEL_LICENSE_REVISION}",
   "modelRepository": "${MODEL_REPO}",
   "modelRevision": "${MODEL_REVISION_RESOLVED}",
+  "baseModelRepository": "${BASE_MODEL_REPOSITORY}",
+  "baseModelRevision": "${BASE_MODEL_REVISION}",
   "packageBytes": ${TOTAL_BYTES},
   "model": {
     "id": "${MODEL_ID}",
@@ -145,4 +229,4 @@ cat > "${OUT}/manifest.json" <<JSON
 }
 JSON
 
-echo "Built self-hosted TrillionAI AI runtime at ${OUT} (${TOTAL_BYTES} bytes, model revision ${MODEL_REVISION_RESOLVED}, licence ${MODEL_LICENSE})."
+echo "Built self-hosted TrillionAI AI runtime at ${OUT} (${TOTAL_BYTES} bytes, model revision ${MODEL_REVISION_RESOLVED}, licence ${MODEL_LICENSE} from ${MODEL_LICENSE_SOURCE})."
