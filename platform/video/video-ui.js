@@ -1,8 +1,27 @@
 const MANIFEST_URL='/courses/video/ai-business-starter/manifest.json';
+const REQUIRED_RENDER_MODE='trillionai-motion-graphics-v1';
+const REQUIRED_NARRATION_ENGINE='trillionai-local-kitten';
 
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
-function validVideo(item){return Boolean(item&&item.lesson?.src&&item.lesson?.captions&&item.lesson?.transcript&&item.short?.src);}
+function validVideo(item){
+  return Boolean(
+    item&&Number(item.duration)>0&&
+    item.lesson?.src&&item.lesson?.captions&&item.lesson?.transcript&&Number(item.lesson?.motionFrames)>item.duration&&
+    item.short?.src&&item.short?.captions&&item.short?.transcript&&Number(item.short?.motionFrames)>item.duration
+  );
+}
+
+function validManifest(manifest){
+  return Boolean(
+    manifest&&
+    manifest.renderMode===REQUIRED_RENDER_MODE&&
+    manifest.narrationEngine===REQUIRED_NARRATION_ENGINE&&
+    Array.isArray(manifest.videos)&&
+    manifest.videos.length===8&&
+    !manifest.videos.some(item=>!validVideo(item))
+  );
+}
 
 function renderModuleVideo(moduleElement,item,index){
   if(moduleElement.querySelector('[data-module-video]'))return;
@@ -10,7 +29,7 @@ function renderModuleVideo(moduleElement,item,index){
   section.className='trillion-video';section.dataset.moduleVideo=String(index+1);
   section.innerHTML=`
     <div class="trillion-video__head">
-      <div><span>REAL LESSON VIDEO</span><h3>${escapeHtml(item.title)}</h3></div>
+      <div><span>NARRATED MOTION LESSON</span><h3>${escapeHtml(item.title)}</h3></div>
       <small>${Math.round(Number(item.duration||0))} sec</small>
     </div>
     <video controls playsinline preload="metadata" poster="" aria-label="${escapeHtml(item.title)}">
@@ -18,8 +37,8 @@ function renderModuleVideo(moduleElement,item,index){
       <track kind="captions" srclang="en" label="English" src="${escapeHtml(item.lesson.captions)}" default>
       Your browser does not support the lesson video. The complete written lesson remains available below.
     </video>
-    <div class="trillion-video__links"><a href="${escapeHtml(item.lesson.transcript)}" target="_blank" rel="noopener">Open transcript</a><a href="${escapeHtml(item.short.src)}" target="_blank" rel="noopener">Open vertical recap</a></div>
-    <p class="trillion-video__fallback">Video is an optional recap. All required teaching, exercises and assessments remain in the written course.</p>`;
+    <div class="trillion-video__links"><a href="${escapeHtml(item.lesson.transcript)}" target="_blank" rel="noopener">Open transcript</a><a href="${escapeHtml(item.short.src)}" target="_blank" rel="noopener">Open vertical narrated recap</a></div>
+    <p class="trillion-video__fallback">This narrated motion lesson is optional. All required teaching, exercises and assessments remain in the written course.</p>`;
   const heading=moduleElement.querySelector('.module-heading');
   if(heading?.nextSibling)moduleElement.insertBefore(section,heading.nextSibling);else moduleElement.appendChild(section);
 }
@@ -30,7 +49,7 @@ async function bootVideo(){
   if(!response.ok)return;
   let manifest;
   try{manifest=await response.json();}catch(_){return;}
-  if(!manifest||!Array.isArray(manifest.videos)||manifest.videos.length!==8||manifest.videos.some(item=>!validVideo(item)))return;
+  if(!validManifest(manifest))return;
   const modules=[...document.querySelectorAll('.course-module')];
   if(modules.length<8)return;
   manifest.videos.forEach((item,index)=>renderModuleVideo(modules[index],item,index));
