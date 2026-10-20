@@ -7,6 +7,9 @@ const ROOT = process.cwd();
 const REPORT = path.join(ROOT, 'build', 'qualification', 'trillion-platform-runtime.json');
 const DEPLOY = process.argv.includes('--deploy');
 const EXPECTED_AI_REVISION = process.env.TRILLIONAI_WEBLLM_MODEL_REVISION || '38f1bf9c80b1c005775c9308303530a6aaa87f09';
+const EXPECTED_SHERPA_COMMIT = process.env.TRILLIONAI_SHERPA_COMMIT || '11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf';
+const EXPECTED_ASR_HASH = String(process.env.TRILLIONAI_ASR_ARCHIVE_SHA256 || '').toLowerCase();
+const EXPECTED_TTS_HASH = String(process.env.TRILLIONAI_TTS_ARCHIVE_SHA256 || '').toLowerCase();
 
 function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 function fail(message) { console.error(`RELEASE BLOCKED: ${message}`); process.exit(1); }
@@ -34,6 +37,7 @@ function requiredProbe(report,name) {
   if(!result||result.ok!==true)fail(`required runtime evidence did not pass: ${name}`);
   return result;
 }
+function requireHash(name,value){if(!/^[0-9a-f]{64}$/.test(value))fail(`${name} must be the trusted 64-character archive SHA-256`);}
 
 if (!fs.existsSync(REPORT)) fail('runtime qualification report is missing; run npm run qualify:runtime first');
 let report;
@@ -52,11 +56,19 @@ verifyManifest(report.sourceManifest,'source');
 verifyManifest(report.runtimeManifest,'runtime artifact');
 
 const browserProbe=requiredProbe(report,'browser runtime probe');
-requiredProbe(report,'real-device voice probe');
+const voiceProbe=requiredProbe(report,'real-device voice probe');
 const browserEvidence=String(browserProbe.stdout||'');
 if(!browserEvidence.includes('trillionai-ai-browser-verification-v1'))fail('browser runtime probe did not emit TrillionAI AI verification evidence');
 if(!browserEvidence.includes('"passed": true')&&!browserEvidence.includes('"passed":true'))fail('browser runtime probe evidence does not prove a passing AI completion');
 if(!browserEvidence.includes(EXPECTED_AI_REVISION))fail(`browser runtime probe did not prove AI model revision ${EXPECTED_AI_REVISION}`);
+
+requireHash('TRILLIONAI_ASR_ARCHIVE_SHA256',EXPECTED_ASR_HASH);
+requireHash('TRILLIONAI_TTS_ARCHIVE_SHA256',EXPECTED_TTS_HASH);
+const voiceEvidence=String(voiceProbe.stdout||'');
+if(!voiceEvidence.includes('trillionai-voice-device-verification-v1'))fail('real-device voice probe did not emit structured TrillionAI voice evidence');
+if(!voiceEvidence.includes('"passed": true')&&!voiceEvidence.includes('"passed":true'))fail('real-device voice evidence does not prove a passing device qualification');
+for(const expected of [EXPECTED_SHERPA_COMMIT,EXPECTED_ASR_HASH,EXPECTED_TTS_HASH])if(!voiceEvidence.includes(expected))fail(`real-device voice evidence is not bound to expected runtime provenance: ${expected}`);
+for(const proof of ['"microphone": true','"tts": true','"bargeIn": true'])if(!voiceEvidence.includes(proof)&&!voiceEvidence.includes(proof.replace(': ',':')))fail(`real-device voice evidence is missing ${proof}`);
 
 const currentHead = gitHead();
 if (report.gitHead && currentHead && report.gitHead !== currentHead) fail(`qualification was produced for ${report.gitHead}, but current revision is ${currentHead}`);
@@ -65,6 +77,7 @@ console.log(`Runtime qualification accepted: ${suppliedHash}`);
 console.log(`Qualified source files: ${report.sourceManifest.length}`);
 console.log(`Qualified runtime artifacts: ${report.runtimeManifest.length}`);
 console.log(`Verified AI browser model revision: ${EXPECTED_AI_REVISION}`);
+console.log(`Verified voice runtime: Sherpa ${EXPECTED_SHERPA_COMMIT}`);
 if (!DEPLOY) {
   console.log('Release dry-run passed. Use --deploy only when production publication is intended.');
   process.exit(0);
@@ -74,9 +87,6 @@ if (process.env.TRILLIONAI_RELEASE_CONFIRM !== 'YES') {
   fail('set TRILLIONAI_RELEASE_CONFIRM=YES for an intentional production release');
 }
 
-// Security boundary first. Then publish customer/platform text assets. Self-hosted
-// AI, voice and video packages each publish their readiness manifest only after
-// every dependency is uploaded successfully, so partial features stay invisible.
 run('npx', ['wrangler', 'deploy']);
 run(process.execPath, ['scripts/deploy-platform-assets.mjs']);
 run(process.execPath, ['scripts/deploy-self-hosted-webllm.mjs']);
