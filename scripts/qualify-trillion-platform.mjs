@@ -17,7 +17,7 @@ function fileBytes(dir,exclude=new Set()){return walk(dir).filter(file=>!exclude
 function hashEntries(files){return[...new Set(files)].filter(file=>fs.existsSync(file)&&fs.statSync(file).isFile()).sort().map(file=>({file:rel(file),sha256:sha256(file),bytes:fs.statSync(file).size}));}
 
 const criticalRoots=['platform','courses','downloads/r','workers','scripts','tests'];
-const criticalExact=['package.json','wrangler.jsonc','wrangler.commercial.jsonc'];
+const criticalExact=['package.json','wrangler.jsonc','wrangler.commercial.jsonc','wrangler.qualification.jsonc'];
 const criticalFiles=[...criticalRoots.flatMap(root=>walk(path.join(ROOT,root))),...criticalExact.map(file=>path.join(ROOT,file))]
   .filter(file=>fs.existsSync(file)&&fs.statSync(file).isFile())
   .filter(file=>/\.(?:js|mjs|json|css|html|sh|py|jsonc)$/.test(file))
@@ -44,8 +44,8 @@ if(tests.length)run('node test suite',process.execPath,['--test',...tests]);
 const mandatory=[
   'platform/progress/progress-sync.js','platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
   'platform/xr/xr-runtime.js','platform/xr/webxr-session.js','platform/video/video-ui.js','platform/video/video-runtime-probe.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
-  'workers/access-session.js','workers/commercial-gate.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js',
-  'scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs','scripts/verify-video-runtime-browser.mjs','scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
+  'workers/access-session.js','workers/commercial-gate.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js','workers/runtime-readiness.js','workers/qualification-gate.js',
+  'scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs','scripts/verify-video-runtime-browser.mjs','scripts/verify-deployed-platform.mjs','scripts/deploy-qualification-staging.mjs','scripts/wrangler-target.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc','wrangler.qualification.jsonc',
 ];
 for(const file of mandatory)record(`required ${file}`,exists(file));
 
