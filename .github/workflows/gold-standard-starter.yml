@@ -26,6 +26,7 @@ jobs:
             courses/gold-standard-starter.js
             courses/xr/ai-business-starter-scene.js
             courses/video/ai-business-starter-video-projects.js
+            workers/course-products.js
             workers/course-gate.js
             workers/platform-gate.js
             platform/capabilities.js
