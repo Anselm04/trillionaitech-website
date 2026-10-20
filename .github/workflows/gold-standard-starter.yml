@@ -22,50 +22,32 @@ jobs:
         shell: bash
         run: |
           set +e
-          node --check courses/gold-standard-starter.js
-          s1=$?
-          node --check workers/course-gate.js
-          s2=$?
-          node --check platform/capabilities.js
-          s3=$?
-          node --check platform/tutor/tutor-ui.js
-          s4=$?
-          node --check platform/voice/voice-provider.js
-          s5=$?
-          node --check platform/voice/microphone.js
-          s6=$?
-          node --check platform/voice/local-stt-provider.js
-          s7=$?
-          node --check platform/voice/vad-provider.js
-          s8=$?
-          node --check platform/voice/local-tts-provider.js
-          s9=$?
-          node --check platform/voice/voice-session-controller.js
-          s10=$?
-          node --check platform/voice/voice-ui.js
-          s11=$?
-          node --test \
-            tests/gold-standard-starter.test.mjs \
-            tests/course-gate.test.mjs \
-            tests/capabilities.test.mjs \
-            tests/starter-knowledge.test.mjs \
-            tests/course-retrieval.test.mjs \
-            tests/tutor-provider.test.mjs \
-            tests/tutor-policy.test.mjs \
-            tests/webllm-provider.test.mjs \
-            tests/tutor-controller.test.mjs \
-            tests/starter-tutor-ui.test.mjs \
-            tests/tutor-production-gate.test.mjs \
-            tests/voice-provider.test.mjs \
-            tests/microphone.test.mjs \
-            tests/local-stt-provider.test.mjs \
-            tests/vad-provider.test.mjs \
-            tests/local-tts-provider.test.mjs \
-            tests/voice-session-controller.test.mjs \
-            tests/starter-voice-ui.test.mjs \
-            tests/voice-production-gate.test.mjs 2>&1 | tee gold-test-output.txt
-          s12=${PIPESTATUS[0]}
-          status=$(( s1 || s2 || s3 || s4 || s5 || s6 || s7 || s8 || s9 || s10 || s11 || s12 ))
+          files=(
+            courses/gold-standard-starter.js
+            workers/course-gate.js
+            platform/capabilities.js
+            platform/tutor/tutor-ui.js
+            platform/voice/voice-provider.js
+            platform/voice/microphone.js
+            platform/voice/local-stt-provider.js
+            platform/voice/vad-provider.js
+            platform/voice/local-tts-provider.js
+            platform/voice/voice-session-controller.js
+            platform/voice/voice-ui.js
+            platform/voice/web-audio-output.js
+            platform/voice/sherpa-local-runtime.js
+            platform/voice/sherpa-asr-worker.js
+            platform/voice/sherpa-tts-worker.js
+            platform/voice/voice-runtime-bootstrap.js
+            scripts/prepare-kv-binary-chunks.mjs
+          )
+          status=0
+          for file in "${files[@]}"; do
+            node --check "$file" || status=1
+          done
+          node --test tests/*.test.mjs 2>&1 | tee gold-test-output.txt
+          tests_status=${PIPESTATUS[0]}
+          status=$(( status || tests_status ))
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
       - name: Upload test evidence
