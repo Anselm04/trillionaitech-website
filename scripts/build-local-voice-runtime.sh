@@ -32,14 +32,19 @@ pushd "${WORK}" >/dev/null
 cp -R build-wasm-simd-asr/install/bin/wasm/asr/. "${OUT}/asr/"
 popd >/dev/null
 
+# Kokoro's upstream weights are Apache-2.0. We use the int8 English export for a
+# substantially smaller browser payload than the full-precision model.
 pushd "${WORK}/wasm/tts/assets" >/dev/null
-TTS_ARCHIVE="vits-piper-en_US-libritts_r-medium.tar.bz2"
+TTS_ARCHIVE="kokoro-int8-en-v0_19.tar.bz2"
 wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${TTS_ARCHIVE}"
 tar xf "${TTS_ARCHIVE}"
 TTS_DIR="${TTS_ARCHIVE%.tar.bz2}"
-mv "${TTS_DIR}/en_US-libritts_r-medium.onnx" model.onnx
+mv "${TTS_DIR}/model.int8.onnx" model.onnx
+mv "${TTS_DIR}/voices.bin" ./voices.bin
 mv "${TTS_DIR}/tokens.txt" ./tokens.txt
 mv "${TTS_DIR}/espeak-ng-data" ./espeak-ng-data
+cp "${TTS_DIR}/LICENSE" "${OUT}/tts/MODEL-LICENSE" 2>/dev/null || true
+cp "${TTS_DIR}/README.md" "${OUT}/tts/MODEL-README.md" 2>/dev/null || true
 rm -rf "${TTS_DIR}" "${TTS_ARCHIVE}"
 popd >/dev/null
 
@@ -52,7 +57,9 @@ cat > "${OUT}/manifest.json" <<JSON
 {
   "engine": "sherpa-onnx",
   "version": "${SHERPA_VERSION}",
-  "license": "Apache-2.0",
+  "engineLicense": "Apache-2.0",
+  "ttsModel": "kokoro-int8-en-v0_19",
+  "ttsModelLicense": "Apache-2.0",
   "asr": "/vendor/sherpa-onnx/${SHERPA_VERSION}/asr/",
   "tts": "/vendor/sherpa-onnx/${SHERPA_VERSION}/tts/",
   "selfHosted": true
