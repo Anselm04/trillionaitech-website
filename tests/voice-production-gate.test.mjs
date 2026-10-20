@@ -49,8 +49,9 @@ test('self-hosted open-source voice runtime has reproducible compact build path'
   assert.match(build,/build-wasm-simd-tts\.sh/);
   assert.match(build,/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/);
   assert.match(build,/asrModelLicense.*Apache-2\.0/);
-  assert.match(build,/kokoro-int8-en-v0_19/);
+  assert.match(build,/kitten-nano-en-v0_1-fp16/);
   assert.match(build,/ttsModelLicense.*Apache-2\.0/);
+  assert.match(ttsWorker,/kittenConfig/);
   assert.match(worker,/vendor\/sherpa-onnx/);
 });
 
