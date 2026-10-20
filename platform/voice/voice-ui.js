@@ -38,6 +38,9 @@ function bootVoice(bridge) {
   const tutorHost = document.querySelector('[data-trillion-tutor]');
   if (!tutorHost || !bridge?.controller) return;
   const shell = renderVoiceShell(tutorHost);
+  if (shell.dataset.voiceBound === 'true') return;
+  shell.dataset.voiceBound = 'true';
+
   const status = shell.querySelector('[data-voice-status]');
   const state = shell.querySelector('[data-voice-state]');
   const transcript = shell.querySelector('[data-voice-transcript]');
@@ -139,7 +142,21 @@ function bootVoice(bridge) {
     startButton.disabled = false;
   });
 
-  window.addEventListener('pagehide', () => { session?.dispose(); }, { once:true });
+  const onDeviceChange = async () => {
+    if (!session || ['stopped','disposed'].includes(session.getState())) return;
+    await session.stop();
+    muted = false;
+    muteButton.textContent = 'Mute';
+    status.textContent = 'Audio device changed. Voice ended safely; press Start voice to use the new headset or microphone.';
+    state.textContent = 'Audio device changed';
+    startButton.disabled = false;
+  };
+  navigator.mediaDevices.addEventListener?.('devicechange', onDeviceChange);
+
+  window.addEventListener('pagehide', () => {
+    navigator.mediaDevices.removeEventListener?.('devicechange', onDeviceChange);
+    session?.dispose();
+  }, { once:true });
 }
 
 if (globalThis.TRILLIONAI_TUTOR_BRIDGE) bootVoice(globalThis.TRILLIONAI_TUTOR_BRIDGE);
