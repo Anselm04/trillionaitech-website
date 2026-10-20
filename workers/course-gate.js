@@ -62,13 +62,15 @@ function typeFor(path) {
   if (path.endsWith('.json')) return 'application/json; charset=utf-8';
   if (path.endsWith('.svg')) return 'image/svg+xml; charset=utf-8';
   if (path.endsWith('.wasm')) return 'application/wasm';
-  if (path.endsWith('.data') || path.endsWith('.onnx')) return 'application/octet-stream';
+  if (path.endsWith('.data') || path.endsWith('.onnx') || path.endsWith('.bin')) return 'application/octet-stream';
   return 'text/plain; charset=utf-8';
 }
 
 function isBinaryPath(path) {
-  return path.endsWith('.wasm') || path.endsWith('.data') || path.endsWith('.onnx');
+  return path.endsWith('.wasm') || path.endsWith('.data') || path.endsWith('.onnx') || path.endsWith('.bin');
 }
+
+export function binaryMetadataKey(path) { return `binary-meta:${path}`; }
 
 function bytesToBase64Url(bytes) {
   let binary = '';
@@ -153,17 +155,56 @@ function accessRequired() {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Purchase required — TrillionAI Tech</title><style>body{margin:0;background:#050716;color:#f8fbff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}.card{max-width:680px;border:1px solid #2c496e;border-radius:24px;background:#0b1530;padding:32px}.btn{display:inline-block;margin-top:16px;padding:12px 18px;border-radius:12px;background:#25f4ff;color:#04101d;font-weight:800;text-decoration:none}a{color:#25f4ff}</style></head><body><main class="card"><h1>This course is for purchasers.</h1><p>If you have just paid, use the page Stripe redirected you to. Your completed purchase securely unlocks the course in this browser.</p><p>If you already purchased and need access restored, email <a href="mailto:support@trillionaitech.com">support@trillionaitech.com</a> from the email used at checkout.</p><a class="btn" href="/ai-business-starter-kit.html">View the AI Business Starter Kit</a></main></body></html>`, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...securityHeaders('') } });
 }
 
-async function serveKv(request, env, path, isProtected) {
-  const body = isBinaryPath(path)
-    ? await env.COURSE_KV.get(path, { type: 'arrayBuffer' })
-    : await env.COURSE_KV.get(path);
-  if (body === null) return new Response('Course asset unavailable', { status: 502, headers: securityHeaders(path) });
+function responseHeaders(path, isProtected) {
   const headers = new Headers({ 'content-type': typeFor(path), ...securityHeaders(path) });
   if (isProtected) {
     headers.set('cache-control', 'private, no-store, max-age=0');
     headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
-  } else headers.set('cache-control', 'public, max-age=300');
-  return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers });
+  } else {
+    headers.set('cache-control', 'public, max-age=300');
+  }
+  return headers;
+}
+
+async function serveChunkedBinary(request, env, path, isProtected, metadata) {
+  const count = Number(metadata?.chunkCount || 0);
+  const size = Number(metadata?.size || 0);
+  const prefix = String(metadata?.chunkPrefix || '');
+  if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(size) || size <= 0 || !prefix) return null;
+  const headers = responseHeaders(path, isProtected);
+  headers.set('content-type', metadata.contentType || typeFor(path));
+  headers.set('content-length', String(size));
+  headers.set('accept-ranges', 'none');
+  if (request.method === 'HEAD') return new Response(null, { status:200, headers });
+  let index = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (index >= count) { controller.close(); return; }
+      const chunk = await env.COURSE_KV.get(`${prefix}:${index}`, { type:'arrayBuffer' });
+      if (chunk === null) {
+        controller.error(new Error(`Missing protected model chunk ${index}`));
+        return;
+      }
+      controller.enqueue(new Uint8Array(chunk));
+      index += 1;
+    },
+  });
+  return new Response(stream, { status:200, headers });
+}
+
+async function serveKv(request, env, path, isProtected) {
+  if (isBinaryPath(path)) {
+    const metadata = await env.COURSE_KV.get(binaryMetadataKey(path), { type:'json' });
+    if (metadata) {
+      const response = await serveChunkedBinary(request, env, path, isProtected, metadata);
+      if (response) return response;
+    }
+  }
+  const body = isBinaryPath(path)
+    ? await env.COURSE_KV.get(path, { type: 'arrayBuffer' })
+    : await env.COURSE_KV.get(path);
+  if (body === null) return new Response('Course asset unavailable', { status: 502, headers: securityHeaders(path) });
+  return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers: responseHeaders(path, isProtected) });
 }
 
 export default {
