@@ -9,6 +9,14 @@ test('production worker entrypoint is the TrillionAI root gateway',()=>{
   assert.match(wrangler,/"main"\s*:\s*"workers\/root-gate\.js"/);
 });
 
+test('root gateway owns provenance-bound platform readiness before delegating',()=>{
+  assert.match(source,/PLATFORM_HEALTH='\/api\/platform-asset-health'/);
+  assert.match(source,/handlePlatformAssetHealth/);
+  const health=source.indexOf('url.pathname===PLATFORM_HEALTH');
+  const delegate=source.indexOf('platformGate.fetch');
+  assert.ok(health>=0&&delegate>health);
+});
+
 test('root gateway intercepts product progress API before delegating',()=>{
   assert.match(source,/PROGRESS_PREFIX='\/api\/course-progress\/'/);
   const route=source.indexOf('url.pathname.startsWith(PROGRESS_PREFIX)');
