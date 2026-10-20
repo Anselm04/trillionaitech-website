@@ -19,6 +19,7 @@ function deployFile(file){
   const relative=path.relative(sourceRoot,file).split(path.sep).join('/');
   const publicPath=`/courses/video/ai-business-starter/${relative}`;
   const size=fs.statSync(file).size;
+  if(publicPath.endsWith('.mp4')&&size>CHUNK_BYTES)throw new Error(`Video exceeds ${CHUNK_BYTES} byte direct-playback budget: ${publicPath}. Re-encode before deployment so browser byte-range seeking remains available.`);
   if(size<=CHUNK_BYTES){put(publicPath,file);return{publicPath,mode:'direct',size};}
   const digest=crypto.createHash('sha256').update(publicPath).digest('hex').slice(0,24);
   const prefix=`binary-chunk:${digest}`;const dir=path.join(stagingRoot,digest);fs.mkdirSync(dir,{recursive:true});
