@@ -16,4 +16,4 @@ const started=Date.parse(evidence.startedAt||'');
 if(!Number.isFinite(started))throw new Error('XR device evidence timestamp is invalid');
 const ageHours=(Date.now()-started)/3600000;
 if(ageHours<0||ageHours>maxAgeHours)throw new Error(`XR device evidence is stale (${ageHours.toFixed(2)} hours)`);
-console.log(JSON.stringify({schema:'trillionai-xr-device-verification-v1',passed:true,immersiveVR:true,sessionStarted:true,selectedObject:'evidence',sceneId:'ai-business-launch-system',tutorBridge:true,startedAt:evidence.startedAt},null,2));
+console.log(JSON.stringify({schema:'trillionai-xr-device-verification-v1',passed:true,immersiveSession:true,referenceSpace:true,controllerSelection:true,tutorContextBridge:true,selectedObject:'evidence',sceneId:'ai-business-launch-system',startedAt:evidence.startedAt},null,2));
