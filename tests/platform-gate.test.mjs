@@ -31,7 +31,8 @@ function envWith(values, secret='platform-test-secret') {
 }
 
 async function cookie(secret='platform-test-secret') {
-  const token = await courseGate.createAccessToken({ product:'starter', sessionId:'cs_test_PLATFORM1', now:1000 }, secret);
+  const now=Math.floor(Date.now()/1000);
+  const token = await courseGate.createAccessToken({ product:'starter', sessionId:'cs_test_PLATFORM1', now }, secret);
   return `tat_starter_access=${token}`;
 }
 
