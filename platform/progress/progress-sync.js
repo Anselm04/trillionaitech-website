@@ -43,15 +43,16 @@ async function putRemote(progress,{keepalive=false}={}){
 export async function startStarterProgressSync({storage=globalThis.localStorage,sessionStorage=globalThis.sessionStorage}={}){
   if(!storage||typeof fetch!=='function')return null;
   let local=safeParse(storage.getItem(STORAGE_KEY));
-  let lastSent=fingerprint(local);
+  let lastSent=fingerprint({});
   try{
     const remote=await getRemote();
     if(!remote){setStatus('Progress is saved on this device. Server sync becomes available after verified course access.');return null;}
+    lastSent=fingerprint(remote.progress||{});
     const merged=mergeRemoteIntoLocal(local,remote.progress||{});
     const before=fingerprint(local),after=fingerprint(merged);
     if(before!==after){
       storage.setItem(STORAGE_KEY,JSON.stringify(merged));
-      local=merged;lastSent=after;
+      local=merged;
       if(sessionStorage?.getItem(RELOAD_KEY)!=='1'){
         sessionStorage?.setItem(RELOAD_KEY,'1');
         globalThis.location?.reload?.();
