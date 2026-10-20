@@ -4,6 +4,7 @@ import { buildSystemPrompt, validateTutorAnswer } from './tutor-policy.js';
 
 const MAX_QUESTION_CHARS = 4000;
 const MAX_WORKBOOK_CHARS = 4000;
+const MAX_XR_CONTEXT_CHARS = 1600;
 
 export function createTutorController({ bundle, provider, fallbackProvider, learnerState = {} } = {}) {
   if (!bundle || !Array.isArray(bundle.chunks)) throw new TypeError('Tutor knowledge bundle is required');
@@ -11,6 +12,7 @@ export function createTutorController({ bundle, provider, fallbackProvider, lear
 
   const state = { ...learnerState };
   let sharedWorkbook = null;
+  let xrContext = null;
   let availabilityPromise = null;
   let activeProvider = provider;
 
@@ -33,6 +35,7 @@ export function createTutorController({ bundle, provider, fallbackProvider, lear
       const sources = rankChunks(bundle, cleanQuestion, { moduleIndex, limit: 5 });
       const learnerContext = [
         Number.isInteger(moduleIndex) ? `Current module index: ${moduleIndex}` : '',
+        xrContext ? `Current spatial learning context:\n${xrContext}` : '',
         sharedWorkbook ? `Learner explicitly shared workbook text:\n${sharedWorkbook}` : '',
       ].filter(Boolean).join('\n\n');
       const context = buildTutorContext({ chunks: sources, learnerContext, maxChars: 12000 });
@@ -65,7 +68,25 @@ export function createTutorController({ bundle, provider, fallbackProvider, lear
     setSharedWorkbook(textOrNull) {
       sharedWorkbook = textOrNull == null ? null : String(textOrNull).slice(0, MAX_WORKBOOK_CHARS);
     },
-    getState() { return { ...state, workbookShared: Boolean(sharedWorkbook) }; },
+    setXRContext(contextOrNull) {
+      if (contextOrNull == null) {
+        xrContext = null;
+        state.xrObjectId = undefined;
+        state.xrSceneId = undefined;
+        return;
+      }
+      const value = typeof contextOrNull === 'string' ? { context: contextOrNull } : contextOrNull;
+      const compact = [
+        value.sceneTitle ? `Scene: ${value.sceneTitle}` : '',
+        value.objectLabel ? `Selected object: ${value.objectLabel}` : '',
+        value.context ? String(value.context) : '',
+      ].filter(Boolean).join('\n').slice(0, MAX_XR_CONTEXT_CHARS);
+      xrContext = compact || null;
+      state.xrSceneId = value.sceneId ? String(value.sceneId) : undefined;
+      state.xrObjectId = value.objectId ? String(value.objectId) : undefined;
+      if (Number.isInteger(value.moduleIndex)) state.moduleIndex = value.moduleIndex;
+    },
+    getState() { return { ...state, workbookShared: Boolean(sharedWorkbook), xrContextActive: Boolean(xrContext) }; },
     async dispose() {
       await Promise.allSettled([provider.dispose?.(), fallbackProvider.dispose?.()]);
     },
