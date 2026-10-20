@@ -52,7 +52,7 @@ if(tests.length)run('node test suite',process.execPath,['--test',...tests]);
 
 const mandatory=[
   'platform/progress/progress-sync.js','platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
-  'platform/xr/xr-runtime.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
+  'platform/xr/xr-runtime.js','platform/xr/webxr-session.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
   'workers/access-session.js','workers/commercial-gate.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js',
   'scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
 ];
@@ -76,7 +76,8 @@ if(LEVEL==='runtime'){
   const voiceRoot=path.join(ROOT,'vendor','sherpa-onnx','v1.13.8');
   const voiceManifestPath=path.join(voiceRoot,'manifest.json');
   let voiceManifest=null;try{voiceManifest=JSON.parse(fs.readFileSync(voiceManifestPath,'utf8'));}catch(_){}
-  record('voice runtime manifest',voiceManifest?.selfHosted===true&&voiceManifest?.engine==='sherpa-onnx'&&voiceManifest?.version==='v1.13.8');
+  const voiceIdentity=voiceManifest?.selfHosted===true&&voiceManifest?.engine==='sherpa-onnx'&&voiceManifest?.version==='v1.13.8'&&voiceManifest?.engineCommit==='11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf'&&voiceManifest?.asrModelRevision==='d42f2d9f7ca24806fb667456a18a9f1b60f70d16'&&voiceManifest?.ttsModelRevision==='bd40e754cc2296745e9234cb6b9a7017186acdb3'&&voiceManifest?.asrModelLicense==='Apache-2.0'&&voiceManifest?.ttsModelLicense==='Apache-2.0';
+  record('voice runtime manifest',voiceIdentity);
   const voiceRequired=[path.join(voiceRoot,'asr','sherpa-onnx-wasm-main-asr.js'),path.join(voiceRoot,'asr','sherpa-onnx-wasm-main-asr.wasm'),path.join(voiceRoot,'asr','sherpa-onnx-wasm-main-asr.data'),path.join(voiceRoot,'tts','sherpa-onnx-wasm-main-tts.js'),path.join(voiceRoot,'tts','sherpa-onnx-wasm-main-tts.wasm'),path.join(voiceRoot,'tts','sherpa-onnx-wasm-main-tts.data')];
   for(const file of voiceRequired)record(`voice runtime ${rel(file)}`,fs.existsSync(file)&&fs.statSync(file).size>0);
   for(const file of walk(voiceRoot))runtimeArtifacts.add(file);
@@ -96,6 +97,7 @@ if(LEVEL==='runtime'){
 
   runRuntimeProbe('browser runtime probe','TRILLIONAI_BROWSER_RUNTIME_PROBE');
   runRuntimeProbe('real-device voice probe','TRILLIONAI_DEVICE_RUNTIME_PROBE');
+  runRuntimeProbe('real-device immersive XR probe','TRILLIONAI_XR_DEVICE_PROBE');
 }
 
 fs.mkdirSync(OUT_DIR,{recursive:true});
