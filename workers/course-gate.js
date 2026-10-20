@@ -34,11 +34,13 @@ const PUBLIC_KV = new Map([
 function protectedProductFor(path) {
   if (PROTECTED.has(path)) return PROTECTED.get(path);
   if (path.startsWith('/platform/voice/')) return 'starter';
+  if (path.startsWith('/platform/xr/')) return 'starter';
+  if (path.startsWith('/courses/xr/')) return 'starter';
   if (path.startsWith('/vendor/sherpa-onnx/')) return 'starter';
   return null;
 }
 
-const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path.startsWith('/platform/voice/') || path.startsWith('/vendor/sherpa-onnx/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
+const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path.startsWith('/platform/voice/') || path.startsWith('/platform/xr/') || path.startsWith('/vendor/sherpa-onnx/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
 const SECURITY_BASE = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -47,8 +49,8 @@ const SECURITY_BASE = {
 
 export function permissionsPolicyFor(path) {
   return path === STARTER_PAGE
-    ? 'camera=(), microphone=(self), geolocation=()'
-    : 'camera=(), microphone=(), geolocation=()';
+    ? 'camera=(), microphone=(self), geolocation=(), xr-spatial-tracking=(self)'
+    : 'camera=(), microphone=(), geolocation=(), xr-spatial-tracking=()';
 }
 
 function securityHeaders(path = '') {
