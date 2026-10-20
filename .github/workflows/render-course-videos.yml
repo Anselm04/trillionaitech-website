@@ -1,0 +1,59 @@
+name: Render Starter course videos
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/video-generation-foundation]
+    paths:
+      - 'platform/video/**'
+      - 'courses/video/**'
+      - 'scripts/render-course-videos.mjs'
+      - 'tests/video-*.test.mjs'
+      - 'tests/starter-video-projects.test.mjs'
+      - '.github/workflows/render-course-videos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install open-source media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg librsvg2-bin
+          ffmpeg -version
+          ffprobe -version
+          rsvg-convert --version
+      - name: Run video pipeline tests
+        run: node --test tests/video-*.test.mjs tests/starter-video-projects.test.mjs
+      - name: Render real lesson videos and vertical shorts
+        run: npm run render:videos
+      - name: Verify rendered media
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/course-videos/ai-business-starter/manifest.json
+          lesson_count=$(find build/course-videos/ai-business-starter -name 'lesson.mp4' -type f -size +1k | wc -l)
+          short_count=$(find build/course-videos/ai-business-starter -name 'short.mp4' -type f -size +1k | wc -l)
+          vtt_count=$(find build/course-videos/ai-business-starter -name 'captions.vtt' -type f -size +1c | wc -l)
+          transcript_count=$(find build/course-videos/ai-business-starter -name 'transcript.txt' -type f -size +1c | wc -l)
+          test "$lesson_count" -eq 8
+          test "$short_count" -eq 8
+          test "$vtt_count" -eq 16
+          test "$transcript_count" -eq 16
+          while IFS= read -r video; do
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json "$video" | grep -q 'h264'
+          done < <(find build/course-videos/ai-business-starter -name '*.mp4' -type f)
+      - name: Archive generated customer media
+        uses: actions/upload-artifact@v4
+        with:
+          name: trillionai-starter-real-videos
+          path: build/course-videos/ai-business-starter
+          if-no-files-found: error
+          retention-days: 7
