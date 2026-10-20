@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { wranglerArgs, selectedWranglerConfig } from './wrangler-target.mjs';
 
 const version=process.env.SHERPA_VERSION||'v1.13.8';
 const expectedCommit=process.env.TRILLIONAI_SHERPA_COMMIT||'11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf';
@@ -37,7 +38,7 @@ if(!/Apache License/i.test(fs.readFileSync(ttsLicensePath,'utf8')))throw new Err
 fs.rmSync(stagingRoot,{recursive:true,force:true});
 fs.mkdirSync(stagingRoot,{recursive:true});
 
-function runWrangler(args){const result=spawnSync('npx',['wrangler',...args],{cwd:root,stdio:'inherit'});if(result.error||result.status!==0)throw result.error||new Error(`Wrangler failed: wrangler ${args.join(' ')}`);}
+function runWrangler(args){const resolved=wranglerArgs(args);const result=spawnSync('npx',['wrangler',...resolved],{cwd:root,stdio:'inherit'});if(result.error||result.status!==0)throw result.error||new Error(`Wrangler failed: wrangler ${resolved.join(' ')}`);}
 function put(key,file){runWrangler(['kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote']);}
 function contentType(publicPath){if(publicPath.endsWith('.js')||publicPath.endsWith('.mjs'))return'application/javascript; charset=utf-8';if(publicPath.endsWith('.json'))return'application/json; charset=utf-8';if(publicPath.endsWith('.txt')||publicPath.endsWith('.md'))return'text/plain; charset=utf-8';if(publicPath.endsWith('.wasm'))return'application/wasm';if(/\.(data|onnx|bin)$/.test(publicPath))return'application/octet-stream';return'application/octet-stream';}
 function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{const full=path.join(dir,entry.name);return entry.isDirectory()?walk(full):[full];});}
@@ -61,9 +62,9 @@ const requiredRuntime=[
 ];
 for(const relative of requiredRuntime){const file=path.join(sourceRoot,...relative.split('/'));if(!fs.existsSync(file)||fs.statSync(file).size<=0)throw new Error(`Required voice runtime asset missing: ${relative}`);}
 
-// Learner-visible readiness publishes only after every runtime/model/provenance asset succeeds.
 const files=walk(sourceRoot).filter(file=>file!==manifestPath).sort();
 let direct=0,chunked=0;
 for(const file of files){const mode=deployFile(file);if(mode==='direct')direct+=1;else chunked+=1;}
 put(`/vendor/sherpa-onnx/${version}/manifest.json`,manifestPath);
-console.log(`Deployed TrillionAI voice runtime ${version}: ${direct} direct files, ${chunked} sharded files; Sherpa ${expectedCommit}; ASR ${expectedAsrRevision}; TTS ${expectedTtsRevision}; readiness manifest published last.`);
+const target=selectedWranglerConfig()||'default production config';
+console.log(`Deployed TrillionAI voice runtime ${version} via ${target}: ${direct} direct files, ${chunked} sharded files; Sherpa ${expectedCommit}; ASR ${expectedAsrRevision}; TTS ${expectedTtsRevision}; readiness manifest published last.`);
