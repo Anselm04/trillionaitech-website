@@ -34,9 +34,9 @@ function hashEntries(files) {
 
 const criticalRoots = [
   'platform/tutor','platform/voice','platform/xr','platform/video',
-  'courses/knowledge','courses/xr','courses/video','workers','scripts','tests',
+  'courses','downloads/r','workers','scripts','tests',
 ];
-const criticalExact = ['package.json','wrangler.jsonc','downloads/r/7f9c2a4e8b61-starter.html'];
+const criticalExact = ['package.json','wrangler.jsonc'];
 const criticalFiles = [
   ...criticalRoots.flatMap(root => walk(path.join(ROOT, root))),
   ...criticalExact.map(file => path.join(ROOT, file)),
@@ -77,7 +77,7 @@ if (tests.length) run('node test suite', process.execPath, ['--test', ...tests])
 const mandatory = [
   'platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
   'platform/xr/xr-runtime.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js',
-  'courses/video/ai-business-starter-video-projects.js','workers/course-gate.js','workers/platform-gate.js',
+  'courses/video/ai-business-starter-video-projects.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js',
   'scripts/release-qualified-platform.mjs',
 ];
 for (const file of mandatory) record(`required ${file}`, exists(file));
