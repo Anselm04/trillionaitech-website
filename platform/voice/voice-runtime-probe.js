@@ -7,13 +7,7 @@ function normalize(value){return String(value||'').toLowerCase().replace(/[^a-z0
 function phraseMatched(value){const words=new Set(normalize(value).split(/\s+/).filter(Boolean));return ['trillion','ai','voice','check','seven','four'].every(word=>words.has(word));}
 function delay(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
 
-export async function runVoiceDeviceProbe({
-  runtimeFactory=prepareSelfHostedVoiceRuntime,
-  mediaDevices=globalThis.navigator?.mediaDevices,
-  bargeInDelayMs=600,
-  recognitionTimeoutMs=20000,
-  onStatus=()=>{},
-}={}){
+export async function runVoiceDeviceProbe({runtimeFactory=prepareSelfHostedVoiceRuntime,mediaDevices=globalThis.navigator?.mediaDevices,bargeInDelayMs=600,recognitionTimeoutMs=20000,onStatus=()=>{}}={}){
   const startedAt=new Date().toISOString();
   const started=Date.now();
   const result={schema:VOICE_RUNTIME_PROBE_SCHEMA,startedAt,passed:false,manifest:null,tts:null,bargeIn:false,microphone:false,transcript:'',durationMs:0,error:null};
@@ -21,7 +15,16 @@ export async function runVoiceDeviceProbe({
   try{
     runtime=await runtimeFactory();
     if(!runtime)throw new Error('Self-hosted voice runtime is unavailable');
-    result.manifest={engine:runtime.manifest?.engine||null,version:runtime.manifest?.version||null,engineCommit:runtime.manifest?.engineCommit||null,asrArchiveSha256:runtime.manifest?.asrArchiveSha256||null,ttsArchiveSha256:runtime.manifest?.ttsArchiveSha256||null,selfHosted:runtime.manifest?.selfHosted===true};
+    result.manifest={
+      engine:runtime.manifest?.engine||null,
+      version:runtime.manifest?.version||null,
+      engineCommit:runtime.manifest?.engineCommit||null,
+      asrModelRepository:runtime.manifest?.asrModelRepository||null,
+      asrModelRevision:runtime.manifest?.asrModelRevision||null,
+      ttsModelRepository:runtime.manifest?.ttsModelRepository||null,
+      ttsModelRevision:runtime.manifest?.ttsModelRevision||null,
+      selfHosted:runtime.manifest?.selfHosted===true,
+    };
     if(result.manifest.selfHosted!==true||result.manifest.engine!=='sherpa-onnx')throw new Error('Voice manifest is not the self-hosted Sherpa package');
 
     onStatus('Preparing local speech synthesis…');
@@ -48,11 +51,7 @@ export async function runVoiceDeviceProbe({
     let resolveFinal,rejectFinal;
     const finalPromise=new Promise((resolve,reject)=>{resolveFinal=resolve;rejectFinal=reject;});
     const timer=setTimeout(()=>rejectFinal(new Error('Timed out waiting for local ASR result')),recognitionTimeoutMs);
-    await stt.start(stream,{
-      onPartial:text=>onStatus(`Listening: ${text||'…'}`),
-      onFinal:text=>{finalText=String(text||'');if(phraseMatched(finalText))resolveFinal(finalText);},
-      onError:error=>rejectFinal(error),
-    });
+    await stt.start(stream,{onPartial:text=>onStatus(`Listening: ${text||'…'}`),onFinal:text=>{finalText=String(text||'');if(phraseMatched(finalText))resolveFinal(finalText);},onError:error=>rejectFinal(error)});
     try{await finalPromise;}finally{clearTimeout(timer);await stt.stop();}
     result.transcript=finalText;
     if(!phraseMatched(finalText))throw new Error(`Local ASR did not recognize the qualification phrase: ${finalText||'(empty)'}`);
