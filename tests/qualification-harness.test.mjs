@@ -29,14 +29,21 @@ test('runtime qualification requires a real self-hosted AI package', () => {
   assert.match(script, /AI package byte manifest matches/);
 });
 
-test('runtime qualification requires real local voice binaries and real narrated video files', () => {
+test('runtime qualification requires real local voice binaries and all customer video derivatives', () => {
   assert.match(script, /sherpa-onnx-wasm-main-asr\.wasm/);
   assert.match(script, /sherpa-onnx-wasm-main-tts\.wasm/);
   assert.match(script, /trillionai-motion-graphics-v1/);
   assert.match(script, /trillionai-local-kitten/);
   assert.match(script, /videos\.length === 8/);
-  assert.match(script, /captions/);
-  assert.match(script, /transcript/);
+  for(const field of ['src','captions','srt','transcript']) assert.match(script,new RegExp(`'${field}'`));
+});
+
+test('runtime qualification content-addresses actual AI voice and media artifacts',()=>{
+  assert.match(script,/runtimeArtifacts/);
+  assert.match(script,/runtimeManifest/);
+  assert.match(script,/walk\(aiRoot\)/);
+  assert.match(script,/walk\(voiceRoot\)/);
+  assert.match(script,/runtime artifact set discovered/);
 });
 
 test('qualification evidence is content-addressed and bound to exact revision', () => {
