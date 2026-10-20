@@ -20,6 +20,14 @@ test('release verifies exact source and runtime artifact hashes and sizes', () =
   assert.match(release, /changed after testing/);
 });
 
+test('release requires successful AI browser and real-device voice runtime evidence',()=>{
+  assert.match(release,/requiredProbe\(report,'browser runtime probe'\)/);
+  assert.match(release,/requiredProbe\(report,'real-device voice probe'\)/);
+  assert.match(release,/trillionai-ai-browser-verification-v1/);
+  assert.match(release,/EXPECTED_AI_REVISION/);
+  assert.match(release,/browser runtime probe did not prove AI model revision/);
+});
+
 test('release refuses accidental production publication without explicit confirmation', () => {
   assert.match(release, /TRILLIONAI_RELEASE_CONFIRM/);
   assert.match(release, /=== 'YES'/);
