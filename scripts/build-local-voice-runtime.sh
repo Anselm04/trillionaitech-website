@@ -3,32 +3,35 @@ set -euo pipefail
 
 SHERPA_VERSION="${SHERPA_VERSION:-v1.13.8}"
 SHERPA_COMMIT="${TRILLIONAI_SHERPA_COMMIT:-11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf}"
-ASR_ARCHIVE="sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2"
-TTS_ARCHIVE="kitten-nano-en-v0_1-fp16.tar.bz2"
-ASR_SHA256="${TRILLIONAI_ASR_ARCHIVE_SHA256:-}"
-TTS_SHA256="${TRILLIONAI_TTS_ARCHIVE_SHA256:-}"
-ASR_SOURCE_REPO="desh2608/icefall-asr-librispeech-pruned-transducer-stateless7-streaming-small"
-TTS_SOURCE_REPO="csukuangfj/kitten-nano-en-v0_1-fp16"
+ASR_REPO="${TRILLIONAI_ASR_REPO:-csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17}"
+ASR_REVISION="${TRILLIONAI_ASR_REVISION:-d42f2d9f7ca24806fb667456a18a9f1b60f70d16}"
+TTS_REPO="${TRILLIONAI_TTS_REPO:-csukuangfj/kitten-nano-en-v0_1-fp16}"
+TTS_REVISION="${TRILLIONAI_TTS_REVISION:-bd40e754cc2296745e9234cb6b9a7017186acdb3}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${ROOT}/.build/sherpa-onnx"
+MODEL_WORK="${ROOT}/.build/voice-models"
 OUT="${ROOT}/vendor/sherpa-onnx/${SHERPA_VERSION}"
 PROVENANCE="${OUT}/provenance.json"
 
 command -v git >/dev/null
-command -v wget >/dev/null
-command -v tar >/dev/null
-command -v sha256sum >/dev/null
 command -v python3 >/dev/null
 command -v emcc >/dev/null || { echo "Emscripten (emcc) is required" >&2; exit 1; }
 
-for pair in "TRILLIONAI_ASR_ARCHIVE_SHA256:${ASR_SHA256}" "TRILLIONAI_TTS_ARCHIVE_SHA256:${TTS_SHA256}"; do
+for pair in "TRILLIONAI_SHERPA_COMMIT:${SHERPA_COMMIT}" "TRILLIONAI_ASR_REVISION:${ASR_REVISION}" "TRILLIONAI_TTS_REVISION:${TTS_REVISION}"; do
   name="${pair%%:*}"; value="${pair#*:}"
-  [[ "${value}" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "${name} must be the trusted 64-character SHA-256 of the exact release archive" >&2; exit 1; }
+  [[ "${value}" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "${name} must be an immutable 40-character revision" >&2; exit 1; }
 done
-[[ "${SHERPA_COMMIT}" =~ ^[0-9a-fA-F]{40}$ ]] || { echo "TRILLIONAI_SHERPA_COMMIT must be an immutable 40-character commit SHA" >&2; exit 1; }
 
-rm -rf "${WORK}" "${OUT}"
-mkdir -p "$(dirname "${WORK}")" "${OUT}/asr" "${OUT}/tts"
+python3 - <<'PY'
+try:
+    import huggingface_hub  # noqa: F401
+except Exception as exc:
+    raise SystemExit('huggingface_hub is required for immutable voice model snapshots: ' + str(exc))
+PY
+
+rm -rf "${WORK}" "${MODEL_WORK}" "${OUT}"
+mkdir -p "$(dirname "${WORK}")" "${MODEL_WORK}" "${OUT}/asr" "${OUT}/tts"
+
 git clone --filter=blob:none --no-checkout https://github.com/k2-fsa/sherpa-onnx.git "${WORK}"
 pushd "${WORK}" >/dev/null
 git fetch --depth 1 origin "${SHERPA_COMMIT}"
@@ -37,53 +40,59 @@ ACTUAL_SHERPA_COMMIT="$(git rev-parse HEAD)"
 [[ "${ACTUAL_SHERPA_COMMIT}" == "${SHERPA_COMMIT}" ]] || { echo "Sherpa checkout revision mismatch" >&2; exit 1; }
 popd >/dev/null
 
-verify_archive(){
-  local file="$1" expected="$2"
-  local actual
-  actual="$(sha256sum "${file}" | awk '{print $1}')"
-  [[ "${actual}" == "${expected,,}" ]] || { echo "Archive SHA-256 mismatch for ${file}: expected ${expected,,}, got ${actual}" >&2; exit 1; }
-}
+python3 - "${ASR_REPO}" "${ASR_REVISION}" "${MODEL_WORK}/asr" "${TTS_REPO}" "${TTS_REVISION}" "${MODEL_WORK}/tts" <<'PY'
+import os, sys
+from huggingface_hub import HfApi, snapshot_download
 
-# Compact English streaming ASR for the first production pilot.
-pushd "${WORK}/wasm/asr/assets" >/dev/null
-wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${ASR_ARCHIVE}"
-verify_archive "${ASR_ARCHIVE}" "${ASR_SHA256}"
-tar xf "${ASR_ARCHIVE}"
-ASR_DIR="${ASR_ARCHIVE%.tar.bz2}"
-for required in encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt; do
-  test -s "${ASR_DIR}/${required}" || { echo "ASR archive missing ${required}" >&2; exit 1; }
+asr_repo, asr_revision, asr_dir, tts_repo, tts_revision, tts_dir = sys.argv[1:]
+api = HfApi()
+for repo, revision, dest, label in (
+    (asr_repo, asr_revision, asr_dir, 'ASR'),
+    (tts_repo, tts_revision, tts_dir, 'TTS'),
+):
+    resolved = api.model_info(repo, revision=revision).sha
+    if resolved != revision:
+        raise SystemExit(f'{label} revision mismatch: expected {revision}, resolved {resolved}')
+    snapshot_download(repo_id=repo, revision=revision, local_dir=dest)
+    for removable in ('.cache', '.git', '.huggingface'):
+        path = os.path.join(dest, removable)
+        if os.path.isdir(path):
+            import shutil
+            shutil.rmtree(path)
+PY
+
+ASR_SRC="${MODEL_WORK}/asr"
+for required in encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt README.md; do
+  test -s "${ASR_SRC}/${required}" || { echo "Pinned ASR snapshot missing ${required}" >&2; exit 1; }
 done
-mv "${ASR_DIR}/encoder-epoch-99-avg-1.int8.onnx" encoder.onnx
-mv "${ASR_DIR}/decoder-epoch-99-avg-1.onnx" decoder.onnx
-mv "${ASR_DIR}/joiner-epoch-99-avg-1.int8.onnx" joiner.onnx
-mv "${ASR_DIR}/tokens.txt" ./tokens.txt
-rm -rf "${ASR_DIR}" "${ASR_ARCHIVE}"
-popd >/dev/null
+grep -qi 'apache-2.0' "${ASR_SRC}/README.md" || { echo "Pinned ASR snapshot lacks Apache-2.0 licence metadata" >&2; exit 1; }
+
+cp "${ASR_SRC}/encoder-epoch-99-avg-1.int8.onnx" "${WORK}/wasm/asr/assets/encoder.onnx"
+cp "${ASR_SRC}/decoder-epoch-99-avg-1.onnx" "${WORK}/wasm/asr/assets/decoder.onnx"
+cp "${ASR_SRC}/joiner-epoch-99-avg-1.int8.onnx" "${WORK}/wasm/asr/assets/joiner.onnx"
+cp "${ASR_SRC}/tokens.txt" "${WORK}/wasm/asr/assets/tokens.txt"
+cp "${ASR_SRC}/README.md" "${OUT}/asr/MODEL-README.md"
 
 pushd "${WORK}" >/dev/null
 ./build-wasm-simd-asr.sh
 cp -R build-wasm-simd-asr/install/bin/wasm/asr/. "${OUT}/asr/"
 popd >/dev/null
 
-# Kitten Nano TTS. The converted package must carry its actual licence file.
-pushd "${WORK}/wasm/tts/assets" >/dev/null
-wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${TTS_ARCHIVE}"
-verify_archive "${TTS_ARCHIVE}" "${TTS_SHA256}"
-tar xf "${TTS_ARCHIVE}"
-TTS_DIR="${TTS_ARCHIVE%.tar.bz2}"
-for required in model.fp16.onnx voices.bin tokens.txt LICENSE; do
-  test -s "${TTS_DIR}/${required}" || { echo "TTS archive missing ${required}" >&2; exit 1; }
+TTS_SRC="${MODEL_WORK}/tts/kitten-nano-en-v0_1-fp16"
+if ! test -d "${TTS_SRC}"; then TTS_SRC="${MODEL_WORK}/tts"; fi
+for required in model.fp16.onnx voices.bin tokens.txt LICENSE README.md; do
+  test -s "${TTS_SRC}/${required}" || { echo "Pinned TTS snapshot missing ${required}" >&2; exit 1; }
 done
-test -d "${TTS_DIR}/espeak-ng-data" || { echo "TTS archive missing espeak-ng-data" >&2; exit 1; }
-grep -qi 'Apache License' "${TTS_DIR}/LICENSE" || { echo "TTS archive licence is not the expected Apache licence" >&2; exit 1; }
-mv "${TTS_DIR}/model.fp16.onnx" model.onnx
-mv "${TTS_DIR}/voices.bin" ./voices.bin
-mv "${TTS_DIR}/tokens.txt" ./tokens.txt
-mv "${TTS_DIR}/espeak-ng-data" ./espeak-ng-data
-cp "${TTS_DIR}/LICENSE" "${OUT}/tts/MODEL-LICENSE.txt"
-if test -s "${TTS_DIR}/README.md"; then cp "${TTS_DIR}/README.md" "${OUT}/tts/MODEL-README.md"; fi
-rm -rf "${TTS_DIR}" "${TTS_ARCHIVE}"
-popd >/dev/null
+test -d "${TTS_SRC}/espeak-ng-data" || { echo "Pinned TTS snapshot missing espeak-ng-data" >&2; exit 1; }
+grep -qi 'Apache License' "${TTS_SRC}/LICENSE" || { echo "Pinned TTS snapshot licence is not Apache" >&2; exit 1; }
+
+cp "${TTS_SRC}/model.fp16.onnx" "${WORK}/wasm/tts/assets/model.onnx"
+cp "${TTS_SRC}/voices.bin" "${WORK}/wasm/tts/assets/voices.bin"
+cp "${TTS_SRC}/tokens.txt" "${WORK}/wasm/tts/assets/tokens.txt"
+rm -rf "${WORK}/wasm/tts/assets/espeak-ng-data"
+cp -R "${TTS_SRC}/espeak-ng-data" "${WORK}/wasm/tts/assets/espeak-ng-data"
+cp "${TTS_SRC}/LICENSE" "${OUT}/tts/MODEL-LICENSE.txt"
+cp "${TTS_SRC}/README.md" "${OUT}/tts/MODEL-README.md"
 
 pushd "${WORK}" >/dev/null
 ./build-wasm-simd-tts.sh
@@ -108,18 +117,14 @@ cat > "${PROVENANCE}" <<JSON
   "engineCommit": "${SHERPA_COMMIT}",
   "engineLicense": "Apache-2.0",
   "asr": {
-    "archive": "${ASR_ARCHIVE}",
-    "archiveSha256": "${ASR_SHA256,,}",
-    "releaseUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${ASR_ARCHIVE}",
-    "sourceRepository": "${ASR_SOURCE_REPO}",
+    "repository": "${ASR_REPO}",
+    "revision": "${ASR_REVISION}",
     "license": "Apache-2.0",
-    "licenseEvidence": "https://huggingface.co/${ASR_SOURCE_REPO}"
+    "licenseEvidence": "asr/MODEL-README.md"
   },
   "tts": {
-    "archive": "${TTS_ARCHIVE}",
-    "archiveSha256": "${TTS_SHA256,,}",
-    "releaseUrl": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${TTS_ARCHIVE}",
-    "sourceRepository": "${TTS_SOURCE_REPO}",
+    "repository": "${TTS_REPO}",
+    "revision": "${TTS_REVISION}",
     "license": "Apache-2.0",
     "licenseFile": "tts/MODEL-LICENSE.txt"
   }
@@ -133,12 +138,14 @@ cat > "${OUT}/manifest.json" <<JSON
   "engineCommit": "${SHERPA_COMMIT}",
   "engineLicense": "Apache-2.0",
   "asrModel": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17",
+  "asrModelRepository": "${ASR_REPO}",
+  "asrModelRevision": "${ASR_REVISION}",
   "asrModelLicense": "Apache-2.0",
-  "asrArchiveSha256": "${ASR_SHA256,,}",
   "asrLanguage": "en",
   "ttsModel": "kitten-nano-en-v0_1-fp16",
+  "ttsModelRepository": "${TTS_REPO}",
+  "ttsModelRevision": "${TTS_REVISION}",
   "ttsModelLicense": "Apache-2.0",
-  "ttsArchiveSha256": "${TTS_SHA256,,}",
   "ttsLanguage": "en",
   "asr": "/vendor/sherpa-onnx/${SHERPA_VERSION}/asr/",
   "tts": "/vendor/sherpa-onnx/${SHERPA_VERSION}/tts/",
@@ -147,4 +154,4 @@ cat > "${OUT}/manifest.json" <<JSON
 }
 JSON
 
-echo "Built self-hosted TrillionAI voice runtime at ${OUT}; Sherpa ${SHERPA_COMMIT}; model archives verified by SHA-256."
+echo "Built self-hosted TrillionAI voice runtime at ${OUT}; Sherpa ${SHERPA_COMMIT}; ASR ${ASR_REVISION}; TTS ${TTS_REVISION}."
