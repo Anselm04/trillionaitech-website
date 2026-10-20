@@ -43,9 +43,9 @@ if(tests.length)run('node test suite',process.execPath,['--test',...tests]);
 
 const mandatory=[
   'platform/progress/progress-sync.js','platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
-  'platform/xr/xr-runtime.js','platform/xr/webxr-session.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
+  'platform/xr/xr-runtime.js','platform/xr/webxr-session.js','platform/video/video-ui.js','platform/video/video-runtime-probe.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
   'workers/access-session.js','workers/commercial-gate.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js',
-  'scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs','scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
+  'scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs','scripts/verify-video-runtime-browser.mjs','scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
 ];
 for(const file of mandatory)record(`required ${file}`,exists(file));
 
@@ -90,6 +90,7 @@ if(LEVEL==='runtime'){
   run('browser runtime probe',process.execPath,['scripts/verify-ai-runtime-browser.mjs']);
   run('real-device voice probe',process.execPath,['scripts/verify-voice-device-evidence.mjs']);
   run('real-device immersive XR probe',process.execPath,['scripts/verify-xr-device-evidence.mjs']);
+  run('deployed browser video probe',process.execPath,['scripts/verify-video-runtime-browser.mjs']);
 }
 
 fs.mkdirSync(OUT_DIR,{recursive:true});
