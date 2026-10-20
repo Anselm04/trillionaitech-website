@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { PAID_COURSE_ASSETS } from '../workers/course-products.js';
 
 const ROOT = process.cwd();
 const roots = [
@@ -15,7 +16,7 @@ const roots = [
 const exact = [
   'platform/capabilities.js',
   'downloads/r/7f9c2a4e8b61-starter.html',
-  'downloads/r/a84d39f62c17-bundle.html',
+  ...PAID_COURSE_ASSETS.map(asset=>asset.replace(/^\//,'')),
   'courses/starter-course.js',
   'courses/depth/starter-depth.js',
   'courses/course-renderer.js',
@@ -33,16 +34,9 @@ function walk(dir) {
     return entry.isDirectory() ? walk(full) : [full];
   });
 }
-
-function publicPath(file) {
-  return '/' + path.relative(ROOT, file).split(path.sep).join('/');
-}
-
+function publicPath(file) { return '/' + path.relative(ROOT, file).split(path.sep).join('/'); }
 function put(key, file) {
-  const result = spawnSync('npx', ['wrangler', 'kv', 'key', 'put', key, '--path', file, '--binding', 'COURSE_KV', '--remote'], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  });
+  const result = spawnSync('npx', ['wrangler','kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote'], { cwd:ROOT, stdio:'inherit' });
   if (result.error || result.status !== 0) throw result.error || new Error(`Failed to upload ${key}`);
 }
 
@@ -51,9 +45,11 @@ const files = [
   ...exact.map(file => path.join(ROOT, file)),
 ]
   .filter(file => fs.existsSync(file) && fs.statSync(file).isFile() && allowed.test(file))
-  .filter((file, index, all) => all.indexOf(file) === index)
+  .filter((file,index,all)=>all.indexOf(file)===index)
   .sort();
 
+const missingPaid=PAID_COURSE_ASSETS.filter(asset=>!fs.existsSync(path.join(ROOT,asset.replace(/^\/,''))));
+if(missingPaid.length)throw new Error(`Paid course registry contains missing deploy assets: ${missingPaid.join(', ')}`);
 if (!files.length) throw new Error('No platform assets found to deploy');
 for (const file of files) put(publicPath(file), file);
-console.log(`Deployed ${files.length} TrillionAI course/platform text assets to COURSE_KV.`);
+console.log(`Deployed ${files.length} TrillionAI course/platform text assets to COURSE_KV, including ${PAID_COURSE_ASSETS.length} registry-protected paid assets.`);
