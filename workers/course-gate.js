@@ -33,6 +33,7 @@ const PUBLIC_KV = new Map([
 
 function protectedProductFor(path) {
   if (PROTECTED.has(path)) return PROTECTED.get(path);
+  if (path.startsWith('/platform/tutor/')) return 'starter';
   if (path.startsWith('/platform/voice/')) return 'starter';
   if (path.startsWith('/platform/xr/')) return 'starter';
   if (path.startsWith('/platform/video/')) return 'starter';
