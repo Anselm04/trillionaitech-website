@@ -60,6 +60,7 @@ const browserProbe=requiredProbe(report,'browser runtime probe');
 const voiceProbe=requiredProbe(report,'real-device voice probe');
 const xrProbe=requiredProbe(report,'real-device immersive XR probe');
 const videoProbe=requiredProbe(report,'video media probe');
+const videoBrowserProbe=requiredProbe(report,'deployed browser video probe');
 
 const browserEvidence=String(browserProbe.stdout||'');
 if(!browserEvidence.includes('trillionai-ai-browser-verification-v1'))fail('browser runtime probe did not emit TrillionAI AI verification evidence');
@@ -83,6 +84,11 @@ if(!videoEvidence.includes('trillionai-video-runtime-verification-v1'))fail('vid
 provesPass(videoEvidence,'video media probe');
 for(const proof of ['"renderMode": "trillionai-motion-graphics-v1"','"narrationEngine": "trillionai-local-kitten"','"videos": 16','"videoCodec": "h264"','"audioCodec": "aac"'])if(!videoEvidence.includes(proof)&&!videoEvidence.includes(proof.replace(': ',':')))fail(`video media evidence is missing ${proof}`);
 
+const videoBrowserEvidence=String(videoBrowserProbe.stdout||'');
+if(!videoBrowserEvidence.includes('trillionai-video-browser-verification-v1'))fail('deployed browser video probe did not emit structured browser playback evidence');
+provesPass(videoBrowserEvidence,'deployed browser video');
+for(const proof of ['"lessonDecoded": true','"shortDecoded": true','"captions": true','"transcript": true','"videoCount": 8'])if(!videoBrowserEvidence.includes(proof)&&!videoBrowserEvidence.includes(proof.replace(': ',':')))fail(`deployed browser video evidence is missing ${proof}`);
+
 const currentHead = gitHead();
 if (report.gitHead && currentHead && report.gitHead !== currentHead) fail(`qualification was produced for ${report.gitHead}, but current revision is ${currentHead}`);
 
@@ -92,7 +98,7 @@ console.log(`Qualified runtime artifacts: ${report.runtimeManifest.length}`);
 console.log(`Verified AI browser model revision: ${EXPECTED_AI_REVISION}`);
 console.log(`Verified voice runtime: Sherpa ${EXPECTED_SHERPA_COMMIT}; ASR ${EXPECTED_ASR_REVISION}; TTS ${EXPECTED_TTS_REVISION}`);
 console.log('Verified immersive XR device execution and tutor-context bridge.');
-console.log('Verified 16 H.264/AAC narrated course videos with captions/transcripts.');
+console.log('Verified 16 H.264/AAC narrated course videos with captions/transcripts and protected browser decoding.');
 if (!DEPLOY) {
   console.log('Release dry-run passed. Use --deploy only when production publication is intended.');
   process.exit(0);
