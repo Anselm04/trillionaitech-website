@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/gold-standard-starter-course, feature/ai-tutor-foundation]
+    branches: [feature/gold-standard-starter-course, feature/ai-tutor-foundation, feature/xr-learning-foundation]
 
 permissions:
   contents: read
@@ -24,9 +24,11 @@ jobs:
           set +e
           files=(
             courses/gold-standard-starter.js
+            courses/xr/ai-business-starter-scene.js
             workers/course-gate.js
             platform/capabilities.js
             platform/tutor/tutor-ui.js
+            platform/tutor/tutor-controller.js
             platform/voice/voice-provider.js
             platform/voice/microphone.js
             platform/voice/local-stt-provider.js
@@ -42,6 +44,13 @@ jobs:
             platform/voice/sherpa-asr-worker.js
             platform/voice/sherpa-tts-worker.js
             platform/voice/voice-runtime-bootstrap.js
+            platform/xr/scene-schema.js
+            platform/xr/xr-capabilities.js
+            platform/xr/tutor-scene-bridge.js
+            platform/xr/native-webgl-renderer.js
+            platform/xr/webxr-session.js
+            platform/xr/xr-runtime.js
+            platform/xr/xr-ui.js
             scripts/prepare-kv-binary-chunks.mjs
             scripts/upload-kv-binary-chunks.mjs
             scripts/deploy-local-voice-runtime.mjs
