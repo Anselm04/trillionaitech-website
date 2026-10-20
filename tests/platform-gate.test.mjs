@@ -67,16 +67,34 @@ test('authorised sharded AI binary is reconstructed without exposing chunks dire
   assert.equal(response.headers.get('accept-ranges'),'none');
 });
 
-test('asset health endpoint exposes only readiness booleans, never protected content', async () => {
+test('asset health endpoint requires complete runtime packages and exposes booleans only', async () => {
+  const aiBase='/vendor/webllm/0.2.86/models/SmolLM2-135M-Instruct-q0f16-MLC';
+  const aiLib='/vendor/webllm/0.2.86/model-libs/smollm2.wasm';
+  const aiManifest={selfHosted:true,engine:'webllm',version:'0.2.86',model:{baseUrl:aiBase,modelLibUrl:aiLib}};
+  const voiceBase='/vendor/sherpa-onnx/v1.13.8';
+  const voiceManifest={selfHosted:true,engine:'sherpa-onnx',version:'v1.13.8'};
   const videoManifest={renderMode:'trillionai-motion-graphics-v1',narrationEngine:'trillionai-local-kitten',videos:Array.from({length:8},(_,i)=>({id:`v${i}`}))};
+  const binary=new Uint8Array([1,2,3]).buffer;
   const env=envWith([
     ['/downloads/r/7f9c2a4e8b61-starter.html','SECRET COURSE HTML'],
     ['/courses/knowledge/ai-business-starter.json','SECRET KNOWLEDGE'],
     ['/platform/tutor/tutor-ui.js','SECRET TUTOR'],
-    ['/vendor/sherpa-onnx/v1.13.8/manifest.json','{}'],
     ['/platform/xr/xr-runtime.js','SECRET XR'],
     ['/courses/xr/ai-business-starter-scene.js','SECRET SCENE'],
-    ['/vendor/webllm/0.2.86/manifest.json','{}'],
+    ['/vendor/webllm/0.2.86/manifest.json',aiManifest],
+    ['/vendor/webllm/0.2.86/webllm.js','SECRET AI RUNTIME'],
+    [`${aiBase}/mlc-chat-config.json`,'{}'],
+    [`${aiBase}/ndarray-cache.json`,'{}'],
+    [`${aiBase}/tokenizer.json`,'{}'],
+    [`${aiBase}/tokenizer_config.json`,'{}'],
+    [aiLib,binary],
+    [`${voiceBase}/manifest.json`,voiceManifest],
+    [`${voiceBase}/asr/sherpa-onnx-wasm-main-asr.js`,'SECRET ASR'],
+    [`${voiceBase}/asr/sherpa-onnx-wasm-main-asr.wasm`,binary],
+    [`${voiceBase}/asr/sherpa-onnx-wasm-main-asr.data`,binary],
+    [`${voiceBase}/tts/sherpa-onnx-wasm-main-tts.js`,'SECRET TTS'],
+    [`${voiceBase}/tts/sherpa-onnx-wasm-main-tts.wasm`,binary],
+    [`${voiceBase}/tts/sherpa-onnx-wasm-main-tts.data`,binary],
     ['/courses/video/ai-business-starter/manifest.json',videoManifest],
   ]);
   const response=await platformGate.default.fetch(new Request('https://example.com/api/platform-asset-health'),env);
@@ -87,4 +105,19 @@ test('asset health endpoint exposes only readiness booleans, never protected con
   assert.deepEqual(data.assetReadiness,{page:true,knowledge:true,tutor:true,aiRuntime:true,voice:true,xr:true,video:true});
   assert.doesNotMatch(body,/SECRET/);
   assert.ok(Object.values(data.assetReadiness).every(value=>typeof value==='boolean'));
+});
+
+test('asset health stays false when a required AI model file is missing',async()=>{
+  const base='/vendor/webllm/0.2.86/models/model';
+  const manifest={selfHosted:true,engine:'webllm',version:'0.2.86',model:{baseUrl:base,modelLibUrl:'/vendor/webllm/0.2.86/model-libs/model.wasm'}};
+  const env=envWith([
+    ['/vendor/webllm/0.2.86/manifest.json',manifest],
+    ['/vendor/webllm/0.2.86/webllm.js','runtime'],
+    [`${base}/mlc-chat-config.json`,'{}'],
+    [`${base}/ndarray-cache.json`,'{}'],
+    [`${base}/tokenizer.json`,'{}'],
+    ['/vendor/webllm/0.2.86/model-libs/model.wasm',new Uint8Array([1]).buffer],
+  ]);
+  const ready=await platformGate.platformGateInternals.aiReady(env);
+  assert.equal(ready,false);
 });
