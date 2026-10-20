@@ -33,6 +33,7 @@ function shell(root){
 }
 
 async function bootXR(bridge){
+  if(!bridge?.controller||bridge.runtimeReadiness?.xr!==true)return;
   const root=document.querySelector('#course-root')||document.body;
   const host=shell(root);if(host.dataset.xrBound==='true')return;host.dataset.xrBound='true';
   const status=host.querySelector('[data-xr-status]');
@@ -48,10 +49,7 @@ async function bootXR(bridge){
   const close=host.querySelector('[data-xr-close]');
 
   const capabilities=await detectXRCapabilities();
-  if(!capabilities.webgl2){
-    status.textContent='Interactive 3D is not available on this device. The complete course and tutor remain available.';
-    return;
-  }
+  if(!capabilities.webgl2){status.textContent='Interactive 3D is not available on this device. The complete course and tutor remain available.';return;}
   explore.hidden=false;
   if(capabilities.immersiveVR){enter.hidden=false;enterStage.hidden=false;status.textContent='3D is ready. This device also reports genuine immersive WebXR support.';}
   else status.textContent='3D is ready. Immersive VR is not available on this device, so no VR control is shown.';
@@ -59,39 +57,14 @@ async function bootXR(bridge){
   let runtime=null,selected=null;
   async function ensureRuntime(){
     if(runtime)return runtime;
-    runtime=await createXRRuntime({
-      canvas,scene:BUSINESS_STARTER_SCENE,tutor:bridge.controller,
-      onSelection(object){
-        selected=object;
-        selection.hidden=!object;
-        if(object){label.textContent=object.label;description.textContent=object.description;}
-      },
-      onState(next){
-        if(next==='immersive')status.textContent='Immersive WebXR session active.';
-        else if(next==='ended')status.textContent='VR session ended. 3D exploration is still available.';
-      },
-    });
+    runtime=await createXRRuntime({canvas,scene:BUSINESS_STARTER_SCENE,tutor:bridge.controller,onSelection(object){selected=object;selection.hidden=!object;if(object){label.textContent=object.label;description.textContent=object.description;}},onState(next){if(next==='immersive')status.textContent='Immersive WebXR session active.';else if(next==='ended')status.textContent='VR session ended. 3D exploration is still available.';}});
     return runtime;
   }
-  async function open3D(){
-    stage.hidden=false;const active=await ensureRuntime();await active.explore();status.textContent='3D exploration active. Select a station to connect it to your tutor.';
-    requestAnimationFrame(()=>active.renderer.resize());
-  }
-  async function enterVR(){
-    const active=await ensureRuntime();stage.hidden=false;
-    try{await active.enterVR();}
-    catch(error){status.textContent=`VR could not start: ${error?.message||'immersive session unavailable'}. Explore in 3D still works.`;}
-  }
-
-  explore.addEventListener('click',open3D);
-  enter.addEventListener('click',enterVR);
-  enterStage.addEventListener('click',enterVR);
+  async function open3D(){stage.hidden=false;const active=await ensureRuntime();await active.explore();status.textContent='3D exploration active. Select a station to connect it to your tutor.';requestAnimationFrame(()=>active.renderer.resize());}
+  async function enterVR(){const active=await ensureRuntime();stage.hidden=false;try{await active.enterVR();}catch(error){status.textContent=`VR could not start: ${error?.message||'immersive session unavailable'}. Explore in 3D still works.`;}}
+  explore.addEventListener('click',open3D);enter.addEventListener('click',enterVR);enterStage.addEventListener('click',enterVR);
   close.addEventListener('click',async()=>{await runtime?.close();stage.hidden=true;selection.hidden=true;selected=null;status.textContent=capabilities.immersiveVR?'3D closed. You can reopen it or enter VR when ready.':'3D closed. The course remains available normally.';});
-  ask.addEventListener('click',()=>{
-    if(!selected)return;
-    const question=document.querySelector('#trillion-tutor-question');
-    if(question){question.value=`Explain the ${selected.label} station and what I should understand or do here.`;question.focus();document.querySelector('[data-trillion-tutor]')?.scrollIntoView?.({behavior:capabilities.reducedMotion?'auto':'smooth',block:'start'});}
-  });
+  ask.addEventListener('click',()=>{if(!selected)return;const question=document.querySelector('#trillion-tutor-question');if(question){question.value=`Explain the ${selected.label} station and what I should understand or do here.`;question.focus();document.querySelector('[data-trillion-tutor]')?.scrollIntoView?.({behavior:capabilities.reducedMotion?'auto':'smooth',block:'start'});}});
   window.addEventListener('pagehide',()=>runtime?.dispose(),{once:true});
 }
 
