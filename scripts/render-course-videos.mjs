@@ -116,6 +116,14 @@ function renderVariant(project,dir,name,audioFile){
 }
 
 function publicFile(projectId,variant,name){return `/courses/video/ai-business-starter/${projectId}/${variant}/${name}`;}
+function customerVariant(projectId,variant,result){return {
+  src:publicFile(projectId,variant,`${variant}.mp4`),
+  captions:publicFile(projectId,variant,'captions.vtt'),
+  srt:publicFile(projectId,variant,'captions.srt'),
+  transcript:publicFile(projectId,variant,'transcript.txt'),
+  metadata:result.metadata,
+  motionFrames:result.motionFrames,
+};}
 
 function main(){
   requireTool('ffmpeg');requireTool('ffprobe');requireTool('rsvg-convert');requireTool('python3');mkdir(OUT);
@@ -131,8 +139,8 @@ function main(){
     const shortResult=renderVariant(short,shortDir,'short',narrationFile);
     manifest.videos.push({
       id:source.id,title:source.title,duration:lesson.duration,
-      lesson:{src:publicFile(source.id,'lesson','lesson.mp4'),captions:publicFile(source.id,'lesson','captions.vtt'),transcript:publicFile(source.id,'lesson','transcript.txt'),metadata:lessonResult.metadata,motionFrames:lessonResult.motionFrames},
-      short:{src:publicFile(source.id,'short','short.mp4'),captions:publicFile(source.id,'short','captions.vtt'),transcript:publicFile(source.id,'short','transcript.txt'),metadata:shortResult.metadata,motionFrames:shortResult.motionFrames},
+      lesson:customerVariant(source.id,'lesson',lessonResult),
+      short:customerVariant(source.id,'short',shortResult),
     });
   }
   fs.writeFileSync(path.join(OUT,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
