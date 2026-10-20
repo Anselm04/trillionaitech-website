@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-runtime-probe="running">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TrillionAI AI Runtime Qualification</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;line-height:1.5;background:#0d1117;color:#e6edf3}
+    pre{white-space:pre-wrap;word-break:break-word;padding:16px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TrillionAI AI Runtime Qualification</h1>
+    <p id="runtime-probe-progress">Starting WebGPU and self-hosted WebLLM qualification…</p>
+    <pre id="runtime-probe-output" aria-live="polite">{"passed":false,"status":"running"}</pre>
+  </main>
+  <script type="module">
+    import { runProbeIntoDocument } from './webllm-runtime-probe.js';
+    runProbeIntoDocument().catch(error=>{
+      document.documentElement.dataset.runtimeProbe='fail';
+      document.getElementById('runtime-probe-progress').textContent=`FAIL — ${error?.message||error}`;
+    });
+  </script>
+</body>
+</html>
