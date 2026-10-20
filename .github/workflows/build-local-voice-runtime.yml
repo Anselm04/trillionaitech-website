@@ -1,0 +1,43 @@
+name: Build local voice runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Emscripten 4.0.23
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.23'
+          actions-cache-folder: emsdk-cache
+      - name: Verify toolchain
+        run: |
+          emcc --version
+          emcc --check
+      - name: Build self-hosted speech runtime
+        run: npm run build:voice-runtime
+      - name: Verify generated runtime
+        run: |
+          test -s vendor/sherpa-onnx/v1.13.8/asr/sherpa-onnx-wasm-main-asr.js
+          test -s vendor/sherpa-onnx/v1.13.8/asr/sherpa-onnx-wasm-main-asr.wasm
+          test -s vendor/sherpa-onnx/v1.13.8/asr/sherpa-onnx-wasm-main-asr.data
+          test -s vendor/sherpa-onnx/v1.13.8/tts/sherpa-onnx-wasm-main-tts.js
+          test -s vendor/sherpa-onnx/v1.13.8/tts/sherpa-onnx-wasm-main-tts.wasm
+          test -s vendor/sherpa-onnx/v1.13.8/tts/sherpa-onnx-wasm-main-tts.data
+          node --test tests/*.test.mjs
+      - name: Archive runtime for controlled deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: trillionai-self-hosted-voice-v1.13.8
+          path: vendor/sherpa-onnx/v1.13.8
+          if-no-files-found: error
+          retention-days: 7
