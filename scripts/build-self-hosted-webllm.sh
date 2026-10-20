@@ -4,7 +4,7 @@ set -euo pipefail
 WEBLLM_VERSION="${WEBLLM_VERSION:-0.2.86}"
 MODEL_ID="${TRILLIONAI_WEBLLM_MODEL_ID:-SmolLM2-135M-Instruct-q0f16-MLC}"
 MODEL_REPO="${TRILLIONAI_WEBLLM_MODEL_REPO:-mlc-ai/${MODEL_ID}}"
-MODEL_REVISION_REQUESTED="${TRILLIONAI_WEBLLM_MODEL_REVISION:-}"
+MODEL_REVISION_REQUESTED="${TRILLIONAI_WEBLLM_MODEL_REVISION:-38f1bf9c80b1c005775c9308303530a6aaa87f09}"
 EXPECTED_MODEL_LICENSE="${TRILLIONAI_WEBLLM_EXPECTED_LICENSE:-apache-2.0}"
 MAX_BYTES="${TRILLIONAI_MAX_AI_RUNTIME_BYTES:-450000000}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,7 +38,7 @@ npx --yes esbuild@0.25.0 "${ENTRY}" \
   --target=es2022 \
   --outfile="${OUT}/webllm.js"
 
-echo "Resolving and snapshotting ${MODEL_REPO} into TrillionAI vendor storage..."
+echo "Resolving and snapshotting ${MODEL_REPO}@${MODEL_REVISION_REQUESTED} into TrillionAI vendor storage..."
 MODEL_REVISION_RESOLVED="$(python3 - "${MODEL_REPO}" "${MODEL_REVISION_REQUESTED}" "${MODEL_DIR}" "${PROVENANCE}" <<'PY'
 import json, os, shutil, sys
 from huggingface_hub import HfApi, hf_hub_download, snapshot_download
@@ -77,10 +77,14 @@ def first_base_model(value):
                 return value[key]
     return None
 
-info = api.model_info(repo_id, revision=requested or None)
+if not requested:
+    raise SystemExit('An immutable TRILLIONAI_WEBLLM_MODEL_REVISION is required')
+info = api.model_info(repo_id, revision=requested)
 revision = info.sha
 if not revision:
     raise SystemExit('Could not resolve immutable model revision')
+if revision != requested:
+    raise SystemExit(f'Requested model revision {requested} resolved to unexpected revision {revision}')
 
 repo_card = card_dict(info)
 repo_license = repo_card.get('license')
@@ -125,7 +129,7 @@ shutil.copyfile(license_file, os.path.join(out_dir, 'MODEL-LICENSE.txt'))
 record = {
     'repository': repo_id,
     'revision': revision,
-    'requestedRevision': requested or None,
+    'requestedRevision': requested,
     'license': license_name,
     'licenseSource': license_source,
     'licenseSourceRepository': license_source_repository,
@@ -144,8 +148,6 @@ test -n "${MODEL_REVISION_RESOLVED}"
 test -s "${PROVENANCE}"
 test -s "${OUT}/MODEL-LICENSE.txt"
 
-# snapshot_download may leave its own local cache metadata next to runtime files.
-# It is build machinery, not part of the learner runtime, so never publish it.
 rm -rf "${MODEL_DIR}/.cache" "${MODEL_DIR}/.git" "${MODEL_DIR}/.huggingface"
 find "${MODEL_DIR}" -type f \( -name '*.lock' -o -name '*.tmp' -o -name '*.incomplete' \) -delete
 
