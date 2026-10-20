@@ -12,6 +12,7 @@
     "deploy:voice-runtime": "node scripts/deploy-local-voice-runtime.mjs",
     "verify:voice-device": "node scripts/verify-voice-device-evidence.mjs",
     "verify:xr-device": "node scripts/verify-xr-device-evidence.mjs",
+    "verify:video-runtime-browser": "node scripts/verify-video-runtime-browser.mjs",
     "deploy:platform-assets": "node scripts/deploy-platform-assets.mjs",
     "prepare:kv-binary": "node scripts/prepare-kv-binary-chunks.mjs",
     "upload:kv-binary": "node scripts/upload-kv-binary-chunks.mjs",
