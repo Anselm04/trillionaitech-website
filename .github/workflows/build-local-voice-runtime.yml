@@ -2,6 +2,15 @@ name: Build local voice runtime
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/ai-tutor-foundation]
+    paths:
+      - 'platform/voice/**'
+      - 'scripts/build-local-voice-runtime.sh'
+      - 'scripts/deploy-local-voice-runtime.mjs'
+      - 'scripts/prepare-kv-binary-chunks.mjs'
+      - 'tests/**voice**'
+      - '.github/workflows/build-local-voice-runtime.yml'
 
 permissions:
   contents: read
