@@ -20,9 +20,11 @@ test('release verifies exact source and runtime artifact hashes and sizes',()=>{
   assert.match(release,/changed after testing/);
 });
 
-test('release requires successful AI browser and structured real-device voice runtime evidence',()=>{
+test('release requires successful AI voice XR and video runtime evidence',()=>{
   assert.match(release,/requiredProbe\(report,'browser runtime probe'\)/);
   assert.match(release,/requiredProbe\(report,'real-device voice probe'\)/);
+  assert.match(release,/requiredProbe\(report,'real-device immersive XR probe'\)/);
+  assert.match(release,/requiredProbe\(report,'video media probe'\)/);
   assert.match(release,/trillionai-ai-browser-verification-v1/);
   assert.match(release,/EXPECTED_AI_REVISION/);
   assert.match(release,/trillionai-voice-device-verification-v1/);
@@ -31,6 +33,15 @@ test('release requires successful AI browser and structured real-device voice ru
   assert.match(release,/EXPECTED_TTS_REVISION/);
   assert.match(release,/microphone/);
   assert.match(release,/bargeIn/);
+  assert.match(release,/trillionai-xr-device-verification-v1/);
+  assert.match(release,/immersiveSession/);
+  assert.match(release,/controllerSelection/);
+  assert.match(release,/tutorContextBridge/);
+  assert.match(release,/trillionai-video-runtime-verification-v1/);
+  assert.match(release,/trillionai-motion-graphics-v1/);
+  assert.match(release,/trillionai-local-kitten/);
+  assert.match(release,/videoCodec/);
+  assert.match(release,/audioCodec/);
 });
 
 test('release refuses accidental production publication without explicit confirmation',()=>{
