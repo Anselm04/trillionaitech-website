@@ -61,6 +61,7 @@ cat > "${OUT}/manifest.json" <<JSON
   "version": "${SHERPA_VERSION}",
   "engineLicense": "Apache-2.0",
   "asrModel": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17",
+  "asrModelLicense": "Apache-2.0",
   "asrLanguage": "en",
   "ttsModel": "kokoro-int8-en-v0_19",
   "ttsModelLicense": "Apache-2.0",
