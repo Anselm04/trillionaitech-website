@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-video-runtime-probe="running">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TrillionAI Video Runtime Qualification</title>
+  <style>body{font-family:system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;background:#090d18;color:#f5f7fb;line-height:1.5}pre{white-space:pre-wrap;word-break:break-word;padding:16px;border:1px solid #29344b;border-radius:10px;background:#101728}</style>
+</head>
+<body>
+  <main>
+    <h1>TrillionAI Video Runtime Qualification</h1>
+    <p id="video-probe-status" aria-live="polite">Loading protected video package and decoding real frames…</p>
+    <pre id="video-probe-output">{"passed":false,"status":"running"}</pre>
+  </main>
+  <script type="module">
+    import { runVideoProbeIntoDocument } from './video-runtime-probe.js';
+    runVideoProbeIntoDocument().catch(error=>{
+      document.documentElement.dataset.videoRuntimeProbe='fail';
+      document.getElementById('video-probe-status').textContent=`FAIL — ${error?.message||error}`;
+    });
+  </script>
+</body>
+</html>
