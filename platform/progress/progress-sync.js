@@ -17,6 +17,7 @@ export function mergeRemoteIntoLocal(local={},remote={}){
 }
 function fingerprint(value){return JSON.stringify(publicProgress(value));}
 function statusNode(){
+  if(typeof document==='undefined')return null;
   let node=document.querySelector('[data-progress-sync-status]');
   if(node)return node;
   node=document.createElement('div');node.dataset.progressSyncStatus='true';node.className='gold-save-state';node.textContent='Course progress sync is starting. Workbook writing stays on this device.';
@@ -53,7 +54,7 @@ export async function startStarterProgressSync({storage=globalThis.localStorage,
       local=merged;lastSent=after;
       if(sessionStorage?.getItem(RELOAD_KEY)!=='1'){
         sessionStorage?.setItem(RELOAD_KEY,'1');
-        location.reload();
+        globalThis.location?.reload?.();
         return {hydrated:true};
       }
     }
@@ -76,8 +77,11 @@ export async function startStarterProgressSync({storage=globalThis.localStorage,
   }
   const timer=setInterval(()=>{void syncNow();},SYNC_INTERVAL_MS);
   const onPageHide=()=>{void syncNow({keepalive:true});};
-  addEventListener('pagehide',onPageHide);
-  return{syncNow,stop(){stopped=true;clearInterval(timer);removeEventListener('pagehide',onPageHide);}};
+  globalThis.addEventListener?.('pagehide',onPageHide);
+  return{syncNow,stop(){stopped=true;clearInterval(timer);globalThis.removeEventListener?.('pagehide',onPageHide);}};
 }
 
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void startStarterProgressSync();},{once:true});else void startStarterProgressSync();
+if(typeof document!=='undefined'){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void startStarterProgressSync();},{once:true});
+  else void startStarterProgressSync();
+}
