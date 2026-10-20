@@ -15,6 +15,7 @@ const roots = [
 const exact = [
   'platform/capabilities.js',
   'downloads/r/7f9c2a4e8b61-starter.html',
+  'downloads/r/a84d39f62c17-bundle.html',
   'courses/starter-course.js',
   'courses/depth/starter-depth.js',
   'courses/course-renderer.js',
@@ -55,4 +56,4 @@ const files = [
 
 if (!files.length) throw new Error('No platform assets found to deploy');
 for (const file of files) put(publicPath(file), file);
-console.log(`Deployed ${files.length} protected TrillionAI course/platform text assets to COURSE_KV.`);
+console.log(`Deployed ${files.length} TrillionAI course/platform text assets to COURSE_KV.`);
