@@ -1,8 +1,9 @@
 import { createWebAudioOutput } from './web-audio-output.js';
+import { createPcmCapture } from './pcm-capture.js';
 
 function waitForReady(worker, timeoutMs = 120000) {
   return new Promise((resolve, reject) => {
-    let timer = setTimeout(() => finish(new Error('Local voice runtime timed out')), timeoutMs);
+    const timer = setTimeout(() => finish(new Error('Local voice runtime timed out')), timeoutMs);
     const onMessage = event => {
       if (event.data?.type === 'ready') finish();
       if (event.data?.type === 'error') finish(new Error(event.data.message || 'Local voice runtime failed'));
@@ -33,13 +34,15 @@ function downsample(samples, inputRate, outputRate = 16000) {
   return result;
 }
 
-function createSttRuntime({ WorkerCtor, AudioContextCtor, workerUrl, baseUrl }) {
+function createSttRuntime({ WorkerCtor, AudioContextCtor, AudioWorkletNodeCtor, workerUrl, workletUrl, baseUrl }) {
   let worker = null;
   let workerReady = null;
-  let context = null;
-  let source = null;
-  let processor = null;
   let handlers = {};
+  const capture = createPcmCapture({
+    audioContextFactory: () => new AudioContextCtor(),
+    AudioWorkletNodeCtor,
+    workletUrl,
+  });
 
   async function ensureWorker() {
     if (worker) return workerReady;
@@ -54,44 +57,27 @@ function createSttRuntime({ WorkerCtor, AudioContextCtor, workerUrl, baseUrl }) 
     return workerReady;
   }
 
-  async function stopCapture() {
-    if (processor) {
-      processor.onaudioprocess = null;
-      try { processor.disconnect(); } catch (_) {}
-    }
-    try { source?.disconnect(); } catch (_) {}
-    try { await context?.close?.(); } catch (_) {}
-    processor = source = context = null;
-  }
-
   return {
     async start(stream, nextHandlers = {}) {
       handlers = nextHandlers;
       await ensureWorker();
-      await stopCapture();
-      context = new AudioContextCtor();
-      source = context.createMediaStreamSource(stream);
-      if (typeof context.createScriptProcessor !== 'function') throw new Error('This browser cannot stream microphone audio to the local speech engine');
-      processor = context.createScriptProcessor(4096, 1, 1);
-      processor.onaudioprocess = event => {
-        const input = event.inputBuffer.getChannelData(0);
-        const pcm = downsample(input, context.sampleRate, 16000);
+      await capture.start(stream, (input, inputRate) => {
+        const pcm = downsample(input, inputRate, 16000);
         worker.postMessage({ type: 'audio', sampleRate: 16000, samples: pcm }, [pcm.buffer]);
-      };
-      source.connect(processor);
-      processor.connect(context.destination);
+      });
     },
     async stop() {
-      await stopCapture();
+      await capture.stop();
       worker?.postMessage({ type: 'flush' });
     },
     async dispose() {
-      await stopCapture();
+      await capture.dispose();
       worker?.terminate?.();
       worker = null;
       workerReady = null;
       handlers = {};
     },
+    get captureMode() { return capture.mode; },
   };
 }
 
@@ -153,9 +139,11 @@ function createTtsRuntime({ WorkerCtor, workerUrl, baseUrl }) {
 export function createSherpaVoiceRuntime({
   WorkerCtor = globalThis.Worker,
   AudioContextCtor = globalThis.AudioContext || globalThis.webkitAudioContext,
+  AudioWorkletNodeCtor = globalThis.AudioWorkletNode,
   baseUrl = '/vendor/sherpa-onnx/v1.13.8',
   asrWorkerUrl = '/platform/voice/sherpa-asr-worker.js',
   ttsWorkerUrl = '/platform/voice/sherpa-tts-worker.js',
+  pcmWorkletUrl = '/platform/voice/pcm-capture-worklet.js',
 } = {}) {
   if (typeof WorkerCtor !== 'function') throw new TypeError('Web Worker support is required for local voice');
   if (typeof AudioContextCtor !== 'function') throw new TypeError('Web Audio support is required for local voice');
@@ -163,7 +151,7 @@ export function createSherpaVoiceRuntime({
   return {
     engine: 'trillionai-self-hosted-speech',
     baseUrl,
-    sttFactory: async () => createSttRuntime({ WorkerCtor, AudioContextCtor, workerUrl: asrWorkerUrl, baseUrl }),
+    sttFactory: async () => createSttRuntime({ WorkerCtor, AudioContextCtor, AudioWorkletNodeCtor, workerUrl: asrWorkerUrl, workletUrl: pcmWorkletUrl, baseUrl }),
     ttsFactory: async () => createTtsRuntime({ WorkerCtor, workerUrl: ttsWorkerUrl, baseUrl }),
     audioOutput,
   };
