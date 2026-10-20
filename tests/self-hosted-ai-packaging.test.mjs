@@ -19,6 +19,16 @@ test('AI package build removes download cache and incomplete files before packag
   assert.match(build,/MAX_BYTES/);
 });
 
+test('AI package pins immutable model provenance and enforces licence policy',()=>{
+  assert.match(build,/HfApi/);
+  assert.match(build,/info\.sha/);
+  assert.match(build,/MODEL_REVISION_RESOLVED/);
+  assert.match(build,/modelRevision/);
+  assert.match(build,/provenance\.json/);
+  assert.match(build,/EXPECTED_MODEL_LICENSE/);
+  assert.match(build,/Refusing to package/);
+});
+
 test('AI deployment shards large runtime files and publishes readiness manifest last',()=>{
   assert.match(deploy,/20 \* 1024 \* 1024/);
   assert.match(deploy,/binary-chunk:/);
