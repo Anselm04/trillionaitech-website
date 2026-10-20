@@ -62,11 +62,22 @@ export function createVoiceSessionController({
   async function start() {
     if (disposed) throw new Error('Voice session is disposed');
     if (state !== 'stopped') return activeStream;
-    setState('requesting-permission');
     try {
-      const [recognitionAvailable, vadAvailable] = await Promise.all([recognition.isAvailable(), vad.isAvailable()]);
+      setState('preparing');
+      const [recognitionAvailable, speechAvailable, vadAvailable] = await Promise.all([
+        recognition.isAvailable(),
+        speech.isAvailable(),
+        vad.isAvailable(),
+      ]);
       if (!recognitionAvailable) throw new Error('Local speech recognition is unavailable');
+      if (!speechAvailable) throw new Error('Local speech synthesis is unavailable');
       if (!vadAvailable) throw new Error('Voice activity detection is unavailable');
+      await Promise.all([
+        typeof recognition.prepare === 'function' ? recognition.prepare() : undefined,
+        typeof speech.prepare === 'function' ? speech.prepare() : undefined,
+      ]);
+
+      setState('requesting-permission');
       activeStream = await microphone.request();
       await recognition.start(activeStream, {
         onPartial(value) { if (!muted && !disposed) onTranscript(String(value || '')); },
