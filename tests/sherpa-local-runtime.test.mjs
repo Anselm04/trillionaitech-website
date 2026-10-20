@@ -12,6 +12,15 @@ class FakeWorker {
   terminate(){ this.terminated=true; }
 }
 
+class FailOnceWorker extends FakeWorker {
+  static attempts=0;
+  constructor(url){
+    super(url);
+    const attempt=++FailOnceWorker.attempts;
+    if(attempt===1) queueMicrotask(()=>this.emit({type:'error',message:'first load failed'}));
+  }
+}
+
 class FakeAudioContext {
   constructor(){ this.sampleRate=48000; this.destination={}; }
   createMediaStreamSource(){ return {connect(){},disconnect(){}}; }
@@ -33,6 +42,17 @@ test('runtime stays lazy until explicit speech model preparation', async () => {
   await stt.dispose();
 });
 
+test('failed speech worker preparation can recover on explicit retry', async () => {
+  FakeWorker.instances=[]; FailOnceWorker.attempts=0;
+  const runtime=createSherpaVoiceRuntime({ WorkerCtor:FailOnceWorker, AudioContextCtor:FakeAudioContext });
+  const stt=await runtime.sttFactory();
+  await assert.rejects(()=>stt.prepare(),/first load failed/i);
+  await stt.prepare();
+  assert.equal(FailOnceWorker.attempts,2);
+  assert.equal(FakeWorker.instances[0].terminated,true);
+  await stt.dispose();
+});
+
 test('TTS runtime resolves synthesized local PCM from worker', async () => {
   FakeWorker.instances=[];
   const runtime=createSherpaVoiceRuntime({ WorkerCtor:FakeWorker, AudioContextCtor:FakeAudioContext, baseUrl:'/vendor/sherpa-onnx/v1.13.8' });
@@ -43,6 +63,19 @@ test('TTS runtime resolves synthesized local PCM from worker', async () => {
   const audio=await tts.synthesize('hello');
   assert.equal(audio.sampleRate,24000);
   assert.equal(audio.samples.length,3);
+  await tts.dispose();
+});
+
+test('idle TTS stop preserves prepared model worker for immediate reuse', async () => {
+  FakeWorker.instances=[];
+  const runtime=createSherpaVoiceRuntime({ WorkerCtor:FakeWorker, AudioContextCtor:FakeAudioContext });
+  const tts=await runtime.ttsFactory();
+  await tts.prepare();
+  const prepared=FakeWorker.instances[0];
+  await tts.stop();
+  assert.equal(prepared.terminated,false);
+  await tts.prepare();
+  assert.equal(FakeWorker.instances.length,1);
   await tts.dispose();
 });
 
