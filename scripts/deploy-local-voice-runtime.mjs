@@ -1,0 +1,79 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+
+const version = process.env.SHERPA_VERSION || 'v1.13.8';
+const root = process.cwd();
+const sourceRoot = path.join(root, 'vendor', 'sherpa-onnx', version);
+const stagingRoot = path.join(root, '.build', 'voice-kv-deploy', version);
+const CHUNK_BYTES = 20 * 1024 * 1024;
+
+if (!fs.existsSync(sourceRoot)) throw new Error(`Voice runtime is not built: ${sourceRoot}`);
+fs.rmSync(stagingRoot, { recursive:true, force:true });
+fs.mkdirSync(stagingRoot, { recursive:true });
+
+function runWrangler(args) {
+  const result = spawnSync('npx', ['wrangler', ...args], { stdio:'inherit' });
+  if (result.status !== 0) throw new Error(`Wrangler failed: wrangler ${args.join(' ')}`);
+}
+
+function put(key, file) {
+  runWrangler(['kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote']);
+}
+
+function contentType(publicPath) {
+  if (publicPath.endsWith('.wasm')) return 'application/wasm';
+  if (/\.(data|onnx|bin)$/.test(publicPath)) return 'application/octet-stream';
+  return 'application/octet-stream';
+}
+
+function walk(dir) {
+  return fs.readdirSync(dir, { withFileTypes:true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+}
+
+const files = walk(sourceRoot).sort();
+let direct = 0;
+let chunked = 0;
+for (const file of files) {
+  const relative = path.relative(sourceRoot, file).split(path.sep).join('/');
+  const publicPath = `/vendor/sherpa-onnx/${version}/${relative}`;
+  const size = fs.statSync(file).size;
+  if (size <= CHUNK_BYTES) {
+    put(publicPath, file);
+    direct += 1;
+    continue;
+  }
+
+  const digest = crypto.createHash('sha256').update(publicPath).digest('hex').slice(0,24);
+  const prefix = `binary-chunk:${digest}`;
+  const fileStage = path.join(stagingRoot, digest);
+  fs.mkdirSync(fileStage, { recursive:true });
+  const handle = fs.openSync(file, 'r');
+  let offset = 0;
+  let index = 0;
+  try {
+    while (offset < size) {
+      const length = Math.min(CHUNK_BYTES, size - offset);
+      const buffer = Buffer.allocUnsafe(length);
+      if (fs.readSync(handle, buffer, 0, length, offset) !== length) throw new Error(`Short read: ${file}`);
+      const chunkPath = path.join(fileStage, `chunk-${index}.bin`);
+      fs.writeFileSync(chunkPath, buffer);
+      put(`${prefix}:${index}`, chunkPath);
+      offset += length;
+      index += 1;
+    }
+  } finally {
+    fs.closeSync(handle);
+  }
+  const metadata = { version:1, publicPath, size, chunkBytes:CHUNK_BYTES, chunkCount:index, chunkPrefix:prefix, contentType:contentType(publicPath) };
+  const metadataPath = path.join(fileStage, 'metadata.json');
+  fs.writeFileSync(metadataPath, JSON.stringify(metadata));
+  put(`binary-meta:${publicPath}`, metadataPath);
+  chunked += 1;
+}
+
+console.log(`Deployed TrillionAI voice runtime ${version}: ${direct} direct files, ${chunked} sharded files.`);
