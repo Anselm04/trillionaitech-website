@@ -8,8 +8,8 @@ const REPORT = path.join(ROOT, 'build', 'qualification', 'trillion-platform-runt
 const DEPLOY = process.argv.includes('--deploy');
 const EXPECTED_AI_REVISION = process.env.TRILLIONAI_WEBLLM_MODEL_REVISION || '38f1bf9c80b1c005775c9308303530a6aaa87f09';
 const EXPECTED_SHERPA_COMMIT = process.env.TRILLIONAI_SHERPA_COMMIT || '11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf';
-const EXPECTED_ASR_HASH = String(process.env.TRILLIONAI_ASR_ARCHIVE_SHA256 || '').toLowerCase();
-const EXPECTED_TTS_HASH = String(process.env.TRILLIONAI_TTS_ARCHIVE_SHA256 || '').toLowerCase();
+const EXPECTED_ASR_REVISION = process.env.TRILLIONAI_ASR_REVISION || 'd42f2d9f7ca24806fb667456a18a9f1b60f70d16';
+const EXPECTED_TTS_REVISION = process.env.TRILLIONAI_TTS_REVISION || 'bd40e754cc2296745e9234cb6b9a7017186acdb3';
 
 function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 function fail(message) { console.error(`RELEASE BLOCKED: ${message}`); process.exit(1); }
@@ -37,7 +37,7 @@ function requiredProbe(report,name) {
   if(!result||result.ok!==true)fail(`required runtime evidence did not pass: ${name}`);
   return result;
 }
-function requireHash(name,value){if(!/^[0-9a-f]{64}$/.test(value))fail(`${name} must be the trusted 64-character archive SHA-256`);}
+function requireRevision(name,value){if(!/^[0-9a-f]{40}$/i.test(value))fail(`${name} must be an immutable 40-character revision`);}
 
 if (!fs.existsSync(REPORT)) fail('runtime qualification report is missing; run npm run qualify:runtime first');
 let report;
@@ -62,12 +62,11 @@ if(!browserEvidence.includes('trillionai-ai-browser-verification-v1'))fail('brow
 if(!browserEvidence.includes('"passed": true')&&!browserEvidence.includes('"passed":true'))fail('browser runtime probe evidence does not prove a passing AI completion');
 if(!browserEvidence.includes(EXPECTED_AI_REVISION))fail(`browser runtime probe did not prove AI model revision ${EXPECTED_AI_REVISION}`);
 
-requireHash('TRILLIONAI_ASR_ARCHIVE_SHA256',EXPECTED_ASR_HASH);
-requireHash('TRILLIONAI_TTS_ARCHIVE_SHA256',EXPECTED_TTS_HASH);
+for(const [name,value] of [['TRILLIONAI_SHERPA_COMMIT',EXPECTED_SHERPA_COMMIT],['TRILLIONAI_ASR_REVISION',EXPECTED_ASR_REVISION],['TRILLIONAI_TTS_REVISION',EXPECTED_TTS_REVISION]])requireRevision(name,value);
 const voiceEvidence=String(voiceProbe.stdout||'');
 if(!voiceEvidence.includes('trillionai-voice-device-verification-v1'))fail('real-device voice probe did not emit structured TrillionAI voice evidence');
 if(!voiceEvidence.includes('"passed": true')&&!voiceEvidence.includes('"passed":true'))fail('real-device voice evidence does not prove a passing device qualification');
-for(const expected of [EXPECTED_SHERPA_COMMIT,EXPECTED_ASR_HASH,EXPECTED_TTS_HASH])if(!voiceEvidence.includes(expected))fail(`real-device voice evidence is not bound to expected runtime provenance: ${expected}`);
+for(const expected of [EXPECTED_SHERPA_COMMIT,EXPECTED_ASR_REVISION,EXPECTED_TTS_REVISION])if(!voiceEvidence.includes(expected))fail(`real-device voice evidence is not bound to expected runtime provenance: ${expected}`);
 for(const proof of ['"microphone": true','"tts": true','"bargeIn": true'])if(!voiceEvidence.includes(proof)&&!voiceEvidence.includes(proof.replace(': ',':')))fail(`real-device voice evidence is missing ${proof}`);
 
 const currentHead = gitHead();
@@ -77,15 +76,13 @@ console.log(`Runtime qualification accepted: ${suppliedHash}`);
 console.log(`Qualified source files: ${report.sourceManifest.length}`);
 console.log(`Qualified runtime artifacts: ${report.runtimeManifest.length}`);
 console.log(`Verified AI browser model revision: ${EXPECTED_AI_REVISION}`);
-console.log(`Verified voice runtime: Sherpa ${EXPECTED_SHERPA_COMMIT}`);
+console.log(`Verified voice runtime: Sherpa ${EXPECTED_SHERPA_COMMIT}; ASR ${EXPECTED_ASR_REVISION}; TTS ${EXPECTED_TTS_REVISION}`);
 if (!DEPLOY) {
   console.log('Release dry-run passed. Use --deploy only when production publication is intended.');
   process.exit(0);
 }
 
-if (process.env.TRILLIONAI_RELEASE_CONFIRM !== 'YES') {
-  fail('set TRILLIONAI_RELEASE_CONFIRM=YES for an intentional production release');
-}
+if (process.env.TRILLIONAI_RELEASE_CONFIRM !== 'YES') fail('set TRILLIONAI_RELEASE_CONFIRM=YES for an intentional production release');
 
 run('npx', ['wrangler', 'deploy']);
 run(process.execPath, ['scripts/deploy-platform-assets.mjs']);
