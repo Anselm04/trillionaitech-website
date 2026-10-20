@@ -22,6 +22,14 @@ const PROTECTED = new Map([
   ['/platform/tutor/webllm-provider.js', 'starter'],
   ['/platform/tutor/tutor-ui.js', 'starter'],
   ['/platform/tutor/tutor.css', 'starter'],
+  ['/platform/voice/voice-provider.js', 'starter'],
+  ['/platform/voice/microphone.js', 'starter'],
+  ['/platform/voice/local-stt-provider.js', 'starter'],
+  ['/platform/voice/vad-provider.js', 'starter'],
+  ['/platform/voice/local-tts-provider.js', 'starter'],
+  ['/platform/voice/voice-session-controller.js', 'starter'],
+  ['/platform/voice/voice-ui.js', 'starter'],
+  ['/platform/voice/voice.css', 'starter'],
   ['/assets/course-starter/customer-evidence-map.svg', 'starter'],
   ['/assets/course-starter/offer-engine.svg', 'starter'],
   ['/assets/course-starter/pricing-engine.svg', 'starter'],
@@ -31,7 +39,11 @@ const PUBLIC_KV = new Map([
   ['/ai-business-starter-kit.html', '/ai-business-starter-kit.html'],
 ]);
 
-const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
+function protectedProductFor(path) {
+  return PROTECTED.get(path) || (path.startsWith('/vendor/sherpa-onnx/') ? 'starter' : null);
+}
+
+const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path.startsWith('/platform/voice/') || path.startsWith('/vendor/sherpa-onnx/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
 const SECURITY_BASE = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -51,10 +63,16 @@ function securityHeaders(path = '') {
 function typeFor(path) {
   if (path.endsWith('.html')) return 'text/html; charset=utf-8';
   if (path.endsWith('.css')) return 'text/css; charset=utf-8';
-  if (path.endsWith('.js')) return 'application/javascript; charset=utf-8';
+  if (path.endsWith('.js') || path.endsWith('.mjs')) return 'application/javascript; charset=utf-8';
   if (path.endsWith('.json')) return 'application/json; charset=utf-8';
   if (path.endsWith('.svg')) return 'image/svg+xml; charset=utf-8';
+  if (path.endsWith('.wasm')) return 'application/wasm';
+  if (path.endsWith('.data') || path.endsWith('.onnx')) return 'application/octet-stream';
   return 'text/plain; charset=utf-8';
+}
+
+function isBinaryPath(path) {
+  return path.endsWith('.wasm') || path.endsWith('.data') || path.endsWith('.onnx');
 }
 
 function bytesToBase64Url(bytes) {
@@ -141,7 +159,9 @@ function accessRequired() {
 }
 
 async function serveKv(request, env, path, isProtected) {
-  const body = await env.COURSE_KV.get(path);
+  const body = isBinaryPath(path)
+    ? await env.COURSE_KV.get(path, { type: 'arrayBuffer' })
+    : await env.COURSE_KV.get(path);
   if (body === null) return new Response('Course asset unavailable', { status: 502, headers: securityHeaders(path) });
   const headers = new Headers({ 'content-type': typeFor(path), ...securityHeaders(path) });
   if (isProtected) {
@@ -166,7 +186,7 @@ export default {
     const publicKey = PUBLIC_KV.get(path);
     if (publicKey) return serveKv(request, env, publicKey, false);
 
-    const product = PROTECTED.get(path);
+    const product = protectedProductFor(path);
     if (product) {
       if (!env.ACCESS_SIGNING_SECRET) return new Response('Course access is temporarily unavailable', { status: 503, headers: { 'cache-control': 'no-store', ...securityHeaders(path) } });
       const sessionId = path === STARTER_PAGE ? url.searchParams.get('session_id') : null;
