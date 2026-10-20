@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 const ROOT = process.cwd();
 const REPORT = path.join(ROOT, 'build', 'qualification', 'trillion-platform-runtime.json');
 const DEPLOY = process.argv.includes('--deploy');
+const EXPECTED_AI_REVISION = process.env.TRILLIONAI_WEBLLM_MODEL_REVISION || '38f1bf9c80b1c005775c9308303530a6aaa87f09';
 
 function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 function fail(message) { console.error(`RELEASE BLOCKED: ${message}`); process.exit(1); }
@@ -28,6 +29,11 @@ function verifyManifest(entries, kind) {
     if (sha256(file) !== entry.sha256) fail(`qualified ${kind} changed after testing: ${entry.file}`);
   }
 }
+function requiredProbe(report,name) {
+  const result=Array.isArray(report.results)?report.results.find(item=>item?.name===name):null;
+  if(!result||result.ok!==true)fail(`required runtime evidence did not pass: ${name}`);
+  return result;
+}
 
 if (!fs.existsSync(REPORT)) fail('runtime qualification report is missing; run npm run qualify:runtime first');
 let report;
@@ -45,12 +51,20 @@ if (!suppliedHash || suppliedHash !== calculatedHash) fail('qualification report
 verifyManifest(report.sourceManifest,'source');
 verifyManifest(report.runtimeManifest,'runtime artifact');
 
+const browserProbe=requiredProbe(report,'browser runtime probe');
+requiredProbe(report,'real-device voice probe');
+const browserEvidence=String(browserProbe.stdout||'');
+if(!browserEvidence.includes('trillionai-ai-browser-verification-v1'))fail('browser runtime probe did not emit TrillionAI AI verification evidence');
+if(!browserEvidence.includes('"passed": true')&&!browserEvidence.includes('"passed":true'))fail('browser runtime probe evidence does not prove a passing AI completion');
+if(!browserEvidence.includes(EXPECTED_AI_REVISION))fail(`browser runtime probe did not prove AI model revision ${EXPECTED_AI_REVISION}`);
+
 const currentHead = gitHead();
 if (report.gitHead && currentHead && report.gitHead !== currentHead) fail(`qualification was produced for ${report.gitHead}, but current revision is ${currentHead}`);
 
 console.log(`Runtime qualification accepted: ${suppliedHash}`);
 console.log(`Qualified source files: ${report.sourceManifest.length}`);
 console.log(`Qualified runtime artifacts: ${report.runtimeManifest.length}`);
+console.log(`Verified AI browser model revision: ${EXPECTED_AI_REVISION}`);
 if (!DEPLOY) {
   console.log('Release dry-run passed. Use --deploy only when production publication is intended.');
   process.exit(0);
