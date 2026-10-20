@@ -6,13 +6,34 @@
   const ttsBase = `${base}/tts`;
   let tts = null;
 
+  const kokoroConfig = {
+    model: {
+      kokoro: {
+        model: './model.onnx',
+        voices: './voices.bin',
+        tokens: './tokens.txt',
+        dataDir: './espeak-ng-data',
+        lengthScale: 1.0,
+        lexicon: '',
+        lang: 'en',
+      },
+      numThreads: 1,
+      debug: 0,
+      provider: 'cpu',
+    },
+    ruleFsts: '',
+    ruleFars: '',
+    maxNumSentences: 1,
+    silenceScale: 0.2,
+  };
+
   self.Module = {
     locateFile(path) { return `${ttsBase}/${path}`; },
     setStatus() {},
     onRuntimeInitialized() {
       try {
-        tts = createOfflineTts(self.Module);
-        self.postMessage({ type: 'ready' });
+        tts = createOfflineTts(self.Module, kokoroConfig);
+        self.postMessage({ type: 'ready', engine: 'kokoro-int8-en-v0_19', speakers: tts.numSpeakers });
       } catch (error) {
         self.postMessage({ type: 'error', message: error?.message || String(error) });
       }
