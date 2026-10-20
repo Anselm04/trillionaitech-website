@@ -29,6 +29,19 @@ test('AI package pins immutable model provenance and enforces licence policy',()
   assert.match(build,/Refusing to package/);
 });
 
+test('AI package reads canonical Hugging Face metadata and preserves inherited base-model licence evidence',()=>{
+  assert.match(build,/card_data/);
+  assert.match(build,/base_model/);
+  assert.match(build,/baseModelRepository/);
+  assert.match(build,/baseModelRevision/);
+  assert.match(build,/licenseSourceRepository/);
+  assert.match(build,/licenseSourceRevision/);
+  assert.match(build,/MODEL-LICENSE\.txt/);
+  assert.match(build,/hf_hub_download/);
+  assert.match(build,/declares no base_model/);
+  assert.match(build,/Base model has no licence metadata/);
+});
+
 test('AI deployment shards large runtime files and publishes readiness manifest last',()=>{
   assert.match(deploy,/20 \* 1024 \* 1024/);
   assert.match(deploy,/binary-chunk:/);
