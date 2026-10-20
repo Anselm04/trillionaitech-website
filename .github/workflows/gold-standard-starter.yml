@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/gold-standard-starter-course, feature/ai-tutor-foundation, feature/xr-learning-foundation]
+    branches: [feature/gold-standard-starter-course, feature/ai-tutor-foundation, feature/xr-learning-foundation, feature/video-generation-foundation]
 
 permissions:
   contents: read
@@ -25,6 +25,7 @@ jobs:
           files=(
             courses/gold-standard-starter.js
             courses/xr/ai-business-starter-scene.js
+            courses/video/ai-business-starter-video-projects.js
             workers/course-gate.js
             platform/capabilities.js
             platform/tutor/tutor-ui.js
@@ -51,9 +52,16 @@ jobs:
             platform/xr/webxr-session.js
             platform/xr/xr-runtime.js
             platform/xr/xr-ui.js
+            platform/video/media-schema.js
+            platform/video/storyboard.js
+            platform/video/svg-frame-renderer.js
+            platform/video/captions.js
+            platform/video/ffmpeg-encoder.js
+            platform/video/video-ui.js
             scripts/prepare-kv-binary-chunks.mjs
             scripts/upload-kv-binary-chunks.mjs
             scripts/deploy-local-voice-runtime.mjs
+            scripts/render-course-videos.mjs
           )
           status=0
           for file in "${files[@]}"; do
