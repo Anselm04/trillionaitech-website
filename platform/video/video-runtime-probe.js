@@ -7,8 +7,10 @@ async function decodeFrame(src,{expectedWidth,expectedHeight,documentImpl=global
   const video=documentImpl.createElement('video');
   video.muted=true;video.playsInline=true;video.preload='auto';video.src=src;
   await waitEvent(video,'loadedmetadata');
-  if(Number(video.videoWidth)!==expectedWidth||Number(video.videoHeight)!==expectedHeight)throw new Error(`Unexpected playback dimensions ${video.videoWidth}x${video.videoHeight} for ${src}`);
-  if(!Number.isFinite(Number(video.duration))||Number(video.duration)<=1)throw new Error(`Invalid browser media duration for ${src}`);
+  const duration=Number(video.duration);
+  const width=Number(video.videoWidth),height=Number(video.videoHeight);
+  if(width!==expectedWidth||height!==expectedHeight)throw new Error(`Unexpected playback dimensions ${width}x${height} for ${src}`);
+  if(!Number.isFinite(duration)||duration<=1)throw new Error(`Invalid browser media duration for ${src}`);
   await video.play();
   await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error(`Timed out waiting for decoded video frame: ${src}`)),15000);
@@ -17,7 +19,7 @@ async function decodeFrame(src,{expectedWidth,expectedHeight,documentImpl=global
   });
   video.pause();
   video.removeAttribute('src');video.load();
-  return {src,width:expectedWidth,height:expectedHeight,duration:Number(video.duration)||null,decodedFrame:true};
+  return {src,width,height,duration,decodedFrame:true};
 }
 
 export async function runVideoRuntimeProbe({fetchImpl=globalThis.fetch,documentImpl=globalThis.document}={}){
