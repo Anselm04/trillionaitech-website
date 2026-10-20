@@ -17,7 +17,7 @@ function fileBytes(dir,exclude=new Set()){return walk(dir).filter(file=>!exclude
 function hashEntries(files){return[...new Set(files)].filter(file=>fs.existsSync(file)&&fs.statSync(file).isFile()).sort().map(file=>({file:rel(file),sha256:sha256(file),bytes:fs.statSync(file).size}));}
 
 const criticalRoots=['platform','courses','downloads/r','workers','scripts','tests'];
-const criticalExact=['package.json','wrangler.jsonc'];
+const criticalExact=['package.json','wrangler.jsonc','wrangler.commercial.jsonc'];
 const criticalFiles=[...criticalRoots.flatMap(root=>walk(path.join(ROOT,root))),...criticalExact.map(file=>path.join(ROOT,file))]
   .filter(file=>fs.existsSync(file)&&fs.statSync(file).isFile())
   .filter(file=>/\.(?:js|mjs|json|css|html|sh|py|jsonc)$/.test(file))
@@ -53,8 +53,8 @@ if(tests.length)run('node test suite',process.execPath,['--test',...tests]);
 const mandatory=[
   'platform/progress/progress-sync.js','platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
   'platform/xr/xr-runtime.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
-  'workers/access-session.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js',
-  'scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs',
+  'workers/access-session.js','workers/commercial-gate.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js',
+  'scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
 ];
 for(const file of mandatory)record(`required ${file}`,exists(file));
 
@@ -94,8 +94,6 @@ if(LEVEL==='runtime'){
   for(const item of manifest?.videos||[])for(const variant of ['lesson','short']){const media=item?.[variant];for(const[field,minBytes]of[['src',1024],['captions',1],['srt',1],['transcript',1]]){const file=localFrom(media?.[field]);record(`${field} ${item.id} ${variant}`,Boolean(file&&fs.existsSync(file)&&fs.statSync(file).size>=minBytes));if(file&&fs.existsSync(file))runtimeArtifacts.add(file);}}
   record('runtime artifact set discovered',runtimeArtifacts.size>70,{count:runtimeArtifacts.size});
 
-  // Artifact presence is not runtime proof. These probes must execute against the
-  // exact checked-out revision on a browser-capable machine and a real audio device.
   runRuntimeProbe('browser runtime probe','TRILLIONAI_BROWSER_RUNTIME_PROBE');
   runRuntimeProbe('real-device voice probe','TRILLIONAI_DEVICE_RUNTIME_PROBE');
 }
