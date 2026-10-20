@@ -17,6 +17,7 @@
     "verify:xr-device": "node scripts/verify-xr-device-evidence.mjs",
     "verify:video-runtime": "node scripts/verify-video-runtime.mjs",
     "verify:video-runtime-browser": "node scripts/verify-video-runtime-browser.mjs",
+    "verify:qualification-isolation": "node scripts/verify-qualification-isolation.mjs",
     "deploy:platform-assets": "node scripts/deploy-platform-assets.mjs",
     "deploy:qualification-staging": "node scripts/deploy-qualification-staging.mjs",
     "prepare:kv-binary": "node scripts/prepare-kv-binary-chunks.mjs",
