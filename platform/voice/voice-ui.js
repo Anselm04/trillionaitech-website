@@ -31,10 +31,11 @@ function getRuntime() {
   const runtime = globalThis.TRILLIONAI_LOCAL_VOICE_RUNTIME;
   if (!runtime || typeof runtime.sttFactory !== 'function' || typeof runtime.ttsFactory !== 'function') return null;
   if (!runtime.audioOutput || typeof runtime.audioOutput.play !== 'function' || typeof runtime.audioOutput.stop !== 'function') return null;
+  if (runtime.manifest?.selfHosted !== true || runtime.manifest?.engine !== 'sherpa-onnx') return null;
   return runtime;
 }
 
-function bootVoice(bridge) {
+async function bootVoice(bridge) {
   const tutorHost = document.querySelector('[data-trillion-tutor]');
   if (!tutorHost || !bridge?.controller) return;
   const shell = renderVoiceShell(tutorHost);
@@ -56,14 +57,16 @@ function bootVoice(bridge) {
     return;
   }
 
+  status.textContent = 'Checking the protected local speech runtime…';
+  try { await globalThis.TRILLIONAI_VOICE_RUNTIME_PROMISE; } catch (_) {}
   const runtime = getRuntime();
   if (!runtime) {
-    status.textContent = 'Local voice engine is not installed yet. The text tutor remains available.';
+    status.textContent = 'Local voice engine is not deployed or supported on this device. The text tutor remains available.';
     state.textContent = 'Local voice unavailable';
     return;
   }
 
-  status.textContent = 'Ready. Voice processing uses the configured local speech runtime.';
+  status.textContent = 'Ready. Voice processing uses the verified self-hosted speech runtime.';
   state.textContent = 'Ready';
   startButton.disabled = false;
   let session = null;
@@ -159,5 +162,5 @@ function bootVoice(bridge) {
   }, { once:true });
 }
 
-if (globalThis.TRILLIONAI_TUTOR_BRIDGE) bootVoice(globalThis.TRILLIONAI_TUTOR_BRIDGE);
-else globalThis.addEventListener?.('trillionai:tutor-ready', event => bootVoice(event.detail), { once:true });
+if (globalThis.TRILLIONAI_TUTOR_BRIDGE) void bootVoice(globalThis.TRILLIONAI_TUTOR_BRIDGE);
+else globalThis.addEventListener?.('trillionai:tutor-ready', event => { void bootVoice(event.detail); }, { once:true });
