@@ -7,6 +7,7 @@
     "build:ai-runtime": "bash scripts/build-self-hosted-webllm.sh",
     "deploy:commercial-gate": "npx wrangler deploy --config wrangler.commercial.jsonc",
     "deploy:ai-runtime": "node scripts/deploy-self-hosted-webllm.mjs",
+    "verify:ai-runtime-browser": "node scripts/verify-ai-runtime-browser.mjs",
     "build:voice-runtime": "bash scripts/build-local-voice-runtime.sh",
     "deploy:voice-runtime": "node scripts/deploy-local-voice-runtime.mjs",
     "deploy:platform-assets": "node scripts/deploy-platform-assets.mjs",
