@@ -25,24 +25,18 @@ function gitHead() {
 function fileBytes(dir, exclude = new Set()) {
   return walk(dir).filter(file => !exclude.has(file)).reduce((sum,file)=>sum+fs.statSync(file).size,0);
 }
+function hashEntries(files) {
+  return [...new Set(files)]
+    .filter(file=>fs.existsSync(file)&&fs.statSync(file).isFile())
+    .sort()
+    .map(file=>({file:rel(file),sha256:sha256(file),bytes:fs.statSync(file).size}));
+}
 
 const criticalRoots = [
-  'platform/tutor',
-  'platform/voice',
-  'platform/xr',
-  'platform/video',
-  'courses/knowledge',
-  'courses/xr',
-  'courses/video',
-  'workers',
-  'scripts',
-  'tests',
+  'platform/tutor','platform/voice','platform/xr','platform/video',
+  'courses/knowledge','courses/xr','courses/video','workers','scripts','tests',
 ];
-const criticalExact = [
-  'package.json',
-  'wrangler.jsonc',
-  'downloads/r/7f9c2a4e8b61-starter.html',
-];
+const criticalExact = ['package.json','wrangler.jsonc','downloads/r/7f9c2a4e8b61-starter.html'];
 const criticalFiles = [
   ...criticalRoots.flatMap(root => walk(path.join(ROOT, root))),
   ...criticalExact.map(file => path.join(ROOT, file)),
@@ -54,6 +48,7 @@ const criticalFiles = [
 
 const tests = walk(path.join(ROOT, 'tests')).filter(file => file.endsWith('.test.mjs')).sort();
 const results = [];
+const runtimeArtifacts = new Set();
 let failed = false;
 
 function record(name, ok, details = {}) {
@@ -64,18 +59,12 @@ function record(name, ok, details = {}) {
 function run(name, command, args, options = {}) {
   const started = Date.now();
   const result = spawnSync(command, args, {
-    cwd: ROOT,
-    encoding: 'utf8',
-    env: { ...process.env, ...(options.env || {}) },
-    maxBuffer: 64 * 1024 * 1024,
+    cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...(options.env || {}) }, maxBuffer: 64 * 1024 * 1024,
   });
   const ok = !result.error && result.status === 0;
   record(name, ok, {
-    command: [command, ...args].join(' '),
-    exitCode: result.status,
-    durationMs: Date.now() - started,
-    stdout: String(result.stdout || '').slice(-12000),
-    stderr: String(result.stderr || result.error?.message || '').slice(-12000),
+    command: [command, ...args].join(' '), exitCode: result.status, durationMs: Date.now() - started,
+    stdout: String(result.stdout || '').slice(-12000), stderr: String(result.stderr || result.error?.message || '').slice(-12000),
   });
   return ok;
 }
@@ -86,15 +75,9 @@ for (const file of criticalFiles.filter(file => /\.(?:js|mjs)$/.test(file))) run
 if (tests.length) run('node test suite', process.execPath, ['--test', ...tests]);
 
 const mandatory = [
-  'platform/tutor/tutor-controller.js',
-  'platform/tutor/webllm-provider.js',
-  'platform/voice/voice-session-controller.js',
-  'platform/xr/xr-runtime.js',
-  'platform/video/video-ui.js',
-  'courses/xr/ai-business-starter-scene.js',
-  'courses/video/ai-business-starter-video-projects.js',
-  'workers/course-gate.js',
-  'workers/platform-gate.js',
+  'platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
+  'platform/xr/xr-runtime.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js',
+  'courses/video/ai-business-starter-video-projects.js','workers/course-gate.js','workers/platform-gate.js',
   'scripts/release-qualified-platform.mjs',
 ];
 for (const file of mandatory) record(`required ${file}`, exists(file));
@@ -119,6 +102,7 @@ if (LEVEL === 'runtime') {
     record('AI package byte manifest matches', Number(aiManifest.packageBytes)===actualPackageBytes,{expected:aiManifest.packageBytes,actual:actualPackageBytes});
     record('AI package stays inside configured storage budget', actualPackageBytes<=Number(process.env.TRILLIONAI_MAX_AI_RUNTIME_BYTES||450000000),{bytes:actualPackageBytes});
   }
+  for(const file of walk(aiRoot)) runtimeArtifacts.add(file);
 
   const voiceRoot = path.join(ROOT, 'vendor', 'sherpa-onnx', 'v1.13.8');
   const voiceManifestPath=path.join(voiceRoot,'manifest.json');
@@ -126,14 +110,11 @@ if (LEVEL === 'runtime') {
   try{voiceManifest=JSON.parse(fs.readFileSync(voiceManifestPath,'utf8'));}catch(_){}
   record('voice runtime manifest', voiceManifest?.selfHosted===true && voiceManifest?.engine==='sherpa-onnx' && voiceManifest?.version==='v1.13.8');
   const voiceRequired = [
-    path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.js'),
-    path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.wasm'),
-    path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.data'),
-    path.join(voiceRoot, 'tts', 'sherpa-onnx-wasm-main-tts.js'),
-    path.join(voiceRoot, 'tts', 'sherpa-onnx-wasm-main-tts.wasm'),
-    path.join(voiceRoot, 'tts', 'sherpa-onnx-wasm-main-tts.data'),
+    path.join(voiceRoot,'asr','sherpa-onnx-wasm-main-asr.js'),path.join(voiceRoot,'asr','sherpa-onnx-wasm-main-asr.wasm'),path.join(voiceRoot,'asr','sherpa-onnx-wasm-main-asr.data'),
+    path.join(voiceRoot,'tts','sherpa-onnx-wasm-main-tts.js'),path.join(voiceRoot,'tts','sherpa-onnx-wasm-main-tts.wasm'),path.join(voiceRoot,'tts','sherpa-onnx-wasm-main-tts.data'),
   ];
   for (const file of voiceRequired) record(`voice runtime ${rel(file)}`, fs.existsSync(file) && fs.statSync(file).size > 0);
+  for(const file of walk(voiceRoot)) runtimeArtifacts.add(file);
 
   const videoRoot = path.join(ROOT, 'build', 'course-videos', 'ai-business-starter');
   const manifestPath = path.join(videoRoot, 'manifest.json');
@@ -143,36 +124,34 @@ if (LEVEL === 'runtime') {
   record('video render mode', manifest?.renderMode === 'trillionai-motion-graphics-v1');
   record('video narration engine', manifest?.narrationEngine === 'trillionai-local-kitten');
   record('eight video projects', Array.isArray(manifest?.videos) && manifest.videos.length === 8);
+  if(fs.existsSync(manifestPath)) runtimeArtifacts.add(manifestPath);
+  const publicPrefix = '/courses/video/ai-business-starter/';
+  const localFrom = value => value?.startsWith(publicPrefix) ? path.join(videoRoot, value.slice(publicPrefix.length)) : '';
   for (const item of manifest?.videos || []) {
     for (const variant of ['lesson', 'short']) {
       const media = item?.[variant];
-      const publicPrefix = '/courses/video/ai-business-starter/';
-      const localFrom = value => value?.startsWith(publicPrefix) ? path.join(videoRoot, value.slice(publicPrefix.length)) : '';
-      const videoFile=localFrom(media?.src), captionFile=localFrom(media?.captions), transcriptFile=localFrom(media?.transcript);
-      record(`video ${item.id} ${variant}`, Boolean(videoFile && fs.existsSync(videoFile) && fs.statSync(videoFile).size > 1024));
-      record(`captions ${item.id} ${variant}`, Boolean(captionFile && fs.existsSync(captionFile) && fs.statSync(captionFile).size > 0));
-      record(`transcript ${item.id} ${variant}`, Boolean(transcriptFile && fs.existsSync(transcriptFile) && fs.statSync(transcriptFile).size > 0));
+      for(const [field,minBytes] of [['src',1024],['captions',1],['srt',1],['transcript',1]]){
+        const file=localFrom(media?.[field]);
+        record(`${field} ${item.id} ${variant}`, Boolean(file && fs.existsSync(file) && fs.statSync(file).size >= minBytes));
+        if(file&&fs.existsSync(file)) runtimeArtifacts.add(file);
+      }
     }
   }
+  record('runtime artifact set discovered', runtimeArtifacts.size > 70, { count:runtimeArtifacts.size });
 }
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
-const fileHashes = criticalFiles.map(file => ({ file: rel(file), sha256: sha256(file), bytes: fs.statSync(file).size }));
 const report = {
-  schema: 'trillionai-qualification-v1',
-  generatedAt: new Date().toISOString(),
-  gitHead: gitHead(),
-  level: LEVEL,
-  node: process.version,
-  platform: `${process.platform}-${process.arch}`,
-  passed: !failed,
-  results,
-  sourceManifest: fileHashes,
+  schema: 'trillionai-qualification-v1', generatedAt: new Date().toISOString(), gitHead: gitHead(), level: LEVEL,
+  node: process.version, platform: `${process.platform}-${process.arch}`, passed: !failed, results,
+  sourceManifest: hashEntries(criticalFiles),
+  ...(LEVEL==='runtime'?{runtimeManifest:hashEntries([...runtimeArtifacts])}:{}),
 };
 const canonical = JSON.stringify(report);
 report.reportSha256 = crypto.createHash('sha256').update(canonical).digest('hex');
 fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
 console.log(`Qualification report: ${REPORT_PATH}`);
 console.log(`Git revision: ${report.gitHead || 'unavailable'}`);
+console.log(`Runtime artifacts: ${report.runtimeManifest?.length || 0}`);
 console.log(`Report SHA-256: ${report.reportSha256}`);
 process.exit(failed ? 1 : 0);
