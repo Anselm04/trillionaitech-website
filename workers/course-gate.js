@@ -22,14 +22,6 @@ const PROTECTED = new Map([
   ['/platform/tutor/webllm-provider.js', 'starter'],
   ['/platform/tutor/tutor-ui.js', 'starter'],
   ['/platform/tutor/tutor.css', 'starter'],
-  ['/platform/voice/voice-provider.js', 'starter'],
-  ['/platform/voice/microphone.js', 'starter'],
-  ['/platform/voice/local-stt-provider.js', 'starter'],
-  ['/platform/voice/vad-provider.js', 'starter'],
-  ['/platform/voice/local-tts-provider.js', 'starter'],
-  ['/platform/voice/voice-session-controller.js', 'starter'],
-  ['/platform/voice/voice-ui.js', 'starter'],
-  ['/platform/voice/voice.css', 'starter'],
   ['/assets/course-starter/customer-evidence-map.svg', 'starter'],
   ['/assets/course-starter/offer-engine.svg', 'starter'],
   ['/assets/course-starter/pricing-engine.svg', 'starter'],
@@ -40,7 +32,10 @@ const PUBLIC_KV = new Map([
 ]);
 
 function protectedProductFor(path) {
-  return PROTECTED.get(path) || (path.startsWith('/vendor/sherpa-onnx/') ? 'starter' : null);
+  if (PROTECTED.has(path)) return PROTECTED.get(path);
+  if (path.startsWith('/platform/voice/')) return 'starter';
+  if (path.startsWith('/vendor/sherpa-onnx/')) return 'starter';
+  return null;
 }
 
 const COURSE_KV_PATHS = path => path.startsWith('/courses/') || path.startsWith('/platform/tutor/') || path.startsWith('/platform/voice/') || path.startsWith('/vendor/sherpa-onnx/') || path === '/platform/capabilities.js' || path.startsWith('/assets/course-starter/') || path.startsWith('/downloads/r/');
