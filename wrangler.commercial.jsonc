@@ -1,0 +1,20 @@
+{
+  "name": "trillion-ai-tech-website",
+  "main": "workers/commercial-gate.js",
+  "compatibility_date": "2026-09-01",
+  "kv_namespaces": [
+    {
+      "binding": "COURSE_KV",
+      "id": "f4b3aa745713455f81f7d0f8ab6d197e"
+    }
+  ],
+  "services": [
+    {
+      "binding": "ORIGIN",
+      "service": "trillion-ai-tech-website-course-backup"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}
