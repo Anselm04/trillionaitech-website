@@ -10,6 +10,8 @@ const stagingRoot = path.join(root, '.build', 'voice-kv-deploy', version);
 const CHUNK_BYTES = 20 * 1024 * 1024;
 
 if (!fs.existsSync(sourceRoot)) throw new Error(`Voice runtime is not built: ${sourceRoot}`);
+const manifestPath = path.join(sourceRoot, 'manifest.json');
+if (!fs.existsSync(manifestPath)) throw new Error(`Voice runtime manifest is missing: ${manifestPath}`);
 fs.rmSync(stagingRoot, { recursive:true, force:true });
 fs.mkdirSync(stagingRoot, { recursive:true });
 
@@ -35,17 +37,13 @@ function walk(dir) {
   });
 }
 
-const files = walk(sourceRoot).sort();
-let direct = 0;
-let chunked = 0;
-for (const file of files) {
+function deployFile(file) {
   const relative = path.relative(sourceRoot, file).split(path.sep).join('/');
   const publicPath = `/vendor/sherpa-onnx/${version}/${relative}`;
   const size = fs.statSync(file).size;
   if (size <= CHUNK_BYTES) {
     put(publicPath, file);
-    direct += 1;
-    continue;
+    return 'direct';
   }
 
   const digest = crypto.createHash('sha256').update(publicPath).digest('hex').slice(0,24);
@@ -73,7 +71,20 @@ for (const file of files) {
   const metadataPath = path.join(fileStage, 'metadata.json');
   fs.writeFileSync(metadataPath, JSON.stringify(metadata));
   put(`binary-meta:${publicPath}`, metadataPath);
-  chunked += 1;
+  return 'chunked';
 }
 
-console.log(`Deployed TrillionAI voice runtime ${version}: ${direct} direct files, ${chunked} sharded files.`);
+// The manifest is the learner-visible readiness signal, so publish it only after
+// every runtime/model asset succeeds. A failed partial upload therefore remains
+// invisible to the course bootstrap instead of advertising a broken voice engine.
+const files = walk(sourceRoot).filter(file => file !== manifestPath).sort();
+let direct = 0;
+let chunked = 0;
+for (const file of files) {
+  const mode = deployFile(file);
+  if (mode === 'direct') direct += 1;
+  else chunked += 1;
+}
+put(`/vendor/sherpa-onnx/${version}/manifest.json`, manifestPath);
+
+console.log(`Deployed TrillionAI voice runtime ${version}: ${direct} direct files, ${chunked} sharded files, then published manifest last.`);
