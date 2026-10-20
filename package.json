@@ -1,5 +1,9 @@
 {
   "name": "trillionaitech-website",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "deploy:commercial-gate": "npx wrangler deploy --config wrangler.commercial.jsonc",
+    "test:commercial-gate": "node --test tests/commercial-gate.test.mjs"
+  }
 }
