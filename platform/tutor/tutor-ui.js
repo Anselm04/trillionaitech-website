@@ -117,6 +117,21 @@ async function bootTutor() {
     learnerState: { moduleIndex: currentModuleIndex, mode: 'learn' },
   });
 
+  const tutorBridge = {
+    controller,
+    capabilities,
+    getCurrentModuleIndex: () => currentModuleIndex,
+    isWorkbookShared: () => share.checked,
+    getCurrentWorkbookText: () => getWorkbookText(currentModuleIndex),
+    renderSources: sources => renderSources(sourceBox, sources),
+    setStatus: text => { status.textContent = String(text || ''); },
+    setModeBadge: text => { modeBadge.textContent = String(text || ''); },
+    appendAnswer: text => { answer.textContent += String(text || ''); },
+    replaceAnswer: text => { answer.textContent = String(text || ''); },
+  };
+  globalThis.TRILLIONAI_TUTOR_BRIDGE = tutorBridge;
+  globalThis.dispatchEvent?.(new CustomEvent('trillionai:tutor-ready', { detail: tutorBridge }));
+
   if (localAiCapable) {
     modeBadge.textContent = 'Local AI Tutor';
     status.textContent = 'Local AI is supported. The model loads only when you ask your first question.';
@@ -195,7 +210,10 @@ async function bootTutor() {
     }
   });
 
-  window.addEventListener('pagehide', () => { controller.dispose(); }, { once: true });
+  window.addEventListener('pagehide', () => {
+    if (globalThis.TRILLIONAI_TUTOR_BRIDGE === tutorBridge) delete globalThis.TRILLIONAI_TUTOR_BRIDGE;
+    controller.dispose();
+  }, { once: true });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootTutor, { once: true });
