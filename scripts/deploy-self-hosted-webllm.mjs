@@ -4,15 +4,41 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
 const version = process.env.WEBLLM_VERSION || '0.2.86';
+const expectedRevision = process.env.TRILLIONAI_WEBLLM_MODEL_REVISION || '38f1bf9c80b1c005775c9308303530a6aaa87f09';
+const expectedLicense = String(process.env.TRILLIONAI_WEBLLM_EXPECTED_LICENSE || 'apache-2.0').toLowerCase();
 const root = process.cwd();
 const sourceRoot = path.join(root, 'vendor', 'webllm', version);
 const stagingRoot = path.join(root, '.build', 'webllm-kv-deploy', version);
 const CHUNK_BYTES = 20 * 1024 * 1024;
 const MAX_BYTES = Number(process.env.TRILLIONAI_MAX_AI_RUNTIME_BYTES || 450000000);
 const manifestPath = path.join(sourceRoot, 'manifest.json');
+const provenancePath = path.join(sourceRoot, 'provenance.json');
+const modelLicensePath = path.join(sourceRoot, 'MODEL-LICENSE.txt');
 
 if (!fs.existsSync(sourceRoot)) throw new Error(`Self-hosted AI runtime is not built: ${sourceRoot}`);
-if (!fs.existsSync(manifestPath)) throw new Error(`Self-hosted AI manifest is missing: ${manifestPath}`);
+for (const required of [manifestPath, provenancePath, modelLicensePath]) {
+  if (!fs.existsSync(required) || fs.statSync(required).size <= 0) throw new Error(`Self-hosted AI package evidence is missing: ${required}`);
+}
+if (!/^[0-9a-f]{40}$/i.test(expectedRevision)) throw new Error('TRILLIONAI_WEBLLM_MODEL_REVISION must be an immutable 40-character commit SHA');
+if (!Number.isFinite(MAX_BYTES) || MAX_BYTES <= 0) throw new Error('TRILLIONAI_MAX_AI_RUNTIME_BYTES must be a positive number');
+
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const provenance = JSON.parse(fs.readFileSync(provenancePath, 'utf8'));
+if (manifest.selfHosted !== true || manifest.engine !== 'webllm' || manifest.version !== version) throw new Error('AI manifest identity does not match the deployment target');
+if (manifest.modelRevision !== expectedRevision || provenance.revision !== expectedRevision || provenance.requestedRevision !== expectedRevision) {
+  throw new Error(`AI model revision mismatch; expected ${expectedRevision}`);
+}
+if (String(manifest.modelLicense || '').toLowerCase() !== expectedLicense || String(provenance.license || '').toLowerCase() !== expectedLicense) {
+  throw new Error(`AI model licence mismatch; expected ${expectedLicense}`);
+}
+if (!provenance.licenseSourceRepository || !provenance.licenseSourceRevision || !manifest.modelLicenseRepository || !manifest.modelLicenseRevision) {
+  throw new Error('AI model licence provenance is incomplete');
+}
+const publicPrefix = `/vendor/webllm/${version}/`;
+if (!manifest.model?.baseUrl?.startsWith(publicPrefix) || !manifest.model?.modelLibUrl?.startsWith(publicPrefix)) {
+  throw new Error('AI model paths must remain protected same-origin paths');
+}
+
 fs.rmSync(stagingRoot, { recursive:true, force:true });
 fs.mkdirSync(stagingRoot, { recursive:true });
 
@@ -39,8 +65,9 @@ function contentType(publicPath) {
 }
 
 const files = walk(sourceRoot).filter(file => file !== manifestPath).sort();
-const totalBytes = files.reduce((sum,file)=>sum+fs.statSync(file).size,0) + fs.statSync(manifestPath).size;
-if (!Number.isFinite(MAX_BYTES) || MAX_BYTES <= 0) throw new Error('TRILLIONAI_MAX_AI_RUNTIME_BYTES must be a positive number');
+const packageBytes = files.reduce((sum,file)=>sum+fs.statSync(file).size,0);
+const totalBytes = packageBytes + fs.statSync(manifestPath).size;
+if (Number(manifest.packageBytes) !== packageBytes) throw new Error(`AI package byte manifest mismatch: manifest=${manifest.packageBytes} actual=${packageBytes}`);
 if (totalBytes > MAX_BYTES) throw new Error(`Self-hosted AI runtime is ${totalBytes} bytes, above configured budget ${MAX_BYTES}`);
 
 let direct=0,chunked=0;
@@ -79,4 +106,4 @@ for (const file of files) {
 }
 
 put(`/vendor/webllm/${version}/manifest.json`, manifestPath);
-console.log(`Deployed self-hosted TrillionAI AI runtime ${version}: ${direct} direct files, ${chunked} sharded files, ${totalBytes} bytes; readiness manifest published last.`);
+console.log(`Deployed self-hosted TrillionAI AI runtime ${version}: ${direct} direct files, ${chunked} sharded files, ${totalBytes} bytes; verified revision ${expectedRevision}; readiness manifest published last.`);
