@@ -8,6 +8,7 @@
     "deploy:voice-runtime": "node scripts/deploy-local-voice-runtime.mjs",
     "prepare:kv-binary": "node scripts/prepare-kv-binary-chunks.mjs",
     "upload:kv-binary": "node scripts/upload-kv-binary-chunks.mjs",
+    "render:videos": "node scripts/render-course-videos.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
