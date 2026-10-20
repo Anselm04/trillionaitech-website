@@ -18,12 +18,13 @@ test('release refuses accidental production publication without explicit confirm
   assert.match(release, /=== 'YES'/);
 });
 
-test('security Worker deploys before new protected assets', () => {
+test('security Worker deploys before text assets, AI, voice and video in that order', () => {
   const worker = release.indexOf("run('npx', ['wrangler', 'deploy'])");
   const assets = release.indexOf("scripts/deploy-platform-assets.mjs");
+  const ai = release.indexOf("scripts/deploy-self-hosted-webllm.mjs");
   const voice = release.indexOf("scripts/deploy-local-voice-runtime.mjs");
   const video = release.indexOf("scripts/deploy-course-videos.mjs");
-  assert.ok(worker >= 0 && assets > worker && voice > assets && video > voice);
+  assert.ok(worker >= 0 && assets > worker && ai > assets && voice > ai && video > voice);
 });
 
 test('platform asset deployer includes tutor voice XR video and protected course surfaces', () => {
