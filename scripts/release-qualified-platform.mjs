@@ -17,6 +17,17 @@ function gitHead() {
   const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
   return result.status === 0 ? String(result.stdout || '').trim() : null;
 }
+function verifyManifest(entries, kind) {
+  if (!Array.isArray(entries) || !entries.length) fail(`qualification ${kind} manifest is missing`);
+  for (const entry of entries) {
+    const file = path.join(ROOT, entry.file);
+    if (!fs.existsSync(file)) fail(`qualified ${kind} file disappeared: ${entry.file}`);
+    const stat=fs.statSync(file);
+    if (!stat.isFile()) fail(`qualified ${kind} path is no longer a file: ${entry.file}`);
+    if (Number(entry.bytes)!==stat.size) fail(`qualified ${kind} file size changed after testing: ${entry.file}`);
+    if (sha256(file) !== entry.sha256) fail(`qualified ${kind} changed after testing: ${entry.file}`);
+  }
+}
 
 if (!fs.existsSync(REPORT)) fail('runtime qualification report is missing; run npm run qualify:runtime first');
 let report;
@@ -24,7 +35,6 @@ try { report = JSON.parse(fs.readFileSync(REPORT, 'utf8')); } catch (_) { fail('
 if (report.schema !== 'trillionai-qualification-v1') fail('unexpected qualification schema');
 if (report.level !== 'runtime') fail('source-only qualification is not sufficient for production release');
 if (report.passed !== true) fail('runtime qualification did not pass');
-if (!Array.isArray(report.sourceManifest) || !report.sourceManifest.length) fail('qualification source manifest is missing');
 
 const suppliedHash = String(report.reportSha256 || '');
 const canonicalReport = { ...report };
@@ -32,17 +42,15 @@ delete canonicalReport.reportSha256;
 const calculatedHash = crypto.createHash('sha256').update(JSON.stringify(canonicalReport)).digest('hex');
 if (!suppliedHash || suppliedHash !== calculatedHash) fail('qualification report integrity hash does not match');
 
-for (const entry of report.sourceManifest) {
-  const file = path.join(ROOT, entry.file);
-  if (!fs.existsSync(file)) fail(`qualified source file disappeared: ${entry.file}`);
-  if (sha256(file) !== entry.sha256) fail(`qualified source changed after testing: ${entry.file}`);
-}
+verifyManifest(report.sourceManifest,'source');
+verifyManifest(report.runtimeManifest,'runtime artifact');
 
 const currentHead = gitHead();
 if (report.gitHead && currentHead && report.gitHead !== currentHead) fail(`qualification was produced for ${report.gitHead}, but current revision is ${currentHead}`);
 
 console.log(`Runtime qualification accepted: ${suppliedHash}`);
 console.log(`Qualified source files: ${report.sourceManifest.length}`);
+console.log(`Qualified runtime artifacts: ${report.runtimeManifest.length}`);
 if (!DEPLOY) {
   console.log('Release dry-run passed. Use --deploy only when production publication is intended.');
   process.exit(0);
