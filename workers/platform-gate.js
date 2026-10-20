@@ -104,15 +104,64 @@ async function exists(env, key) {
   return (await env.COURSE_KV.get(key)) !== null;
 }
 
+async function binaryExists(env, key) {
+  if (await env.COURSE_KV.get(key, { type:'arrayBuffer' }) !== null) return true;
+  let metadata=null;
+  try { metadata=await env.COURSE_KV.get(binaryMetadataKey(key), { type:'json' }); } catch (_) {}
+  const count=Number(metadata?.chunkCount||0), prefix=String(metadata?.chunkPrefix||'');
+  if (!Number.isInteger(count)||count<=0||!prefix) return false;
+  const [first,last]=await Promise.all([
+    env.COURSE_KV.get(`${prefix}:0`,{type:'arrayBuffer'}),
+    env.COURSE_KV.get(`${prefix}:${count-1}`,{type:'arrayBuffer'}),
+  ]);
+  return first!==null&&last!==null;
+}
+
+async function aiReady(env) {
+  let manifest=null;
+  try { manifest=await env.COURSE_KV.get('/vendor/webllm/0.2.86/manifest.json',{type:'json'}); } catch (_) {}
+  if (manifest?.selfHosted!==true||manifest?.engine!=='webllm'||manifest?.version!=='0.2.86') return false;
+  const prefix='/vendor/webllm/0.2.86/';
+  const base=manifest?.model?.baseUrl, lib=manifest?.model?.modelLibUrl;
+  if (typeof base!=='string'||!base.startsWith(prefix)||typeof lib!=='string'||!lib.startsWith(prefix)) return false;
+  const required=[
+    '/vendor/webllm/0.2.86/webllm.js',
+    `${base}/mlc-chat-config.json`,
+    `${base}/ndarray-cache.json`,
+    `${base}/tokenizer.json`,
+    `${base}/tokenizer_config.json`,
+  ];
+  const text=await Promise.all(required.map(key=>exists(env,key)));
+  return text.every(Boolean)&&await binaryExists(env,lib);
+}
+
+async function voiceReady(env) {
+  let manifest=null;
+  try { manifest=await env.COURSE_KV.get('/vendor/sherpa-onnx/v1.13.8/manifest.json',{type:'json'}); } catch (_) {}
+  if (manifest?.selfHosted!==true||manifest?.engine!=='sherpa-onnx'||manifest?.version!=='v1.13.8') return false;
+  const base='/vendor/sherpa-onnx/v1.13.8';
+  const text=await Promise.all([
+    `${base}/asr/sherpa-onnx-wasm-main-asr.js`,
+    `${base}/tts/sherpa-onnx-wasm-main-tts.js`,
+  ].map(key=>exists(env,key)));
+  const binaries=await Promise.all([
+    `${base}/asr/sherpa-onnx-wasm-main-asr.wasm`,
+    `${base}/asr/sherpa-onnx-wasm-main-asr.data`,
+    `${base}/tts/sherpa-onnx-wasm-main-tts.wasm`,
+    `${base}/tts/sherpa-onnx-wasm-main-tts.data`,
+  ].map(key=>binaryExists(env,key)));
+  return text.every(Boolean)&&binaries.every(Boolean);
+}
+
 async function assetHealth(env) {
-  const [page, knowledge, tutor, voice, xrRuntime, xrScene, aiRuntime] = await Promise.all([
+  const [page, knowledge, tutor, aiRuntime, voice, xrRuntime, xrScene] = await Promise.all([
     exists(env, '/downloads/r/7f9c2a4e8b61-starter.html'),
     exists(env, '/courses/knowledge/ai-business-starter.json'),
     exists(env, '/platform/tutor/tutor-ui.js'),
-    exists(env, '/vendor/sherpa-onnx/v1.13.8/manifest.json'),
+    aiReady(env),
+    voiceReady(env),
     exists(env, '/platform/xr/xr-runtime.js'),
     exists(env, '/courses/xr/ai-business-starter-scene.js'),
-    exists(env, '/vendor/webllm/0.2.86/manifest.json'),
   ]);
   let video = false;
   try {
@@ -140,4 +189,4 @@ export default {
   },
 };
 
-export const platformGateInternals = { assetHealth, serveProtectedWebLLM };
+export const platformGateInternals = { assetHealth, aiReady, voiceReady, binaryExists, serveProtectedWebLLM };
