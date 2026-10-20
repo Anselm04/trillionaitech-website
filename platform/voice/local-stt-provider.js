@@ -26,6 +26,10 @@ export function createLocalSTTProvider({ runtimeFactory, modelConfig = {} } = {}
   return {
     kind: 'local-stt',
     async isAvailable() { try { await init(); return true; } catch (_) { return false; } },
+    async prepare() {
+      const active = await init();
+      if (typeof active.prepare === 'function') await active.prepare();
+    },
     async start(stream, handlers = {}) {
       const active = await init();
       return active.start(stream, handlers);
