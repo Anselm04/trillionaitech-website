@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { wranglerArgs, selectedWranglerConfig } from './wrangler-target.mjs';
 
 const version = process.env.WEBLLM_VERSION || '0.2.86';
 const expectedRevision = process.env.TRILLIONAI_WEBLLM_MODEL_REVISION || '38f1bf9c80b1c005775c9308303530a6aaa87f09';
@@ -49,8 +50,9 @@ function walk(dir) {
   });
 }
 function runWrangler(args) {
-  const result = spawnSync('npx', ['wrangler', ...args], { cwd:root, stdio:'inherit' });
-  if (result.error || result.status !== 0) throw result.error || new Error(`Wrangler failed: ${args.join(' ')}`);
+  const resolved=wranglerArgs(args);
+  const result = spawnSync('npx', ['wrangler', ...resolved], { cwd:root, stdio:'inherit' });
+  if (result.error || result.status !== 0) throw result.error || new Error(`Wrangler failed: ${resolved.join(' ')}`);
 }
 function put(key, file) {
   runWrangler(['kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote']);
@@ -106,4 +108,5 @@ for (const file of files) {
 }
 
 put(`/vendor/webllm/${version}/manifest.json`, manifestPath);
-console.log(`Deployed self-hosted TrillionAI AI runtime ${version}: ${direct} direct files, ${chunked} sharded files, ${totalBytes} bytes; verified revision ${expectedRevision}; readiness manifest published last.`);
+const target=selectedWranglerConfig()||'default production config';
+console.log(`Deployed self-hosted TrillionAI AI runtime ${version} via ${target}: ${direct} direct files, ${chunked} sharded files, ${totalBytes} bytes; verified revision ${expectedRevision}; readiness manifest published last.`);
