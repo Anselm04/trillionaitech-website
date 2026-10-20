@@ -58,6 +58,7 @@ function createSttRuntime({ WorkerCtor, AudioContextCtor, AudioWorkletNodeCtor, 
   }
 
   return {
+    async prepare() { await ensureWorker(); },
     async start(stream, nextHandlers = {}) {
       handlers = nextHandlers;
       await ensureWorker();
@@ -112,6 +113,7 @@ function createTtsRuntime({ WorkerCtor, workerUrl, baseUrl }) {
   }
 
   return {
+    async prepare() { await ensureWorker(); },
     async synthesize(text, options = {}) {
       await ensureWorker();
       const id = `tts-${++sequence}`;
