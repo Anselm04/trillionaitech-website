@@ -27,9 +27,11 @@ jobs:
             courses/xr/ai-business-starter-scene.js
             courses/video/ai-business-starter-video-projects.js
             workers/course-gate.js
+            workers/platform-gate.js
             platform/capabilities.js
             platform/tutor/tutor-ui.js
             platform/tutor/tutor-controller.js
+            platform/tutor/webllm-provider.js
             platform/voice/voice-provider.js
             platform/voice/microphone.js
             platform/voice/local-stt-provider.js
@@ -61,7 +63,14 @@ jobs:
             scripts/prepare-kv-binary-chunks.mjs
             scripts/upload-kv-binary-chunks.mjs
             scripts/deploy-local-voice-runtime.mjs
+            scripts/deploy-self-hosted-webllm.mjs
+            scripts/deploy-platform-assets.mjs
             scripts/render-course-videos.mjs
+            scripts/deploy-course-videos.mjs
+            scripts/package-course-videos.mjs
+            scripts/qualify-trillion-platform.mjs
+            scripts/release-qualified-platform.mjs
+            scripts/verify-deployed-platform.mjs
           )
           status=0
           for file in "${files[@]}"; do
