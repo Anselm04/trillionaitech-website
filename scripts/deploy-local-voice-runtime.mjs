@@ -5,8 +5,10 @@ import { spawnSync } from 'node:child_process';
 
 const version=process.env.SHERPA_VERSION||'v1.13.8';
 const expectedCommit=process.env.TRILLIONAI_SHERPA_COMMIT||'11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf';
-const expectedAsrHash=String(process.env.TRILLIONAI_ASR_ARCHIVE_SHA256||'').toLowerCase();
-const expectedTtsHash=String(process.env.TRILLIONAI_TTS_ARCHIVE_SHA256||'').toLowerCase();
+const expectedAsrRevision=process.env.TRILLIONAI_ASR_REVISION||'d42f2d9f7ca24806fb667456a18a9f1b60f70d16';
+const expectedTtsRevision=process.env.TRILLIONAI_TTS_REVISION||'bd40e754cc2296745e9234cb6b9a7017186acdb3';
+const expectedAsrRepo=process.env.TRILLIONAI_ASR_REPO||'csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17';
+const expectedTtsRepo=process.env.TRILLIONAI_TTS_REPO||'csukuangfj/kitten-nano-en-v0_1-fp16';
 const root=process.cwd();
 const sourceRoot=path.join(root,'vendor','sherpa-onnx',version);
 const stagingRoot=path.join(root,'.build','voice-kv-deploy',version);
@@ -14,21 +16,22 @@ const CHUNK_BYTES=20*1024*1024;
 const manifestPath=path.join(sourceRoot,'manifest.json');
 const provenancePath=path.join(sourceRoot,'provenance.json');
 const ttsLicensePath=path.join(sourceRoot,'tts','MODEL-LICENSE.txt');
+const asrReadmePath=path.join(sourceRoot,'asr','MODEL-README.md');
 
 if(!fs.existsSync(sourceRoot))throw new Error(`Voice runtime is not built: ${sourceRoot}`);
-for(const file of [manifestPath,provenancePath,ttsLicensePath])if(!fs.existsSync(file)||fs.statSync(file).size<=0)throw new Error(`Voice package evidence is missing: ${file}`);
-if(!/^[0-9a-f]{40}$/i.test(expectedCommit))throw new Error('TRILLIONAI_SHERPA_COMMIT must be an immutable 40-character commit SHA');
-for(const [name,value] of [['TRILLIONAI_ASR_ARCHIVE_SHA256',expectedAsrHash],['TRILLIONAI_TTS_ARCHIVE_SHA256',expectedTtsHash]])if(!/^[0-9a-f]{64}$/.test(value))throw new Error(`${name} must be the trusted 64-character archive SHA-256`);
+for(const file of [manifestPath,provenancePath,ttsLicensePath,asrReadmePath])if(!fs.existsSync(file)||fs.statSync(file).size<=0)throw new Error(`Voice package evidence is missing: ${file}`);
+for(const [name,value] of [['TRILLIONAI_SHERPA_COMMIT',expectedCommit],['TRILLIONAI_ASR_REVISION',expectedAsrRevision],['TRILLIONAI_TTS_REVISION',expectedTtsRevision]])if(!/^[0-9a-f]{40}$/i.test(value))throw new Error(`${name} must be an immutable 40-character revision`);
 
 const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
 const provenance=JSON.parse(fs.readFileSync(provenancePath,'utf8'));
 if(manifest.selfHosted!==true||manifest.engine!=='sherpa-onnx'||manifest.version!==version)throw new Error('Voice manifest identity does not match deployment target');
 if(manifest.engineCommit!==expectedCommit||provenance.engineCommit!==expectedCommit)throw new Error(`Voice engine revision mismatch; expected ${expectedCommit}`);
-if(String(manifest.asrArchiveSha256||'').toLowerCase()!==expectedAsrHash||String(provenance.asr?.archiveSha256||'').toLowerCase()!==expectedAsrHash)throw new Error('ASR archive provenance mismatch');
-if(String(manifest.ttsArchiveSha256||'').toLowerCase()!==expectedTtsHash||String(provenance.tts?.archiveSha256||'').toLowerCase()!==expectedTtsHash)throw new Error('TTS archive provenance mismatch');
+if(manifest.asrModelRepository!==expectedAsrRepo||manifest.asrModelRevision!==expectedAsrRevision||provenance.asr?.repository!==expectedAsrRepo||provenance.asr?.revision!==expectedAsrRevision)throw new Error('ASR immutable snapshot provenance mismatch');
+if(manifest.ttsModelRepository!==expectedTtsRepo||manifest.ttsModelRevision!==expectedTtsRevision||provenance.tts?.repository!==expectedTtsRepo||provenance.tts?.revision!==expectedTtsRevision)throw new Error('TTS immutable snapshot provenance mismatch');
 if(manifest.asrModelLicense!=='Apache-2.0'||manifest.ttsModelLicense!=='Apache-2.0'||provenance.asr?.license!=='Apache-2.0'||provenance.tts?.license!=='Apache-2.0')throw new Error('Voice model licence provenance is not the approved Apache-2.0 policy');
-if(!String(provenance.asr?.licenseEvidence||'').startsWith('https://huggingface.co/'))throw new Error('ASR licence evidence is missing');
+if(provenance.asr?.licenseEvidence!=='asr/MODEL-README.md')throw new Error('ASR licence evidence path is invalid');
 if(provenance.tts?.licenseFile!=='tts/MODEL-LICENSE.txt')throw new Error('TTS licence evidence path is invalid');
+if(!/apache-2.0/i.test(fs.readFileSync(asrReadmePath,'utf8')))throw new Error('ASR model README does not contain expected Apache-2.0 licence metadata');
 if(!/Apache License/i.test(fs.readFileSync(ttsLicensePath,'utf8')))throw new Error('TTS licence file does not contain the expected Apache licence');
 
 fs.rmSync(stagingRoot,{recursive:true,force:true});
@@ -58,10 +61,9 @@ const requiredRuntime=[
 ];
 for(const relative of requiredRuntime){const file=path.join(sourceRoot,...relative.split('/'));if(!fs.existsSync(file)||fs.statSync(file).size<=0)throw new Error(`Required voice runtime asset missing: ${relative}`);}
 
-// The manifest is the learner-visible readiness signal, so publish it only after
-// every runtime/model/provenance asset succeeds.
+// Learner-visible readiness publishes only after every runtime/model/provenance asset succeeds.
 const files=walk(sourceRoot).filter(file=>file!==manifestPath).sort();
 let direct=0,chunked=0;
 for(const file of files){const mode=deployFile(file);if(mode==='direct')direct+=1;else chunked+=1;}
 put(`/vendor/sherpa-onnx/${version}/manifest.json`,manifestPath);
-console.log(`Deployed TrillionAI voice runtime ${version}: ${direct} direct files, ${chunked} sharded files; verified Sherpa ${expectedCommit}; readiness manifest published last.`);
+console.log(`Deployed TrillionAI voice runtime ${version}: ${direct} direct files, ${chunked} sharded files; Sherpa ${expectedCommit}; ASR ${expectedAsrRevision}; TTS ${expectedTtsRevision}; readiness manifest published last.`);
