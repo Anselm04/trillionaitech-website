@@ -16,6 +16,7 @@
     "verify:video-runtime": "node scripts/verify-video-runtime.mjs",
     "verify:video-runtime-browser": "node scripts/verify-video-runtime-browser.mjs",
     "deploy:platform-assets": "node scripts/deploy-platform-assets.mjs",
+    "deploy:qualification-staging": "node scripts/deploy-qualification-staging.mjs",
     "prepare:kv-binary": "node scripts/prepare-kv-binary-chunks.mjs",
     "upload:kv-binary": "node scripts/upload-kv-binary-chunks.mjs",
     "render:videos": "node scripts/render-course-videos.mjs",
