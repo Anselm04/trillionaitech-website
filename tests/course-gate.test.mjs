@@ -40,20 +40,23 @@ test('Stripe signature verification accepts a valid signature and rejects tamper
   assert.equal(await gate.verifyStripeSignature(`${payload}x`, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), false);
 });
 
-test('paid starter entitlement protects tutor assets and complete voice namespaces', () => {
+test('paid starter entitlement protects tutor, voice, XR and local model namespaces', () => {
   const tutorPaths = [
     '/courses/knowledge/ai-business-starter.json','/platform/capabilities.js','/platform/tutor/course-retrieval.js','/platform/tutor/tutor-controller.js','/platform/tutor/tutor-policy.js','/platform/tutor/tutor-provider.js','/platform/tutor/course-guide-provider.js','/platform/tutor/webllm-provider.js','/platform/tutor/tutor-ui.js','/platform/tutor/tutor.css',
   ];
   for (const path of tutorPaths) assert.match(workerSource, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(workerSource,/path\.startsWith\('\/platform\/voice\/'\)/);
+  assert.match(workerSource,/path\.startsWith\('\/platform\/xr\/'\)/);
+  assert.match(workerSource,/path\.startsWith\('\/courses\/xr\/'\)/);
   assert.match(workerSource,/path\.startsWith\('\/vendor\/sherpa-onnx\/'\)/);
 });
 
-test('security policy permits microphone only for the protected starter course page', () => {
-  assert.equal(gate.permissionsPolicyFor('/downloads/r/7f9c2a4e8b61-starter.html'), 'camera=(), microphone=(self), geolocation=()');
-  assert.equal(gate.permissionsPolicyFor('/platform/tutor/tutor-ui.js'), 'camera=(), microphone=(), geolocation=()');
-  assert.equal(gate.permissionsPolicyFor('/platform/voice/voice-ui.js'), 'camera=(), microphone=(), geolocation=()');
-  assert.equal(gate.permissionsPolicyFor('/ai-business-starter-kit.html'), 'camera=(), microphone=(), geolocation=()');
+test('security policy permits microphone and XR spatial tracking only for protected starter course page', () => {
+  assert.equal(gate.permissionsPolicyFor('/downloads/r/7f9c2a4e8b61-starter.html'), 'camera=(), microphone=(self), geolocation=(), xr-spatial-tracking=(self)');
+  assert.equal(gate.permissionsPolicyFor('/platform/tutor/tutor-ui.js'), 'camera=(), microphone=(), geolocation=(), xr-spatial-tracking=()');
+  assert.equal(gate.permissionsPolicyFor('/platform/voice/voice-ui.js'), 'camera=(), microphone=(), geolocation=(), xr-spatial-tracking=()');
+  assert.equal(gate.permissionsPolicyFor('/platform/xr/xr-ui.js'), 'camera=(), microphone=(), geolocation=(), xr-spatial-tracking=()');
+  assert.equal(gate.permissionsPolicyFor('/ai-business-starter-kit.html'), 'camera=(), microphone=(), geolocation=(), xr-spatial-tracking=()');
 });
 
 test('worker has binary delivery support for self-hosted WASM and model assets', () => {
