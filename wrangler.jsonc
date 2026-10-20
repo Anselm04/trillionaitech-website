@@ -1,6 +1,6 @@
 {
   "name": "trillion-ai-tech-website",
-  "main": "workers/course-gate.js",
+  "main": "workers/platform-gate.js",
   "compatibility_date": "2026-09-01",
   "kv_namespaces": [
     {
