@@ -5,12 +5,19 @@ import fs from 'node:fs';
 const release = fs.readFileSync('scripts/release-qualified-platform.mjs', 'utf8');
 const deployAssets = fs.readFileSync('scripts/deploy-platform-assets.mjs', 'utf8');
 
-test('release requires a passing runtime qualification report and integrity hash', () => {
+test('release requires passing runtime qualification and intact report hash', () => {
   assert.match(release, /trillion-platform-runtime\.json/);
   assert.match(release, /report\.level !== 'runtime'/);
   assert.match(release, /report\.passed !== true/);
   assert.match(release, /reportSha256/);
-  assert.match(release, /qualified source changed after testing/);
+});
+
+test('release verifies exact source and runtime artifact hashes and sizes', () => {
+  assert.match(release, /verifyManifest\(report\.sourceManifest,'source'\)/);
+  assert.match(release, /verifyManifest\(report\.runtimeManifest,'runtime artifact'\)/);
+  assert.match(release, /entry\.bytes/);
+  assert.match(release, /sha256\(file\)/);
+  assert.match(release, /changed after testing/);
 });
 
 test('release refuses accidental production publication without explicit confirmation', () => {
