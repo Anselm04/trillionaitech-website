@@ -6,9 +6,23 @@ const script=fs.readFileSync('scripts/deploy-course-videos.mjs','utf8');
 
 test('video deployment uses protected course KV and publishes manifest last',()=>{
   assert.match(script,/--binding','COURSE_KV'/);
-  const assetDeploy=script.indexOf('const deployed=files.map(deployFile)');
-  const manifestDeploy=script.indexOf("put('/courses/video/ai-business-starter/manifest.json'");
+  const assetDeploy=script.indexOf('const deployed=approvedAssets.map(deployFile)');
+  const manifestDeploy=script.indexOf('put(`${PUBLIC_PREFIX}manifest.json`,manifestPath)');
   assert.ok(assetDeploy>=0&&manifestDeploy>assetDeploy);
+});
+
+test('deployment derives customer files only from qualified manifest references',()=>{
+  assert.match(script,/customerAssets\(manifest\)/);
+  assert.match(script,/for\(const variantName of \['lesson','short'\]\)/);
+  assert.match(script,/for\(const field of \['src','captions','srt','transcript'\]\)/);
+  assert.match(script,/paths\.size!==64/);
+  assert.doesNotMatch(script,/function walk\(/);
+});
+
+test('video deployment rejects path traversal and missing referenced files',()=>{
+  assert.match(script,/relative\.includes\('\.\.'\)/);
+  assert.match(script,/Video asset escapes build root/);
+  assert.match(script,/Manifest-referenced video asset is missing/);
 });
 
 test('video deployment shards non-video files above KV-safe threshold',()=>{
