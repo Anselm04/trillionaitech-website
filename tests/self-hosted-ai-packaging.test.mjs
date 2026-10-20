@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const build = fs.readFileSync('scripts/build-self-hosted-webllm.sh','utf8');
+const deploy = fs.readFileSync('scripts/deploy-self-hosted-webllm.mjs','utf8');
+const provider = fs.readFileSync('platform/tutor/webllm-provider.js','utf8');
+
+test('AI browser provider uses only same-origin runtime and model namespace',()=>{
+  assert.match(provider,/\/vendor\/webllm\/\$\{WEBLLM_VERSION\}\/webllm\.js/);
+  assert.match(provider,/isSelfHostedPath/);
+  assert.doesNotMatch(provider,/cdn\.jsdelivr\.net|huggingface\.co/);
+});
+
+test('AI package build removes download cache and incomplete files before packaging',()=>{
+  assert.match(build,/MODEL_DIR\}\/\.cache/);
+  assert.match(build,/MODEL_DIR\}\/\.git/);
+  assert.match(build,/\.incomplete/);
+  assert.match(build,/MAX_BYTES/);
+});
+
+test('AI deployment shards large runtime files and publishes readiness manifest last',()=>{
+  assert.match(deploy,/20 \* 1024 \* 1024/);
+  assert.match(deploy,/binary-chunk:/);
+  assert.match(deploy,/binary-meta:/);
+  const assetLoop=deploy.indexOf('for (const file of files)');
+  const manifestPut=deploy.indexOf('manifest.json`, manifestPath');
+  assert.ok(assetLoop>=0&&manifestPut>assetLoop);
+});
+
+test('AI package records only protected same-origin model paths',()=>{
+  assert.match(build,/baseUrl.*\/vendor\/webllm/);
+  assert.match(build,/modelLibUrl.*\/vendor\/webllm/);
+  assert.doesNotMatch(provider,/https:\/\//);
+});
