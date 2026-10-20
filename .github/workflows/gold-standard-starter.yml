@@ -35,11 +35,15 @@ jobs:
             platform/voice/voice-session-controller.js
             platform/voice/voice-ui.js
             platform/voice/web-audio-output.js
+            platform/voice/pcm-capture.js
+            platform/voice/pcm-capture-worklet.js
             platform/voice/sherpa-local-runtime.js
             platform/voice/sherpa-asr-worker.js
             platform/voice/sherpa-tts-worker.js
             platform/voice/voice-runtime-bootstrap.js
             scripts/prepare-kv-binary-chunks.mjs
+            scripts/upload-kv-binary-chunks.mjs
+            scripts/deploy-local-voice-runtime.mjs
           )
           status=0
           for file in "${files[@]}"; do
