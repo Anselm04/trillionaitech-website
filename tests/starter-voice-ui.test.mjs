@@ -32,6 +32,17 @@ test('voice uses the existing grounded tutor bridge', () => {
   assert.doesNotMatch(ui,/createTutorController\(/);
 });
 
+test('voice UI binds only once even if boot is attempted again', () => {
+  assert.match(ui,/dataset\.voiceBound/);
+  assert.match(ui,/voiceBound === ['"]true['"]/);
+});
+
+test('headset or microphone device change ends active voice safely and requires explicit restart', () => {
+  assert.match(ui,/devicechange/);
+  assert.match(ui,/Audio device changed/);
+  assert.match(ui,/session\?\.stop\(\)/);
+});
+
 test('complete voice namespace and self-hosted runtime stay behind starter entitlement', () => {
   assert.match(worker,/path\.startsWith\('\/platform\/voice\/'\)/);
   assert.match(worker,/path\.startsWith\('\/vendor\/sherpa-onnx\/'\)/);
