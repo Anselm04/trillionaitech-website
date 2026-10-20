@@ -15,8 +15,8 @@ rm -rf "${WORK}"
 mkdir -p "$(dirname "${WORK}")" "${OUT}/asr" "${OUT}/tts"
 git clone --depth 1 --branch "${SHERPA_VERSION}" https://github.com/k2-fsa/sherpa-onnx.git "${WORK}"
 
-# Launch with the compact English streaming model. Language-specific models stay
-# replaceable behind the TrillionAI speech provider interface.
+# Compact English streaming ASR for the first production pilot. Other languages
+# remain replaceable behind the TrillionAI recognition-provider interface.
 pushd "${WORK}/wasm/asr/assets" >/dev/null
 ASR_ARCHIVE="sherpa-onnx-streaming-zipformer-en-20M-2023-02-17.tar.bz2"
 wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${ASR_ARCHIVE}"
@@ -34,14 +34,14 @@ pushd "${WORK}" >/dev/null
 cp -R build-wasm-simd-asr/install/bin/wasm/asr/. "${OUT}/asr/"
 popd >/dev/null
 
-# Kokoro's upstream weights are Apache-2.0. We use the int8 English export for a
-# substantially smaller browser payload than the full-precision model.
+# Kitten Nano is a compact Apache-2.0 English TTS model intended for CPU/mobile
+# use and is supported directly by sherpa-onnx v1.13.8.
 pushd "${WORK}/wasm/tts/assets" >/dev/null
-TTS_ARCHIVE="kokoro-int8-en-v0_19.tar.bz2"
+TTS_ARCHIVE="kitten-nano-en-v0_1-fp16.tar.bz2"
 wget -q "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${TTS_ARCHIVE}"
 tar xf "${TTS_ARCHIVE}"
 TTS_DIR="${TTS_ARCHIVE%.tar.bz2}"
-mv "${TTS_DIR}/model.int8.onnx" model.onnx
+mv "${TTS_DIR}/model.fp16.onnx" model.onnx
 mv "${TTS_DIR}/voices.bin" ./voices.bin
 mv "${TTS_DIR}/tokens.txt" ./tokens.txt
 mv "${TTS_DIR}/espeak-ng-data" ./espeak-ng-data
@@ -63,8 +63,9 @@ cat > "${OUT}/manifest.json" <<JSON
   "asrModel": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17",
   "asrModelLicense": "Apache-2.0",
   "asrLanguage": "en",
-  "ttsModel": "kokoro-int8-en-v0_19",
+  "ttsModel": "kitten-nano-en-v0_1-fp16",
   "ttsModelLicense": "Apache-2.0",
+  "ttsLanguage": "en",
   "asr": "/vendor/sherpa-onnx/${SHERPA_VERSION}/asr/",
   "tts": "/vendor/sherpa-onnx/${SHERPA_VERSION}/tts/",
   "selfHosted": true
