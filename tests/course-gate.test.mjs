@@ -40,7 +40,7 @@ test('Stripe signature verification accepts a valid signature and rejects tamper
   assert.equal(await gate.verifyStripeSignature(`${payload}x`, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), false);
 });
 
-test('paid starter entitlement also protects tutor knowledge and runtime assets', () => {
+test('paid starter entitlement protects tutor and voice runtime assets', () => {
   const protectedPaths = [
     '/courses/knowledge/ai-business-starter.json',
     '/platform/capabilities.js',
@@ -52,15 +52,31 @@ test('paid starter entitlement also protects tutor knowledge and runtime assets'
     '/platform/tutor/webllm-provider.js',
     '/platform/tutor/tutor-ui.js',
     '/platform/tutor/tutor.css',
+    '/platform/voice/voice-provider.js',
+    '/platform/voice/microphone.js',
+    '/platform/voice/local-stt-provider.js',
+    '/platform/voice/vad-provider.js',
+    '/platform/voice/local-tts-provider.js',
+    '/platform/voice/voice-session-controller.js',
+    '/platform/voice/voice-ui.js',
+    '/platform/voice/voice.css',
   ];
   for (const path of protectedPaths) {
     assert.match(workerSource, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
       `${path} must stay behind the starter entitlement gate`);
   }
+  assert.match(workerSource,/path\.startsWith\('\/vendor\/sherpa-onnx\/'\)/);
 });
 
 test('security policy permits microphone only for the protected starter course page', () => {
   assert.equal(gate.permissionsPolicyFor('/downloads/r/7f9c2a4e8b61-starter.html'), 'camera=(), microphone=(self), geolocation=()');
   assert.equal(gate.permissionsPolicyFor('/platform/tutor/tutor-ui.js'), 'camera=(), microphone=(), geolocation=()');
+  assert.equal(gate.permissionsPolicyFor('/platform/voice/voice-ui.js'), 'camera=(), microphone=(), geolocation=()');
   assert.equal(gate.permissionsPolicyFor('/ai-business-starter-kit.html'), 'camera=(), microphone=(), geolocation=()');
+});
+
+test('worker has binary delivery support for self-hosted WASM and ONNX assets', () => {
+  assert.match(workerSource,/application\/wasm/);
+  assert.match(workerSource,/application\/octet-stream/);
+  assert.match(workerSource,/type:\s*['"]arrayBuffer['"]/);
 });
