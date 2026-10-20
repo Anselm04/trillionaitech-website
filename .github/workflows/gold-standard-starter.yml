@@ -32,6 +32,7 @@ jobs:
             platform/voice/local-stt-provider.js
             platform/voice/vad-provider.js
             platform/voice/local-tts-provider.js
+            platform/voice/speech-queue.js
             platform/voice/voice-session-controller.js
             platform/voice/voice-ui.js
             platform/voice/web-audio-output.js
