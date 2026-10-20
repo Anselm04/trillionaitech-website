@@ -20,6 +20,9 @@ test('AI package build removes download cache and incomplete files before packag
 });
 
 test('AI package pins immutable model provenance and enforces licence policy',()=>{
+  assert.match(build,/TRILLIONAI_WEBLLM_MODEL_REVISION:-38f1bf9c80b1c005775c9308303530a6aaa87f09/);
+  assert.match(build,/An immutable TRILLIONAI_WEBLLM_MODEL_REVISION is required/);
+  assert.match(build,/revision != requested/);
   assert.match(build,/HfApi/);
   assert.match(build,/info\.sha/);
   assert.match(build,/MODEL_REVISION_RESOLVED/);
