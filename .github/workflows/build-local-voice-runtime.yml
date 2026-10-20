@@ -25,7 +25,7 @@ jobs:
           emcc --check
       - name: Build self-hosted speech runtime
         run: npm run build:voice-runtime
-      - name: Verify generated runtime
+      - name: Verify generated runtime and model manifest
         run: |
           test -s vendor/sherpa-onnx/v1.13.8/asr/sherpa-onnx-wasm-main-asr.js
           test -s vendor/sherpa-onnx/v1.13.8/asr/sherpa-onnx-wasm-main-asr.wasm
@@ -33,6 +33,8 @@ jobs:
           test -s vendor/sherpa-onnx/v1.13.8/tts/sherpa-onnx-wasm-main-tts.js
           test -s vendor/sherpa-onnx/v1.13.8/tts/sherpa-onnx-wasm-main-tts.wasm
           test -s vendor/sherpa-onnx/v1.13.8/tts/sherpa-onnx-wasm-main-tts.data
+          grep -q 'sherpa-onnx-streaming-zipformer-en-20M-2023-02-17' vendor/sherpa-onnx/v1.13.8/manifest.json
+          grep -q 'kitten-nano-en-v0_1-fp16' vendor/sherpa-onnx/v1.13.8/manifest.json
           node --test tests/*.test.mjs
       - name: Archive runtime for controlled deployment
         uses: actions/upload-artifact@v4
