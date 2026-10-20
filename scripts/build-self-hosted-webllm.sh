@@ -4,11 +4,13 @@ set -euo pipefail
 WEBLLM_VERSION="${WEBLLM_VERSION:-0.2.86}"
 MODEL_ID="${TRILLIONAI_WEBLLM_MODEL_ID:-SmolLM2-135M-Instruct-q0f16-MLC}"
 MODEL_REPO="${TRILLIONAI_WEBLLM_MODEL_REPO:-mlc-ai/${MODEL_ID}}"
+MODEL_REVISION_REQUESTED="${TRILLIONAI_WEBLLM_MODEL_REVISION:-}"
 MAX_BYTES="${TRILLIONAI_MAX_AI_RUNTIME_BYTES:-450000000}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/vendor/webllm/${WEBLLM_VERSION}"
 MODEL_DIR="${OUT}/models/${MODEL_ID}"
 LIB_DIR="${OUT}/model-libs"
+PROVENANCE="${OUT}/provenance.json"
 
 command -v node >/dev/null
 command -v npm >/dev/null
@@ -35,13 +37,39 @@ npx --yes esbuild@0.25.0 "${ENTRY}" \
   --target=es2022 \
   --outfile="${OUT}/webllm.js"
 
-echo "Snapshotting ${MODEL_REPO} into TrillionAI vendor storage..."
-python3 - "${MODEL_REPO}" "${MODEL_DIR}" <<'PY'
-import sys
-from huggingface_hub import snapshot_download
-repo_id, local_dir = sys.argv[1:]
-snapshot_download(repo_id=repo_id, local_dir=local_dir)
+echo "Resolving and snapshotting ${MODEL_REPO} into TrillionAI vendor storage..."
+MODEL_REVISION_RESOLVED="$(python3 - "${MODEL_REPO}" "${MODEL_REVISION_REQUESTED}" "${MODEL_DIR}" "${PROVENANCE}" <<'PY'
+import json, sys
+from huggingface_hub import HfApi, snapshot_download
+repo_id, requested, local_dir, provenance = sys.argv[1:]
+api=HfApi()
+info=api.model_info(repo_id, revision=requested or None)
+revision=info.sha
+if not revision:
+    raise SystemExit('Could not resolve immutable model revision')
+snapshot_download(repo_id=repo_id, revision=revision, local_dir=local_dir)
+card=getattr(info,'cardData',None)
+license_name=None
+if isinstance(card,dict):
+    license_name=card.get('license')
+elif card is not None:
+    try: license_name=card.get('license')
+    except Exception: pass
+record={
+    'repository':repo_id,
+    'revision':revision,
+    'requestedRevision':requested or None,
+    'license':license_name,
+}
+with open(provenance,'w',encoding='utf-8') as f:
+    json.dump(record,f,indent=2,sort_keys=True)
+    f.write('\n')
+print(revision)
 PY
+)"
+
+test -n "${MODEL_REVISION_RESOLVED}"
+test -s "${PROVENANCE}"
 
 # snapshot_download may leave its own local cache metadata next to runtime files.
 # It is build machinery, not part of the learner runtime, so never publish it.
@@ -75,14 +103,25 @@ if [ "${TOTAL_BYTES}" -gt "${MAX_BYTES}" ]; then
   exit 1
 fi
 
+MODEL_LICENSE="$(python3 - "${PROVENANCE}" <<'PY'
+import json,sys
+try:
+    value=json.load(open(sys.argv[1],encoding='utf-8')).get('license')
+except Exception:
+    value=None
+print(value or 'unknown')
+PY
+)"
+
 cat > "${OUT}/manifest.json" <<JSON
 {
   "selfHosted": true,
   "engine": "webllm",
   "version": "${WEBLLM_VERSION}",
   "runtimeLicense": "Apache-2.0",
-  "modelLicense": "Apache-2.0",
+  "modelLicense": "${MODEL_LICENSE}",
   "modelRepository": "${MODEL_REPO}",
+  "modelRevision": "${MODEL_REVISION_RESOLVED}",
   "packageBytes": ${TOTAL_BYTES},
   "model": {
     "id": "${MODEL_ID}",
@@ -96,4 +135,4 @@ cat > "${OUT}/manifest.json" <<JSON
 }
 JSON
 
-echo "Built self-hosted TrillionAI AI runtime at ${OUT} (${TOTAL_BYTES} bytes)."
+echo "Built self-hosted TrillionAI AI runtime at ${OUT} (${TOTAL_BYTES} bytes, model revision ${MODEL_REVISION_RESOLVED})."
