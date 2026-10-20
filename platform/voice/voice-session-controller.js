@@ -1,4 +1,5 @@
 import { assertRecognitionProvider, assertSpeechProvider, assertVADProvider } from './voice-provider.js';
+import { createSpeechQueue } from './speech-queue.js';
 
 export function createVoiceSessionController({
   microphone,
@@ -23,39 +24,66 @@ export function createVoiceSessionController({
   let disposed = false;
   let activeStream = null;
   let responseSerial = 0;
+  let activeSpeechQueue = null;
 
   function setState(next) {
     state = next;
     onState(next);
   }
 
+  async function cancelActiveResponse() {
+    responseSerial += 1;
+    const queue = activeSpeechQueue;
+    activeSpeechQueue = null;
+    const work = [];
+    if (queue) work.push(queue.cancel());
+    else work.push(speech.stop());
+    if (typeof tutor.cancel === 'function') work.push(tutor.cancel());
+    await Promise.allSettled(work);
+  }
+
   async function handleFinalTranscript(value) {
     const transcript = String(value || '').trim();
     if (!transcript || muted || disposed) return;
     onTranscript(transcript);
-    const serial = ++responseSerial;
+    await cancelActiveResponse();
+    const serial = responseSerial;
     setState('thinking');
     let streamed = '';
+    const speechQueue = createSpeechQueue({
+      speech,
+      onSpeaking() {
+        if (serial === responseSerial && !disposed && !muted) setState('speaking');
+      },
+    });
+    activeSpeechQueue = speechQueue;
+
     try {
       const result = await tutor.ask(transcript, {
         onToken(token) {
           if (serial !== responseSerial || disposed) return;
           const text = String(token || '');
+          if (!text) return;
           streamed += text;
           onTutorText(text);
+          speechQueue.enqueue(text);
         },
       });
       if (serial !== responseSerial || disposed) return;
-      onTutorResult(result || { answer: streamed, sources: [] });
-      const answer = String(result?.answer || streamed || '').trim();
-      if (answer) {
-        setState('speaking');
-        await speech.speak(answer);
-      }
-      if (!disposed && !muted) setState('listening');
+      const resolved = result || { answer: streamed, sources: [] };
+      onTutorResult(resolved);
+      const answer = String(resolved.answer || '').trim();
+      if (!streamed.trim() && answer) speechQueue.enqueue(answer);
+      await speechQueue.finish();
+      if (serial !== responseSerial || disposed) return;
+      if (activeSpeechQueue === speechQueue) activeSpeechQueue = null;
+      setState(muted ? 'muted' : 'listening');
     } catch (error) {
+      if (activeSpeechQueue === speechQueue) activeSpeechQueue = null;
+      if (serial !== responseSerial || disposed) return;
+      await speechQueue.cancel().catch(() => {});
       onError(error instanceof Error ? error : new Error(String(error)));
-      if (!disposed) setState(muted ? 'muted' : 'listening');
+      setState(muted ? 'muted' : 'listening');
     }
   }
 
@@ -86,13 +114,14 @@ export function createVoiceSessionController({
       });
       await vad.start(activeStream, {
         onSpeechStart: async () => {
-          if (state === 'speaking') await interrupt();
+          if (state === 'speaking' || state === 'thinking') await interrupt();
         },
         onSpeechEnd() {},
       });
       setState('listening');
       return activeStream;
     } catch (error) {
+      await cancelActiveResponse();
       await Promise.allSettled([recognition.stop(), vad.stop(), speech.stop()]);
       microphone.stop();
       activeStream = null;
@@ -104,7 +133,7 @@ export function createVoiceSessionController({
   }
 
   async function stop() {
-    responseSerial += 1;
+    await cancelActiveResponse();
     await Promise.allSettled([recognition.stop(), vad.stop(), speech.stop()]);
     microphone.stop();
     activeStream = null;
@@ -112,8 +141,7 @@ export function createVoiceSessionController({
   }
 
   async function interrupt() {
-    responseSerial += 1;
-    await speech.stop();
+    await cancelActiveResponse();
     if (!disposed) setState(muted ? 'muted' : (activeStream ? 'listening' : 'stopped'));
   }
 
