@@ -65,6 +65,7 @@ function bootVoice(bridge) {
   startButton.disabled = false;
   let session = null;
   let muted = false;
+  let lastTranscript = '';
 
   async function ensureSession() {
     if (session) return session;
@@ -86,8 +87,25 @@ function bootVoice(bridge) {
         interruptButton.disabled = !active;
         stopButton.disabled = !active;
       },
-      onTranscript(text) { transcript.textContent = String(text || ''); },
+      onTranscript(text) {
+        const value = String(text || '');
+        transcript.textContent = value;
+        if (value && value !== lastTranscript) {
+          lastTranscript = value;
+          if (state.textContent === 'thinking') {
+            bridge.replaceAnswer?.('');
+            bridge.renderSources?.([]);
+          }
+        }
+      },
       onTutorText(text) { bridge.appendAnswer?.(text); },
+      onTutorResult(result) {
+        bridge.renderSources?.(result?.sources || []);
+        bridge.setModeBadge?.(result?.kind === 'course-guide' ? 'Course Guide' : 'Local AI Tutor');
+        bridge.setStatus?.(result?.kind === 'course-guide'
+          ? 'Grounded Course Guide response. This is not being presented as AI.'
+          : 'Local AI Tutor response grounded in this course.');
+      },
       onError(error) { status.textContent = `Voice unavailable: ${error?.message || 'unknown error'}. The text tutor remains available.`; },
     });
     return session;
@@ -98,7 +116,7 @@ function bootVoice(bridge) {
     try {
       const active = await ensureSession();
       bridge.controller.setModule?.(bridge.getCurrentModuleIndex?.() ?? 0);
-      if (bridge.isWorkbookShared?.()) bridge.controller.setSharedWorkbook?.(bridge.getCurrentWorkbookText?.() || '');
+      bridge.controller.setSharedWorkbook?.(bridge.isWorkbookShared?.() ? (bridge.getCurrentWorkbookText?.() || '') : null);
       await active.start();
       status.textContent = 'Listening. Speak naturally; your question will use the same grounded course tutor.';
     } catch (error) {
