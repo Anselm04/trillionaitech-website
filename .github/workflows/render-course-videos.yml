@@ -9,6 +9,7 @@ on:
       - 'courses/video/**'
       - 'scripts/render-course-videos.mjs'
       - 'scripts/render-local-narration.py'
+      - 'scripts/package-course-videos.mjs'
       - 'scripts/deploy-course-videos.mjs'
       - 'tests/video-*.test.mjs'
       - 'tests/starter-video-projects.test.mjs'
@@ -65,10 +66,12 @@ jobs:
           lesson_count=$(find build/course-videos/ai-business-starter -name 'lesson.mp4' -type f -size +1k | wc -l)
           short_count=$(find build/course-videos/ai-business-starter -name 'short.mp4' -type f -size +1k | wc -l)
           vtt_count=$(find build/course-videos/ai-business-starter -name 'captions.vtt' -type f -size +1c | wc -l)
+          srt_count=$(find build/course-videos/ai-business-starter -name 'captions.srt' -type f -size +1c | wc -l)
           transcript_count=$(find build/course-videos/ai-business-starter -name 'transcript.txt' -type f -size +1c | wc -l)
           test "$lesson_count" -eq 8
           test "$short_count" -eq 8
           test "$vtt_count" -eq 16
+          test "$srt_count" -eq 16
           test "$transcript_count" -eq 16
           max_bytes=$((20 * 1024 * 1024))
           while IFS= read -r video; do
@@ -77,10 +80,22 @@ jobs:
             ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json "$video" | grep -q 'h264'
             ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,channels -of json "$video" | grep -q 'aac'
           done < <(find build/course-videos/ai-business-starter -name '*.mp4' -type f)
+      - name: Package customer-facing media only
+        run: npm run package:videos
+      - name: Verify lean customer package
+        shell: bash
+        run: |
+          set -euo pipefail
+          package=.build/course-video-package/ai-business-starter
+          test -s "$package/manifest.json"
+          asset_count=$(find "$package" -type f ! -name manifest.json | wc -l)
+          test "$asset_count" -eq 64
+          test "$(find "$package" -type d -name frames | wc -l)" -eq 0
+          test "$(find "$package" -type d -name narration | wc -l)" -eq 0
       - name: Archive generated customer media
         uses: actions/upload-artifact@v4
         with:
           name: trillionai-starter-real-videos
-          path: build/course-videos/ai-business-starter
+          path: .build/course-video-package/ai-business-starter
           if-no-files-found: error
           retention-days: 7
