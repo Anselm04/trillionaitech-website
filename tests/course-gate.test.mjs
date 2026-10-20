@@ -40,8 +40,8 @@ test('Stripe signature verification accepts a valid signature and rejects tamper
   assert.equal(await gate.verifyStripeSignature(`${payload}x`, `t=${timestamp},v1=${signature}`, 'webhook-test-key', timestamp), false);
 });
 
-test('paid starter entitlement protects tutor and voice runtime assets', () => {
-  const protectedPaths = [
+test('paid starter entitlement protects tutor assets and complete voice namespaces', () => {
+  const tutorPaths = [
     '/courses/knowledge/ai-business-starter.json',
     '/platform/capabilities.js',
     '/platform/tutor/course-retrieval.js',
@@ -52,19 +52,12 @@ test('paid starter entitlement protects tutor and voice runtime assets', () => {
     '/platform/tutor/webllm-provider.js',
     '/platform/tutor/tutor-ui.js',
     '/platform/tutor/tutor.css',
-    '/platform/voice/voice-provider.js',
-    '/platform/voice/microphone.js',
-    '/platform/voice/local-stt-provider.js',
-    '/platform/voice/vad-provider.js',
-    '/platform/voice/local-tts-provider.js',
-    '/platform/voice/voice-session-controller.js',
-    '/platform/voice/voice-ui.js',
-    '/platform/voice/voice.css',
   ];
-  for (const path of protectedPaths) {
+  for (const path of tutorPaths) {
     assert.match(workerSource, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
       `${path} must stay behind the starter entitlement gate`);
   }
+  assert.match(workerSource,/path\.startsWith\('\/platform\/voice\/'\)/);
   assert.match(workerSource,/path\.startsWith\('\/vendor\/sherpa-onnx\/'\)/);
 });
 
