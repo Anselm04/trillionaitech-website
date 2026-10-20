@@ -34,9 +34,12 @@ test('security Worker deploys before text assets, AI, voice and video in that or
   assert.ok(worker >= 0 && assets > worker && ai > assets && voice > ai && video > voice);
 });
 
-test('platform asset deployer includes tutor voice XR video and protected course surfaces', () => {
+test('platform asset deployer derives all paid-course pages and scripts from entitlement registry', () => {
+  assert.match(deployAssets, /PAID_COURSE_ASSETS/);
+  assert.match(deployAssets, /workers\/course-products\.js/);
+  assert.match(deployAssets, /missingPaid/);
+  assert.match(deployAssets, /COURSE_KV/);
   for (const expected of ['platform/tutor','platform/voice','platform/xr','platform/video','courses/knowledge','courses/xr','downloads/r/7f9c2a4e8b61-starter.html']) {
     assert.match(deployAssets, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
-  assert.match(deployAssets, /COURSE_KV/);
 });
