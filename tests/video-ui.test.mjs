@@ -15,10 +15,17 @@ test('course loads video UI but it only renders after a validated motion+narrati
   assert.match(ui,/!validManifest\(manifest\)/);
 });
 
-test('real player uses MP4 with captions and transcript rather than simulated animation',()=>{
+test('video UI waits for the asynchronous printable-course renderer instead of silently missing modules',()=>{
+  assert.match(ui,/function waitForModules/);
+  assert.match(ui,/MutationObserver/);
+  assert.match(ui,/await waitForModules\(8\)/);
+});
+
+test('real player uses MP4 with captions SRT and transcript rather than simulated animation',()=>{
   assert.match(ui,/<video/);
   assert.match(ui,/<track/);
   assert.match(ui,/captions/);
+  assert.match(ui,/\.srt|SRT captions/);
   assert.match(ui,/transcript/);
   assert.match(ui,/NARRATED MOTION LESSON/);
   assert.doesNotMatch(ui,/setInterval\(|fake video|simulated video/i);
