@@ -8,6 +8,10 @@ const session = read('platform/voice/voice-session-controller.js');
 const mic = read('platform/voice/microphone.js');
 const stt = read('platform/voice/local-stt-provider.js');
 const tts = read('platform/voice/local-tts-provider.js');
+const runtime = read('platform/voice/sherpa-local-runtime.js');
+const asrWorker = read('platform/voice/sherpa-asr-worker.js');
+const ttsWorker = read('platform/voice/sherpa-tts-worker.js');
+const bootstrap = read('platform/voice/voice-runtime-bootstrap.js');
 const worker = read('workers/course-gate.js');
 const build = read('scripts/build-local-voice-runtime.sh');
 const html = read('downloads/r/7f9c2a4e8b61-starter.html');
@@ -16,6 +20,7 @@ test('microphone permission requires explicit learner action', () => {
   assert.match(ui,/addEventListener\(['"]click['"]/);
   assert.match(ui,/await active\.start\(\)/);
   assert.match(mic,/getUserMedia\(\{ audio: true, video: false \}\)/);
+  assert.doesNotMatch(bootstrap,/getUserMedia/);
 });
 
 test('spoken questions use the same grounded tutor controller', () => {
@@ -30,7 +35,7 @@ test('learner can interrupt spoken output', () => {
 });
 
 test('free-first voice path contains no paid speech API requirement', () => {
-  const source = `${ui}\n${session}\n${stt}\n${tts}`;
+  const source = `${ui}\n${session}\n${stt}\n${tts}\n${runtime}\n${bootstrap}`;
   assert.doesNotMatch(source,/api\.openai\.com|api\.deepgram\.com|api\.assemblyai\.com|elevenlabs|GOOGLE_APPLICATION_CREDENTIALS|AZURE_SPEECH/i);
 });
 
@@ -39,11 +44,24 @@ test('self-hosted open-source voice runtime has reproducible build path', () => 
   assert.match(build,/k2-fsa\/sherpa-onnx/);
   assert.match(build,/build-wasm-simd-asr\.sh/);
   assert.match(build,/build-wasm-simd-tts\.sh/);
+  assert.match(build,/kokoro-int8-en-v0_19/);
+  assert.match(build,/ttsModelLicense.*Apache-2\.0/);
   assert.match(worker,/vendor\/sherpa-onnx/);
 });
 
-test('course keeps voice optional and protected', () => {
+test('TrillionAI owns worker protocols and upstream engine stays behind adapters', () => {
+  assert.match(asrWorker,/type:\s*['"]audio['"]/);
+  assert.match(asrWorker,/type:\s*['"]partial['"]/);
+  assert.match(asrWorker,/type:\s*['"]final['"]/);
+  assert.match(ttsWorker,/type:\s*['"]synthesize['"]/);
+  assert.match(ttsWorker,/type:\s*['"]result['"]/);
+  assert.match(runtime,/TRILLIONAI_LOCAL_VOICE_RUNTIME/);
+});
+
+test('course keeps voice optional, lazy and protected', () => {
+  assert.match(html,/platform\/voice\/voice-runtime-bootstrap\.js/);
   assert.match(html,/platform\/voice\/voice-ui\.js/);
   assert.match(ui,/text tutor remains available/i);
-  assert.match(worker,/\/platform\/voice\/voice-ui\.js/);
+  assert.match(worker,/path\.startsWith\('\/platform\/voice\/'\)/);
+  assert.match(worker,/path\.startsWith\('\/vendor\/sherpa-onnx\/'\)/);
 });
