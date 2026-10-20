@@ -5,6 +5,7 @@ import fs from 'node:fs';
 const read = p => fs.readFileSync(p,'utf8');
 const ui = read('platform/voice/voice-ui.js');
 const session = read('platform/voice/voice-session-controller.js');
+const speechQueue = read('platform/voice/speech-queue.js');
 const mic = read('platform/voice/microphone.js');
 const stt = read('platform/voice/local-stt-provider.js');
 const tts = read('platform/voice/local-tts-provider.js');
@@ -19,11 +20,24 @@ const build = read('scripts/build-local-voice-runtime.sh');
 const deploy = read('scripts/deploy-local-voice-runtime.mjs');
 const html = read('downloads/r/7f9c2a4e8b61-starter.html');
 
-test('microphone permission requires explicit learner action', () => {
+test('microphone permission requires explicit learner action and conversational constraints', () => {
   assert.match(ui,/addEventListener\(['"]click['"]/);
   assert.match(ui,/await active\.start\(\)/);
-  assert.match(mic,/getUserMedia\(\{ audio: true, video: false \}\)/);
+  assert.match(mic,/getUserMedia\(/);
+  assert.match(mic,/echoCancellation:\s*true/);
+  assert.match(mic,/noiseSuppression:\s*true/);
+  assert.match(mic,/autoGainControl:\s*true/);
   assert.doesNotMatch(bootstrap,/getUserMedia/);
+});
+
+test('local speech models prepare before microphone permission is requested', () => {
+  const prepareIndex=session.indexOf("setState('preparing')");
+  const permissionIndex=session.indexOf("setState('requesting-permission')");
+  const microphoneIndex=session.indexOf('microphone.request()');
+  assert.ok(prepareIndex >= 0 && prepareIndex < permissionIndex);
+  assert.ok(permissionIndex >= 0 && permissionIndex < microphoneIndex);
+  assert.match(session,/recognition\.prepare/);
+  assert.match(session,/speech\.prepare/);
 });
 
 test('spoken questions use the same grounded tutor controller', () => {
@@ -31,9 +45,18 @@ test('spoken questions use the same grounded tutor controller', () => {
   assert.match(ui,/tutor:\s*bridge\.controller/);
 });
 
-test('learner can interrupt spoken output', () => {
+test('streamed tutor tokens are queued sentence-by-sentence for speech', () => {
+  assert.match(session,/createSpeechQueue/);
+  assert.match(session,/speechQueue\.enqueue\(text\)/);
+  assert.match(session,/speechQueue\.finish\(\)/);
+  assert.match(speechQueue,/extractSentences/);
+});
+
+test('learner barge-in cancels both tutor generation and spoken output', () => {
   assert.match(session,/async function interrupt/);
-  assert.match(session,/await speech\.stop\(\)/);
+  assert.match(session,/tutor\.cancel/);
+  assert.match(session,/queue\.cancel\(\)/);
+  assert.match(session,/state === ['"]speaking['"] \|\| state === ['"]thinking['"]/);
   assert.match(ui,/Stop speaking/);
 });
 
