@@ -2,26 +2,48 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVoiceSessionController } from '../platform/voice/voice-session-controller.js';
 
-function fakes({ deny=false, recognitionFail=false }={}) {
+function fakes({ deny=false, recognitionFail=false, prepareFail=false }={}) {
   let micStopped=0, speechStops=0, transcriptHandler=null;
+  const order=[];
   const microphone={
-    async request(){ if (deny) throw new Error('permission denied'); return {id:'stream'}; },
+    async request(){ order.push('microphone'); if (deny) throw new Error('permission denied'); return {id:'stream'}; },
     stop(){ micStopped += 1; },
     dispose(){ micStopped += 1; },
   };
   const vad={ async isAvailable(){return true;}, async start(_stream,h){ this.handlers=h; }, async stop(){}, async dispose(){} };
   const recognition={
     async isAvailable(){return true;},
-    async start(_stream,h){ if (recognitionFail) throw new Error('recognition failed'); transcriptHandler=h; },
+    async prepare(){ order.push('stt-prepare'); if (prepareFail) throw new Error('model prepare failed'); },
+    async start(_stream,h){ order.push('stt-start'); if (recognitionFail) throw new Error('recognition failed'); transcriptHandler=h; },
     async stop(){}, async dispose(){}
   };
   const speech={
     async isAvailable(){return true;}, spoken:[],
+    async prepare(){ order.push('tts-prepare'); },
     async speak(text){ this.spoken.push(text); }, async stop(){ speechStops += 1; }, async dispose(){}
   };
   const tutor={ asked:[], async ask(q,h={}){ this.asked.push(q); h.onToken?.('Grounded '); h.onToken?.('answer'); return {kind:'ai',answer:'Grounded answer',sources:[{sourceLabel:'Module 1'}]}; } };
-  return { microphone,vad,recognition,speech,tutor, emitFinal:t=>transcriptHandler?.onFinal?.(t), stats:()=>({micStopped,speechStops}) };
+  return { microphone,vad,recognition,speech,tutor, emitFinal:t=>transcriptHandler?.onFinal?.(t), stats:()=>({micStopped,speechStops,order}) };
 }
+
+test('prepares local speech engines before requesting microphone permission', async () => {
+  const f=fakes(); const states=[];
+  const voice=createVoiceSessionController({...f,onState:s=>states.push(s)});
+  await voice.start();
+  const order=f.stats().order;
+  assert.ok(order.indexOf('stt-prepare') < order.indexOf('microphone'));
+  assert.ok(order.indexOf('tts-prepare') < order.indexOf('microphone'));
+  assert.ok(states.includes('preparing'));
+  assert.ok(states.includes('requesting-permission'));
+});
+
+test('model preparation failure never opens microphone', async () => {
+  const f=fakes({prepareFail:true});
+  const voice=createVoiceSessionController(f);
+  await assert.rejects(()=>voice.start(),/model prepare failed/i);
+  assert.equal(f.stats().order.includes('microphone'),false);
+  assert.equal(voice.getState(),'stopped');
+});
 
 test('voice path sends final transcript through grounded tutor, returns evidence, then speaks answer', async () => {
   const f=fakes(); const states=[]; const transcripts=[]; const tutorText=[]; const results=[];
