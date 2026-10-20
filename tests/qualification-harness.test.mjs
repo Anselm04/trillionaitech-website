@@ -44,16 +44,17 @@ test('runtime qualification requires pinned voice binaries and all customer vide
   for(const field of ['src','captions','srt','transcript'])assert.match(script,new RegExp(`'${field}'`));
 });
 
-test('runtime qualification cannot pass from artifact presence alone',()=>{
-  assert.match(script,/TRILLIONAI_BROWSER_RUNTIME_PROBE/);
-  assert.match(script,/TRILLIONAI_DEVICE_RUNTIME_PROBE/);
-  assert.match(script,/TRILLIONAI_XR_DEVICE_PROBE/);
+test('runtime qualification calls fixed real-runtime verifier scripts',()=>{
+  for(const verifier of ['scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs'])assert.match(script,new RegExp(verifier.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
   assert.match(script,/browser runtime probe/);
   assert.match(script,/real-device voice probe/);
   assert.match(script,/real-device immersive XR probe/);
-  assert.match(script,/shell:true/);
-  assert.match(script,/is required for genuine runtime qualification/);
+  assert.match(script,/video media probe/);
+  assert.doesNotMatch(script,/shell:true/);
+  assert.doesNotMatch(script,/TRILLIONAI_BROWSER_RUNTIME_PROBE|TRILLIONAI_DEVICE_RUNTIME_PROBE|TRILLIONAI_XR_DEVICE_PROBE/);
   assert.equal(pkg.scripts['verify:ai-runtime-browser'],'node scripts/verify-ai-runtime-browser.mjs');
+  assert.equal(pkg.scripts['verify:voice-device'],'node scripts/verify-voice-device-evidence.mjs');
+  assert.equal(pkg.scripts['verify:xr-device'],'node scripts/verify-xr-device-evidence.mjs');
   assert.match(browserVerifier,/browser-rendering\/content/);
   assert.match(browserVerifier,/data-runtime-probe/);
   assert.match(browserVerifier,/TRILLIONAI_RUNTIME_OK_7B3F/);
