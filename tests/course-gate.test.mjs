@@ -42,21 +42,9 @@ test('Stripe signature verification accepts a valid signature and rejects tamper
 
 test('paid starter entitlement protects tutor assets and complete voice namespaces', () => {
   const tutorPaths = [
-    '/courses/knowledge/ai-business-starter.json',
-    '/platform/capabilities.js',
-    '/platform/tutor/course-retrieval.js',
-    '/platform/tutor/tutor-controller.js',
-    '/platform/tutor/tutor-policy.js',
-    '/platform/tutor/tutor-provider.js',
-    '/platform/tutor/course-guide-provider.js',
-    '/platform/tutor/webllm-provider.js',
-    '/platform/tutor/tutor-ui.js',
-    '/platform/tutor/tutor.css',
+    '/courses/knowledge/ai-business-starter.json','/platform/capabilities.js','/platform/tutor/course-retrieval.js','/platform/tutor/tutor-controller.js','/platform/tutor/tutor-policy.js','/platform/tutor/tutor-provider.js','/platform/tutor/course-guide-provider.js','/platform/tutor/webllm-provider.js','/platform/tutor/tutor-ui.js','/platform/tutor/tutor.css',
   ];
-  for (const path of tutorPaths) {
-    assert.match(workerSource, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-      `${path} must stay behind the starter entitlement gate`);
-  }
+  for (const path of tutorPaths) assert.match(workerSource, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(workerSource,/path\.startsWith\('\/platform\/voice\/'\)/);
   assert.match(workerSource,/path\.startsWith\('\/vendor\/sherpa-onnx\/'\)/);
 });
@@ -68,8 +56,34 @@ test('security policy permits microphone only for the protected starter course p
   assert.equal(gate.permissionsPolicyFor('/ai-business-starter-kit.html'), 'camera=(), microphone=(), geolocation=()');
 });
 
-test('worker has binary delivery support for self-hosted WASM and ONNX assets', () => {
+test('worker has binary delivery support for self-hosted WASM and model assets', () => {
   assert.match(workerSource,/application\/wasm/);
   assert.match(workerSource,/application\/octet-stream/);
   assert.match(workerSource,/type:\s*['"]arrayBuffer['"]/);
+  assert.match(workerSource,/ReadableStream/);
+  assert.equal(gate.binaryMetadataKey('/vendor/model.data'),'binary-meta:/vendor/model.data');
+});
+
+test('protected chunked model is reassembled as one streamed response', async () => {
+  const path='/vendor/sherpa-onnx/v1.13.8/asr/model.data';
+  const secret='stream-test-key';
+  const token=await gate.createAccessToken({product:'starter',sessionId:'cs_live_STREAM1'},secret);
+  const values=new Map([
+    [gate.binaryMetadataKey(path), {chunkCount:2,size:6,chunkPrefix:'binary-chunk:test',contentType:'application/octet-stream'}],
+    ['binary-chunk:test:0', new Uint8Array([1,2,3]).buffer],
+    ['binary-chunk:test:1', new Uint8Array([4,5,6]).buffer],
+  ]);
+  const kv={
+    async get(key,options){
+      const value=values.get(key) ?? null;
+      if (options?.type==='json') return value;
+      return value;
+    },
+  };
+  const env={COURSE_KV:kv,ACCESS_SIGNING_SECRET:secret,ORIGIN:{fetch(){throw new Error('origin should not be used');}}};
+  const request=new Request(`https://example.com${path}`,{headers:{cookie:`tat_starter_access=${token}`}});
+  const response=await gate.default.fetch(request,env);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('content-length'),'6');
+  assert.deepEqual([...new Uint8Array(await response.arrayBuffer())],[1,2,3,4,5,6]);
 });
