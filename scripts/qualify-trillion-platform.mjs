@@ -35,15 +35,6 @@ function run(name,command,args,options={}){
   record(name,ok,{command:[command,...args].join(' '),exitCode:result.status,durationMs:Date.now()-started,stdout:String(result.stdout||'').slice(-12000),stderr:String(result.stderr||result.error?.message||'').slice(-12000)});
   return ok;
 }
-function runRuntimeProbe(name,envName){
-  const command=String(process.env[envName]||'').trim();
-  if(!command){record(name,false,{message:`${envName} is required for genuine runtime qualification`});return false;}
-  const started=Date.now();
-  const result=spawnSync(command,{cwd:ROOT,encoding:'utf8',env:process.env,shell:true,maxBuffer:64*1024*1024});
-  const ok=!result.error&&result.status===0;
-  record(name,ok,{command,exitCode:result.status,durationMs:Date.now()-started,stdout:String(result.stdout||'').slice(-12000),stderr:String(result.stderr||result.error?.message||'').slice(-12000)});
-  return ok;
-}
 
 record('critical source files discovered',criticalFiles.length>30,{count:criticalFiles.length});
 record('test files discovered',tests.length>15,{count:tests.length});
@@ -54,7 +45,7 @@ const mandatory=[
   'platform/progress/progress-sync.js','platform/tutor/tutor-controller.js','platform/tutor/webllm-provider.js','platform/voice/voice-session-controller.js',
   'platform/xr/xr-runtime.js','platform/xr/webxr-session.js','platform/video/video-ui.js','courses/xr/ai-business-starter-scene.js','courses/video/ai-business-starter-video-projects.js',
   'workers/access-session.js','workers/commercial-gate.js','workers/course-gate.js','workers/platform-gate.js','workers/course-products.js','workers/progress-api.js','workers/root-gate.js',
-  'scripts/verify-deployed-platform.mjs','scripts/verify-video-runtime.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
+  'scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs','scripts/verify-deployed-platform.mjs','scripts/release-qualified-platform.mjs','wrangler.commercial.jsonc',
 ];
 for(const file of mandatory)record(`required ${file}`,exists(file));
 
@@ -96,9 +87,9 @@ if(LEVEL==='runtime'){
   run('video media probe',process.execPath,['scripts/verify-video-runtime.mjs']);
   record('runtime artifact set discovered',runtimeArtifacts.size>70,{count:runtimeArtifacts.size});
 
-  runRuntimeProbe('browser runtime probe','TRILLIONAI_BROWSER_RUNTIME_PROBE');
-  runRuntimeProbe('real-device voice probe','TRILLIONAI_DEVICE_RUNTIME_PROBE');
-  runRuntimeProbe('real-device immersive XR probe','TRILLIONAI_XR_DEVICE_PROBE');
+  run('browser runtime probe',process.execPath,['scripts/verify-ai-runtime-browser.mjs']);
+  run('real-device voice probe',process.execPath,['scripts/verify-voice-device-evidence.mjs']);
+  run('real-device immersive XR probe',process.execPath,['scripts/verify-xr-device-evidence.mjs']);
 }
 
 fs.mkdirSync(OUT_DIR,{recursive:true});
