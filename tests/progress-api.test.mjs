@@ -78,9 +78,17 @@ test('authorised GET restores stored progress but no private workbook content',a
   assert.equal('notes' in body.progress,false);
 });
 
-test('progress API rejects oversized and unknown-course requests',async()=>{
+test('progress API rejects unknown courses',async()=>{
+  const response=await handleProgressRequest(new Request('https://example.com/api/course-progress/not-real'),env(),'not-real');
+  assert.equal(response.status,404);
+  assert.deepEqual(await response.json(),{error:'unknown_course'});
+});
+
+test('progress API rejects oversized payloads before parsing them',async()=>{
   const e=env();
-  const unknown=await handleProgressRequest(new Request('https://example.com/api/course-progress/not-real'),'starter','not-real').catch(()=>null);
-  assert.equal(unknown,null);
-  assert.equal(progressInternals.MAX_BODY_BYTES,32*1024);
+  const response=await handleProgressRequest(new Request('https://example.com/api/course-progress/starter',{
+    method:'PUT',headers:{cookie:await cookie(),'content-type':'application/json','content-length':String(progressInternals.MAX_BODY_BYTES+1)},body:'{}',
+  }),e,'starter');
+  assert.equal(response.status,413);
+  assert.deepEqual(await response.json(),{error:'payload_too_large'});
 });
