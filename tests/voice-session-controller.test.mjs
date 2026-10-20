@@ -16,18 +16,16 @@ function fakes({ deny=false, recognitionFail=false }={}) {
     async stop(){}, async dispose(){}
   };
   const speech={
-    async isAvailable(){return true;},
-    spoken:[],
-    async speak(text){ this.spoken.push(text); },
-    async stop(){ speechStops += 1; }, async dispose(){}
+    async isAvailable(){return true;}, spoken:[],
+    async speak(text){ this.spoken.push(text); }, async stop(){ speechStops += 1; }, async dispose(){}
   };
   const tutor={ asked:[], async ask(q,h={}){ this.asked.push(q); h.onToken?.('Grounded '); h.onToken?.('answer'); return {kind:'ai',answer:'Grounded answer',sources:[{sourceLabel:'Module 1'}]}; } };
   return { microphone,vad,recognition,speech,tutor, emitFinal:t=>transcriptHandler?.onFinal?.(t), stats:()=>({micStopped,speechStops}) };
 }
 
-test('voice path sends final transcript through grounded tutor then speaks answer', async () => {
-  const f=fakes(); const states=[]; const transcripts=[]; const tutorText=[];
-  const voice=createVoiceSessionController({ ...f, onState:s=>states.push(s), onTranscript:t=>transcripts.push(t), onTutorText:t=>tutorText.push(t) });
+test('voice path sends final transcript through grounded tutor, returns evidence, then speaks answer', async () => {
+  const f=fakes(); const states=[]; const transcripts=[]; const tutorText=[]; const results=[];
+  const voice=createVoiceSessionController({ ...f, onState:s=>states.push(s), onTranscript:t=>transcripts.push(t), onTutorText:t=>tutorText.push(t), onTutorResult:r=>results.push(r) });
   await voice.start();
   await f.emitFinal('What is contribution?');
   await new Promise(r=>setTimeout(r,0));
@@ -35,13 +33,13 @@ test('voice path sends final transcript through grounded tutor then speaks answe
   assert.deepEqual(f.speech.spoken,['Grounded answer']);
   assert.ok(transcripts.includes('What is contribution?'));
   assert.equal(tutorText.join(''),'Grounded answer');
+  assert.equal(results[0].sources[0].sourceLabel,'Module 1');
   assert.ok(states.includes('listening'));
 });
 
 test('interrupt stops tutor speech without destroying session', async () => {
   const f=fakes(); const voice=createVoiceSessionController(f);
-  await voice.start();
-  await voice.interrupt();
+  await voice.start(); await voice.interrupt();
   assert.equal(f.stats().speechStops,1);
   assert.notEqual(voice.getState(),'disposed');
 });
@@ -55,15 +53,13 @@ test('denied microphone permission reports error and remains stopped', async () 
 });
 
 test('recognition failure cleans microphone stream', async () => {
-  const f=fakes({recognitionFail:true});
-  const voice=createVoiceSessionController(f);
+  const f=fakes({recognitionFail:true}); const voice=createVoiceSessionController(f);
   await assert.rejects(()=>voice.start(),/recognition failed/i);
   assert.ok(f.stats().micStopped>=1);
 });
 
 test('dispose tears down all providers', async () => {
   const f=fakes(); const voice=createVoiceSessionController(f);
-  await voice.start();
-  await voice.dispose();
+  await voice.start(); await voice.dispose();
   assert.equal(voice.getState(),'disposed');
 });
