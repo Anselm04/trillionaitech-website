@@ -1,4 +1,5 @@
 const HEALTH_URL='/api/platform-asset-health';
+const HEALTH_SCHEMA='trillionai-platform-asset-health-v2';
 let cached=null;
 let inflight=null;
 
@@ -13,7 +14,7 @@ export async function getRuntimeReadiness({fetchImpl=globalThis.fetch,force=fals
       const response=await fetchImpl(HEALTH_URL,{credentials:'same-origin',cache:'no-store'});
       if(!response?.ok)return emptyRuntimeReadiness();
       const payload=await response.json();
-      if(payload?.schema!=='trillionai-platform-asset-health-v1'||!payload.assetReadiness||typeof payload.assetReadiness!=='object')return emptyRuntimeReadiness();
+      if(payload?.schema!==HEALTH_SCHEMA||!payload.assetReadiness||typeof payload.assetReadiness!=='object')return emptyRuntimeReadiness();
       const readiness=emptyRuntimeReadiness();
       for(const key of Object.keys(readiness))readiness[key]=payload.assetReadiness[key]===true;
       cached=readiness;
