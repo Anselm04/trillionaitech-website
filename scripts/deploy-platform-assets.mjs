@@ -5,6 +5,7 @@ import { PAID_COURSE_ASSETS } from '../workers/course-products.js';
 
 const ROOT = process.cwd();
 const roots = [
+  'platform/progress',
   'platform/tutor',
   'platform/voice',
   'platform/xr',
