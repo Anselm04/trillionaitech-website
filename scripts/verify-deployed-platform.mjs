@@ -2,6 +2,10 @@ import { COURSE_PRODUCTS, STARTER_PAGE, productCookieName } from '../workers/cou
 
 const BASE = String(process.env.TRILLIONAI_BASE_URL || 'https://trillionaitech.com').replace(/\/$/, '');
 const STARTER_COOKIE = String(process.env.TRILLIONAI_COURSE_COOKIE || '').trim();
+const EXPECTED_AI_REVISION='38f1bf9c80b1c005775c9308303530a6aaa87f09';
+const EXPECTED_SHERPA_COMMIT='11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf';
+const EXPECTED_ASR_REVISION='d42f2d9f7ca24806fb667456a18a9f1b60f70d16';
+const EXPECTED_TTS_REVISION='bd40e754cc2296745e9234cb6b9a7017186acdb3';
 
 function parseJsonEnv(name) {
   const raw=String(process.env[name]||'').trim();
@@ -47,19 +51,13 @@ for(const product of Object.values(commercialProducts)){
     record(`session handoff redirects ${product.id}`,handoff.status===303&&handoff.headers.get('location')===`${BASE}${product.page}`,{status:handoff.status});
     record(`session handoff mints ${product.id} cookie`,Boolean(issued));
     if(issued)PRODUCT_COOKIES[product.id]=issued;
-    if(product.id==='bundle'){
-      for(const grant of product.grants){
-        record(`bundle handoff mints ${grant} cookie`,Boolean(cookieFromSetCookie(setCookie,productCookieName(grant))));
-      }
-    }
+    if(product.id==='bundle')for(const grant of product.grants)record(`bundle handoff mints ${grant} cookie`,Boolean(cookieFromSetCookie(setCookie,productCookieName(grant))));
   }
 
   const cookie=String(PRODUCT_COOKIES[product.id]||'').trim();
-  if(cookie){
-    for(const asset of product.assets){
-      const allowed=await request(asset,{cookie:cookieHeader(product.id,cookie)});
-      record(`authorised loads ${product.id} ${asset}`,allowed.status===200,{status:allowed.status});
-    }
+  if(cookie)for(const asset of product.assets){
+    const allowed=await request(asset,{cookie:cookieHeader(product.id,cookie)});
+    record(`authorised loads ${product.id} ${asset}`,allowed.status===200,{status:allowed.status});
   }
 }
 
@@ -70,15 +68,12 @@ if(!PRODUCT_COOKIES.starter){
 const starterCookie=cookieHeader('starter',PRODUCT_COOKIES.starter);
 
 const protectedPaths=[
-  '/downloads/r/7f9c2a4e8b61-starter.html',
-  '/courses/knowledge/ai-business-starter.json',
-  '/platform/tutor/tutor-ui.js',
-  '/platform/voice/voice-ui.js',
-  '/platform/xr/xr-runtime.js',
-  '/courses/xr/ai-business-starter-scene.js',
-  '/platform/video/video-ui.js',
-  '/vendor/webllm/0.2.86/manifest.json',
-  '/vendor/webllm/0.2.86/webllm.js',
+  '/downloads/r/7f9c2a4e8b61-starter.html','/courses/knowledge/ai-business-starter.json',
+  '/platform/tutor/tutor-ui.js','/platform/tutor/runtime-probe.html',
+  '/platform/voice/voice-ui.js','/platform/voice/runtime-probe.html',
+  '/platform/xr/xr-runtime.js','/platform/xr/runtime-probe.html','/courses/xr/ai-business-starter-scene.js',
+  '/platform/video/video-ui.js','/platform/video/runtime-probe.html',
+  '/vendor/webllm/0.2.86/manifest.json','/vendor/webllm/0.2.86/webllm.js',
 ];
 for(const path of protectedPaths){
   const denied=await request(path);
@@ -90,7 +85,7 @@ for(const path of protectedPaths){
 const healthResponse=await request('/api/platform-asset-health');
 let health=null;
 try{health=healthResponse.ok?await healthResponse.json():null;}catch(_){}
-record('platform asset health endpoint loads',healthResponse.status===200&&health?.schema==='trillionai-platform-asset-health-v1',{status:healthResponse.status});
+record('platform asset health endpoint loads',healthResponse.status===200&&health?.schema==='trillionai-platform-asset-health-v2',{status:healthResponse.status,schema:health?.schema});
 const readiness=health?.assetReadiness||{};
 for(const key of ['page','knowledge','tutor','aiRuntime','voice','xr','video'])record(`platform asset health ${key}`,readiness[key]===true);
 record('platform health exposes readiness booleans only',Object.values(readiness).every(value=>typeof value==='boolean'));
@@ -99,7 +94,8 @@ const aiManifestResponse=await request('/vendor/webllm/0.2.86/manifest.json',{co
 let aiManifest=null;
 try{aiManifest=aiManifestResponse.ok?await aiManifestResponse.json():null;}catch(_){}
 record('self-hosted AI manifest loads',aiManifestResponse.status===200&&aiManifest?.selfHosted===true,{status:aiManifestResponse.status});
-record('AI engine is WebLLM',aiManifest?.engine==='webllm'&&aiManifest?.version==='0.2.86');
+record('AI engine is pinned WebLLM',aiManifest?.engine==='webllm'&&aiManifest?.version==='0.2.86'&&aiManifest?.modelRevision===EXPECTED_AI_REVISION);
+record('AI model licence is approved',String(aiManifest?.modelLicense||'').toLowerCase()==='apache-2.0');
 record('AI model is same-origin protected',typeof aiManifest?.model?.baseUrl==='string'&&aiManifest.model.baseUrl.startsWith('/vendor/webllm/')&&typeof aiManifest?.model?.modelLibUrl==='string'&&aiManifest.model.modelLibUrl.startsWith('/vendor/webllm/'));
 if(aiManifest?.model?.modelLibUrl){
   const denied=await request(aiManifest.model.modelLibUrl,{range:'bytes=0-1023'});
@@ -112,7 +108,9 @@ const voiceManifestResponse=await request('/vendor/sherpa-onnx/v1.13.8/manifest.
 let voiceManifest=null;
 try{voiceManifest=voiceManifestResponse.ok?await voiceManifestResponse.json():null;}catch(_){}
 record('self-hosted voice manifest loads',voiceManifestResponse.status===200&&voiceManifest?.selfHosted===true,{status:voiceManifestResponse.status});
-record('voice engine is sherpa-onnx',voiceManifest?.engine==='sherpa-onnx');
+record('voice engine is pinned sherpa-onnx',voiceManifest?.engine==='sherpa-onnx'&&voiceManifest?.version==='v1.13.8'&&voiceManifest?.engineCommit===EXPECTED_SHERPA_COMMIT);
+record('voice ASR snapshot is pinned',voiceManifest?.asrModelRevision===EXPECTED_ASR_REVISION&&voiceManifest?.asrModelLicense==='Apache-2.0');
+record('voice TTS snapshot is pinned',voiceManifest?.ttsModelRevision===EXPECTED_TTS_REVISION&&voiceManifest?.ttsModelLicense==='Apache-2.0');
 record('voice runtime is English pilot pack',voiceManifest?.asrLanguage==='en'&&voiceManifest?.ttsLanguage==='en');
 
 const videoManifestResponse=await request('/courses/video/ai-business-starter/manifest.json',{cookie:starterCookie});
@@ -131,6 +129,6 @@ if(firstVideo){
   record('authorised MP4 supports HTTP byte ranges',ranged.status===206&&bytes.length>0&&bytes.length<=1024,{status:ranged.status,bytes:bytes.length,contentRange:ranged.headers.get('content-range')});
 }else record('authorised MP4 supports HTTP byte ranges',false,{message:'video manifest did not provide first lesson source'});
 
-const result={schema:'trillionai-deployed-verification-v2',generatedAt:new Date().toISOString(),baseUrl:BASE,passed:!failed,checks};
+const result={schema:'trillionai-deployed-verification-v3',generatedAt:new Date().toISOString(),baseUrl:BASE,passed:!failed,expected:{aiRevision:EXPECTED_AI_REVISION,sherpaCommit:EXPECTED_SHERPA_COMMIT,asrRevision:EXPECTED_ASR_REVISION,ttsRevision:EXPECTED_TTS_REVISION},checks};
 console.log(JSON.stringify(result,null,2));
 process.exit(failed?1:0);
