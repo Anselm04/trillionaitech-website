@@ -52,12 +52,12 @@ if (process.env.TRILLIONAI_RELEASE_CONFIRM !== 'YES') {
   fail('set TRILLIONAI_RELEASE_CONFIRM=YES for an intentional production release');
 }
 
-// Security boundary first: the new Worker must protect every future namespace
-// before any new course/XR/video asset is uploaded. Then publish customer text
-// assets. Voice/video readiness manifests are intentionally published last by
-// their own deployers, preventing partially uploaded features from becoming live.
+// Security boundary first. Then publish customer/platform text assets. Self-hosted
+// AI, voice and video packages each publish their readiness manifest only after
+// every dependency is uploaded successfully, so partial features stay invisible.
 run('npx', ['wrangler', 'deploy']);
 run(process.execPath, ['scripts/deploy-platform-assets.mjs']);
+run(process.execPath, ['scripts/deploy-self-hosted-webllm.mjs']);
 run(process.execPath, ['scripts/deploy-local-voice-runtime.mjs']);
 run(process.execPath, ['scripts/deploy-course-videos.mjs']);
 console.log('Qualified TrillionAI platform release completed.');
