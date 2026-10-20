@@ -8,6 +8,7 @@ on:
       - 'platform/video/**'
       - 'courses/video/**'
       - 'scripts/render-course-videos.mjs'
+      - 'scripts/render-local-narration.py'
       - 'scripts/deploy-course-videos.mjs'
       - 'tests/video-*.test.mjs'
       - 'tests/starter-video-projects.test.mjs'
@@ -15,6 +16,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  TRILLIONAI_TTS_MODEL_DIR: .build/video-tts/kitten-nano-en-v0_1-fp16
 
 jobs:
   render:
@@ -24,22 +28,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install open-source media tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg librsvg2-bin
-          ffmpeg -version
-          ffprobe -version
-          rsvg-convert --version
-      - name: Run video pipeline tests
-        run: node --test tests/video-*.test.mjs tests/starter-video-projects.test.mjs
-      - name: Render real lesson videos and vertical shorts
-        run: npm run render:videos
-      - name: Verify rendered media
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install open-source media and local narration tools
         shell: bash
         run: |
           set -euo pipefail
-          test -s build/course-videos/ai-business-starter/manifest.json
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg librsvg2-bin
+          python -m pip install --upgrade pip
+          python -m pip install 'sherpa-onnx==1.13.8' soundfile
+          mkdir -p .build/video-tts
+          curl -fL --retry 3 -o .build/video-tts/kitten.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_1-fp16.tar.bz2
+          tar -xjf .build/video-tts/kitten.tar.bz2 -C .build/video-tts
+          test -s "$TRILLIONAI_TTS_MODEL_DIR/model.fp16.onnx"
+          test -s "$TRILLIONAI_TTS_MODEL_DIR/voices.bin"
+          test -s "$TRILLIONAI_TTS_MODEL_DIR/tokens.txt"
+          test -d "$TRILLIONAI_TTS_MODEL_DIR/espeak-ng-data"
+          ffmpeg -version
+          ffprobe -version
+          rsvg-convert --version
+          python -c 'import sherpa_onnx, soundfile; print("local narration ready")'
+      - name: Run video pipeline tests
+        run: node --test tests/video-*.test.mjs tests/starter-video-projects.test.mjs
+      - name: Render real narrated lesson videos and vertical shorts
+        run: npm run render:videos
+      - name: Verify rendered audiovisual media
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest=build/course-videos/ai-business-starter/manifest.json
+          test -s "$manifest"
+          grep -q 'trillionai-motion-graphics-v1' "$manifest"
+          grep -q 'trillionai-local-kitten' "$manifest"
           lesson_count=$(find build/course-videos/ai-business-starter -name 'lesson.mp4' -type f -size +1k | wc -l)
           short_count=$(find build/course-videos/ai-business-starter -name 'short.mp4' -type f -size +1k | wc -l)
           vtt_count=$(find build/course-videos/ai-business-starter -name 'captions.vtt' -type f -size +1c | wc -l)
@@ -53,6 +75,7 @@ jobs:
             size=$(stat -c%s "$video")
             test "$size" -le "$max_bytes"
             ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json "$video" | grep -q 'h264'
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,channels -of json "$video" | grep -q 'aac'
           done < <(find build/course-videos/ai-business-starter -name '*.mp4' -type f)
       - name: Archive generated customer media
         uses: actions/upload-artifact@v4
