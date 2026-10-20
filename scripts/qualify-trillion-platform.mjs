@@ -19,6 +19,10 @@ function walk(dir) {
 function rel(file) { return path.relative(ROOT, file).split(path.sep).join('/'); }
 function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 function exists(file) { return fs.existsSync(path.join(ROOT, file)); }
+function gitHead() {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+  return result.status === 0 ? String(result.stdout || '').trim() : null;
+}
 
 const criticalRoots = [
   'platform/tutor',
@@ -121,6 +125,7 @@ const fileHashes = criticalFiles.filter(fs.existsSync).map(file => ({ file: rel(
 const report = {
   schema: 'trillionai-qualification-v1',
   generatedAt: new Date().toISOString(),
+  gitHead: gitHead(),
   level: LEVEL,
   node: process.version,
   platform: `${process.platform}-${process.arch}`,
@@ -132,5 +137,6 @@ const canonical = JSON.stringify(report);
 report.reportSha256 = crypto.createHash('sha256').update(canonical).digest('hex');
 fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
 console.log(`Qualification report: ${REPORT_PATH}`);
+console.log(`Git revision: ${report.gitHead || 'unavailable'}`);
 console.log(`Report SHA-256: ${report.reportSha256}`);
 process.exit(failed ? 1 : 0);
