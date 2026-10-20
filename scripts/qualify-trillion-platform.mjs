@@ -1,0 +1,136 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+
+const ROOT = process.cwd();
+const LEVEL = process.argv.includes('--runtime') ? 'runtime' : 'source';
+const OUT_DIR = path.join(ROOT, 'build', 'qualification');
+const REPORT_PATH = path.join(OUT_DIR, `trillion-platform-${LEVEL}.json`);
+
+function walk(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+}
+
+function rel(file) { return path.relative(ROOT, file).split(path.sep).join('/'); }
+function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
+function exists(file) { return fs.existsSync(path.join(ROOT, file)); }
+
+const criticalRoots = [
+  'platform/tutor',
+  'platform/voice',
+  'platform/xr',
+  'platform/video',
+  'courses/knowledge',
+  'courses/xr',
+  'courses/video',
+  'workers',
+];
+const criticalFiles = criticalRoots.flatMap(root => walk(path.join(ROOT, root)))
+  .filter(file => /\.(?:js|mjs|json|css)$/.test(file))
+  .sort();
+
+const tests = walk(path.join(ROOT, 'tests')).filter(file => file.endsWith('.test.mjs')).sort();
+const results = [];
+let failed = false;
+
+function record(name, ok, details = {}) {
+  results.push({ name, ok, ...details });
+  if (!ok) failed = true;
+  process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name}${details.message ? ` — ${details.message}` : ''}\n`);
+}
+
+function run(name, command, args, options = {}) {
+  const started = Date.now();
+  const result = spawnSync(command, args, {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, ...(options.env || {}) },
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const ok = !result.error && result.status === 0;
+  record(name, ok, {
+    command: [command, ...args].join(' '),
+    exitCode: result.status,
+    durationMs: Date.now() - started,
+    stdout: String(result.stdout || '').slice(-12000),
+    stderr: String(result.stderr || result.error?.message || '').slice(-12000),
+  });
+  return ok;
+}
+
+record('critical source files discovered', criticalFiles.length > 20, { count: criticalFiles.length });
+record('test files discovered', tests.length > 10, { count: tests.length });
+
+for (const file of criticalFiles.filter(file => /\.(?:js|mjs)$/.test(file))) {
+  run(`syntax ${rel(file)}`, process.execPath, ['--check', file]);
+}
+
+if (tests.length) run('node test suite', process.execPath, ['--test', ...tests]);
+
+const mandatory = [
+  'platform/tutor/tutor-controller.js',
+  'platform/voice/voice-session-controller.js',
+  'platform/xr/xr-runtime.js',
+  'platform/video/video-ui.js',
+  'courses/xr/ai-business-starter-scene.js',
+  'courses/video/ai-business-starter-video-projects.js',
+  'workers/course-gate.js',
+];
+for (const file of mandatory) record(`required ${file}`, exists(file));
+
+if (LEVEL === 'runtime') {
+  const voiceRoot = path.join(ROOT, 'vendor', 'sherpa-onnx', 'v1.13.8');
+  const voiceRequired = [
+    path.join(voiceRoot, 'manifest.json'),
+    path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.js'),
+    path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.wasm'),
+    path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.data'),
+    path.join(voiceRoot, 'tts', 'sherpa-onnx-wasm-main-tts.js'),
+    path.join(voiceRoot, 'tts', 'sherpa-onnx-wasm-main-tts.wasm'),
+    path.join(voiceRoot, 'tts', 'sherpa-onnx-wasm-main-tts.data'),
+  ];
+  for (const file of voiceRequired) record(`voice runtime ${rel(file)}`, fs.existsSync(file) && fs.statSync(file).size > 0);
+
+  const videoRoot = path.join(ROOT, 'build', 'course-videos', 'ai-business-starter');
+  const manifestPath = path.join(videoRoot, 'manifest.json');
+  let manifest = null;
+  try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch (_) {}
+  record('video runtime manifest', Boolean(manifest));
+  record('video render mode', manifest?.renderMode === 'trillionai-motion-graphics-v1');
+  record('video narration engine', manifest?.narrationEngine === 'trillionai-local-kitten');
+  record('eight video projects', Array.isArray(manifest?.videos) && manifest.videos.length === 8);
+  for (const item of manifest?.videos || []) {
+    for (const variant of ['lesson', 'short']) {
+      const media = item?.[variant];
+      const publicPrefix = '/courses/video/ai-business-starter/';
+      const local = media?.src?.startsWith(publicPrefix)
+        ? path.join(videoRoot, media.src.slice(publicPrefix.length))
+        : '';
+      record(`video ${item.id} ${variant}`, Boolean(local && fs.existsSync(local) && fs.statSync(local).size > 1024));
+    }
+  }
+}
+
+fs.mkdirSync(OUT_DIR, { recursive: true });
+const fileHashes = criticalFiles.filter(fs.existsSync).map(file => ({ file: rel(file), sha256: sha256(file), bytes: fs.statSync(file).size }));
+const report = {
+  schema: 'trillionai-qualification-v1',
+  generatedAt: new Date().toISOString(),
+  level: LEVEL,
+  node: process.version,
+  platform: `${process.platform}-${process.arch}`,
+  passed: !failed,
+  results,
+  sourceManifest: fileHashes,
+};
+const canonical = JSON.stringify(report);
+report.reportSha256 = crypto.createHash('sha256').update(canonical).digest('hex');
+fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n');
+console.log(`Qualification report: ${REPORT_PATH}`);
+console.log(`Report SHA-256: ${report.reportSha256}`);
+process.exit(failed ? 1 : 0);
