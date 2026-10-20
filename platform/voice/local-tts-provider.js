@@ -30,6 +30,10 @@ export function createLocalTTSProvider({ runtimeFactory, voiceConfig = {}, audio
   return {
     kind: 'local-tts',
     async isAvailable() { try { await init(); return true; } catch (_) { return false; } },
+    async prepare() {
+      const active = await init();
+      if (typeof active.prepare === 'function') await active.prepare();
+    },
     async speak(text, options = {}) {
       const clean = String(text || '').trim();
       if (!clean) return;
