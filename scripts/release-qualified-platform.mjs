@@ -38,6 +38,7 @@ function requiredProbe(report,name) {
   return result;
 }
 function requireRevision(name,value){if(!/^[0-9a-f]{40}$/i.test(value))fail(`${name} must be an immutable 40-character revision`);}
+function provesPass(evidence,label){if(!evidence.includes('"passed": true')&&!evidence.includes('"passed":true'))fail(`${label} evidence does not prove a passing qualification`);}
 
 if (!fs.existsSync(REPORT)) fail('runtime qualification report is missing; run npm run qualify:runtime first');
 let report;
@@ -57,17 +58,24 @@ verifyManifest(report.runtimeManifest,'runtime artifact');
 
 const browserProbe=requiredProbe(report,'browser runtime probe');
 const voiceProbe=requiredProbe(report,'real-device voice probe');
+const xrProbe=requiredProbe(report,'real-device immersive XR probe');
+
 const browserEvidence=String(browserProbe.stdout||'');
 if(!browserEvidence.includes('trillionai-ai-browser-verification-v1'))fail('browser runtime probe did not emit TrillionAI AI verification evidence');
-if(!browserEvidence.includes('"passed": true')&&!browserEvidence.includes('"passed":true'))fail('browser runtime probe evidence does not prove a passing AI completion');
+provesPass(browserEvidence,'browser runtime probe');
 if(!browserEvidence.includes(EXPECTED_AI_REVISION))fail(`browser runtime probe did not prove AI model revision ${EXPECTED_AI_REVISION}`);
 
 for(const [name,value] of [['TRILLIONAI_SHERPA_COMMIT',EXPECTED_SHERPA_COMMIT],['TRILLIONAI_ASR_REVISION',EXPECTED_ASR_REVISION],['TRILLIONAI_TTS_REVISION',EXPECTED_TTS_REVISION]])requireRevision(name,value);
 const voiceEvidence=String(voiceProbe.stdout||'');
 if(!voiceEvidence.includes('trillionai-voice-device-verification-v1'))fail('real-device voice probe did not emit structured TrillionAI voice evidence');
-if(!voiceEvidence.includes('"passed": true')&&!voiceEvidence.includes('"passed":true'))fail('real-device voice evidence does not prove a passing device qualification');
+provesPass(voiceEvidence,'real-device voice');
 for(const expected of [EXPECTED_SHERPA_COMMIT,EXPECTED_ASR_REVISION,EXPECTED_TTS_REVISION])if(!voiceEvidence.includes(expected))fail(`real-device voice evidence is not bound to expected runtime provenance: ${expected}`);
 for(const proof of ['"microphone": true','"tts": true','"bargeIn": true'])if(!voiceEvidence.includes(proof)&&!voiceEvidence.includes(proof.replace(': ',':')))fail(`real-device voice evidence is missing ${proof}`);
+
+const xrEvidence=String(xrProbe.stdout||'');
+if(!xrEvidence.includes('trillionai-xr-device-verification-v1'))fail('real-device XR probe did not emit structured TrillionAI XR evidence');
+provesPass(xrEvidence,'real-device XR');
+for(const proof of ['"immersiveSession": true','"referenceSpace": true','"controllerSelection": true','"tutorContextBridge": true'])if(!xrEvidence.includes(proof)&&!xrEvidence.includes(proof.replace(': ',':')))fail(`real-device XR evidence is missing ${proof}`);
 
 const currentHead = gitHead();
 if (report.gitHead && currentHead && report.gitHead !== currentHead) fail(`qualification was produced for ${report.gitHead}, but current revision is ${currentHead}`);
@@ -77,6 +85,7 @@ console.log(`Qualified source files: ${report.sourceManifest.length}`);
 console.log(`Qualified runtime artifacts: ${report.runtimeManifest.length}`);
 console.log(`Verified AI browser model revision: ${EXPECTED_AI_REVISION}`);
 console.log(`Verified voice runtime: Sherpa ${EXPECTED_SHERPA_COMMIT}; ASR ${EXPECTED_ASR_REVISION}; TTS ${EXPECTED_TTS_REVISION}`);
+console.log('Verified immersive XR device execution and tutor-context bridge.');
 if (!DEPLOY) {
   console.log('Release dry-run passed. Use --deploy only when production publication is intended.');
   process.exit(0);
