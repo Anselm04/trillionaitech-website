@@ -9,6 +9,7 @@ export function createVoiceSessionController({
   onState = () => {},
   onTranscript = () => {},
   onTutorText = () => {},
+  onTutorResult = () => {},
   onError = () => {},
 } = {}) {
   if (!microphone || typeof microphone.request !== 'function' || typeof microphone.stop !== 'function') throw new TypeError('Microphone controller is required');
@@ -45,6 +46,7 @@ export function createVoiceSessionController({
         },
       });
       if (serial !== responseSerial || disposed) return;
+      onTutorResult(result || { answer: streamed, sources: [] });
       const answer = String(result?.answer || streamed || '').trim();
       if (answer) {
         setState('speaking');
