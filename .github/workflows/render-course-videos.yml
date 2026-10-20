@@ -8,6 +8,7 @@ on:
       - 'platform/video/**'
       - 'courses/video/**'
       - 'scripts/render-course-videos.mjs'
+      - 'scripts/deploy-course-videos.mjs'
       - 'tests/video-*.test.mjs'
       - 'tests/starter-video-projects.test.mjs'
       - '.github/workflows/render-course-videos.yml'
@@ -47,7 +48,10 @@ jobs:
           test "$short_count" -eq 8
           test "$vtt_count" -eq 16
           test "$transcript_count" -eq 16
+          max_bytes=$((20 * 1024 * 1024))
           while IFS= read -r video; do
+            size=$(stat -c%s "$video")
+            test "$size" -le "$max_bytes"
             ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json "$video" | grep -q 'h264'
           done < <(find build/course-videos/ai-business-starter -name '*.mp4' -type f)
       - name: Archive generated customer media
