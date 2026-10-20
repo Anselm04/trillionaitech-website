@@ -5,6 +5,7 @@ WEBLLM_VERSION="${WEBLLM_VERSION:-0.2.86}"
 MODEL_ID="${TRILLIONAI_WEBLLM_MODEL_ID:-SmolLM2-135M-Instruct-q0f16-MLC}"
 MODEL_REPO="${TRILLIONAI_WEBLLM_MODEL_REPO:-mlc-ai/${MODEL_ID}}"
 MODEL_REVISION_REQUESTED="${TRILLIONAI_WEBLLM_MODEL_REVISION:-}"
+EXPECTED_MODEL_LICENSE="${TRILLIONAI_WEBLLM_EXPECTED_LICENSE:-apache-2.0}"
 MAX_BYTES="${TRILLIONAI_MAX_AI_RUNTIME_BYTES:-450000000}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/vendor/webllm/${WEBLLM_VERSION}"
@@ -53,8 +54,13 @@ license_name=None
 if isinstance(card,dict):
     license_name=card.get('license')
 elif card is not None:
-    try: license_name=card.get('license')
-    except Exception: pass
+    try:
+        license_name=card.get('license')
+    except Exception:
+        try:
+            license_name=card.to_dict().get('license')
+        except Exception:
+            pass
 record={
     'repository':repo_id,
     'revision':revision,
@@ -92,6 +98,20 @@ done
 test -s "${OUT}/webllm.js"
 test -s "${LIB_DIR}/${MODEL_LIB_FILE}"
 
+MODEL_LICENSE="$(python3 - "${PROVENANCE}" <<'PY'
+import json,sys
+try:
+    value=json.load(open(sys.argv[1],encoding='utf-8')).get('license')
+except Exception:
+    value=None
+print(value or 'unknown')
+PY
+)"
+if [ "$(printf '%s' "${MODEL_LICENSE}" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "${EXPECTED_MODEL_LICENSE}" | tr '[:upper:]' '[:lower:]')" ]; then
+  echo "Model licence '${MODEL_LICENSE}' does not match required commercial-use policy '${EXPECTED_MODEL_LICENSE}'. Refusing to package." >&2
+  exit 1
+fi
+
 TOTAL_BYTES="$(python3 - "${OUT}" <<'PY'
 import os, sys
 root=sys.argv[1]
@@ -102,16 +122,6 @@ if [ "${TOTAL_BYTES}" -gt "${MAX_BYTES}" ]; then
   echo "Self-hosted AI runtime is ${TOTAL_BYTES} bytes, above configured budget ${MAX_BYTES}; refusing to package." >&2
   exit 1
 fi
-
-MODEL_LICENSE="$(python3 - "${PROVENANCE}" <<'PY'
-import json,sys
-try:
-    value=json.load(open(sys.argv[1],encoding='utf-8')).get('license')
-except Exception:
-    value=None
-print(value or 'unknown')
-PY
-)"
 
 cat > "${OUT}/manifest.json" <<JSON
 {
@@ -135,4 +145,4 @@ cat > "${OUT}/manifest.json" <<JSON
 }
 JSON
 
-echo "Built self-hosted TrillionAI AI runtime at ${OUT} (${TOTAL_BYTES} bytes, model revision ${MODEL_REVISION_RESOLVED})."
+echo "Built self-hosted TrillionAI AI runtime at ${OUT} (${TOTAL_BYTES} bytes, model revision ${MODEL_REVISION_RESOLVED}, licence ${MODEL_LICENSE})."
