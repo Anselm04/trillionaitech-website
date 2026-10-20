@@ -4,6 +4,7 @@ import fs from 'node:fs';
 
 const script=fs.readFileSync('scripts/qualify-trillion-platform.mjs','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+const browserVerifier=fs.readFileSync('scripts/verify-ai-runtime-browser.mjs','utf8');
 
 test('qualification harness covers every proprietary platform, all courses, paid delivery pages and release tooling',()=>{
   for(const path of ['platform/tutor','platform/voice','platform/xr','platform/video','courses','downloads/r','workers','scripts','tests'])assert.match(script,new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
@@ -46,6 +47,11 @@ test('runtime qualification cannot pass from artifact presence alone',()=>{
   assert.match(script,/real-device voice probe/);
   assert.match(script,/shell:true/);
   assert.match(script,/is required for genuine runtime qualification/);
+  assert.equal(pkg.scripts['verify:ai-runtime-browser'],'node scripts/verify-ai-runtime-browser.mjs');
+  assert.match(browserVerifier,/browser-rendering\/content/);
+  assert.match(browserVerifier,/data-runtime-probe/);
+  assert.match(browserVerifier,/TRILLIONAI_RUNTIME_OK_7B3F/);
+  assert.match(browserVerifier,/modelRevision/);
 });
 
 test('runtime qualification content-addresses actual AI voice and media artifacts',()=>{
