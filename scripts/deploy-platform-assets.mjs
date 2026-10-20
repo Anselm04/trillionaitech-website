@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PAID_COURSE_ASSETS } from '../workers/course-products.js';
+import { wranglerArgs, selectedWranglerConfig } from './wrangler-target.mjs';
 
 const ROOT = process.cwd();
 const roots = [
@@ -37,7 +38,8 @@ function walk(dir) {
 }
 function publicPath(file) { return '/' + path.relative(ROOT, file).split(path.sep).join('/'); }
 function put(key, file) {
-  const result = spawnSync('npx', ['wrangler','kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote'], { cwd:ROOT, stdio:'inherit' });
+  const args=wranglerArgs(['kv','key','put',key,'--path',file,'--binding','COURSE_KV','--remote']);
+  const result = spawnSync('npx', ['wrangler',...args], { cwd:ROOT, stdio:'inherit' });
   if (result.error || result.status !== 0) throw result.error || new Error(`Failed to upload ${key}`);
 }
 
@@ -53,4 +55,5 @@ const missingPaid=PAID_COURSE_ASSETS.filter(asset=>!fs.existsSync(path.join(ROOT
 if(missingPaid.length)throw new Error(`Paid course registry contains missing deploy assets: ${missingPaid.join(', ')}`);
 if (!files.length) throw new Error('No platform assets found to deploy');
 for (const file of files) put(publicPath(file), file);
-console.log(`Deployed ${files.length} TrillionAI course/platform text assets to COURSE_KV, including ${PAID_COURSE_ASSETS.length} registry-protected paid assets.`);
+const target=selectedWranglerConfig()||'default production config';
+console.log(`Deployed ${files.length} TrillionAI course/platform text assets to COURSE_KV via ${target}, including ${PAID_COURSE_ASSETS.length} registry-protected paid assets.`);
