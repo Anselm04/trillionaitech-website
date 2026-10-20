@@ -38,6 +38,7 @@ function getRuntime() {
 async function bootVoice(bridge) {
   const tutorHost = document.querySelector('[data-trillion-tutor]');
   if (!tutorHost || !bridge?.controller) return;
+  if (bridge.runtimeReadiness?.voice !== true) return;
   const shell = renderVoiceShell(tutorHost);
   if (shell.dataset.voiceBound === 'true') return;
   shell.dataset.voiceBound = 'true';
@@ -61,8 +62,7 @@ async function bootVoice(bridge) {
   try { await globalThis.TRILLIONAI_VOICE_RUNTIME_PROMISE; } catch (_) {}
   const runtime = getRuntime();
   if (!runtime) {
-    status.textContent = 'Local voice engine is not deployed or supported on this device. The text tutor remains available.';
-    state.textContent = 'Local voice unavailable';
+    shell.remove();
     return;
   }
 
@@ -79,34 +79,22 @@ async function bootVoice(bridge) {
     const speech = createLocalTTSProvider({ runtimeFactory: runtime.ttsFactory, voiceConfig: runtime.ttsConfig || {}, audioOutput: runtime.audioOutput });
     const vad = runtime.vadProvider || createVADProvider(runtime.vadConfig || {});
     session = createVoiceSessionController({
-      microphone,
-      vad,
-      recognition,
-      speech,
-      tutor: bridge.controller,
+      microphone, vad, recognition, speech, tutor: bridge.controller,
       onState(next) {
         state.textContent = next;
         if (next === 'preparing') status.textContent = 'Preparing private local speech models on this device…';
         else if (next === 'requesting-permission') status.textContent = 'Local speech is ready. Requesting microphone permission…';
-        else if (next === 'thinking') {
-          status.textContent = 'Using the grounded course tutor to answer…';
-          bridge.replaceAnswer?.('');
-          bridge.renderSources?.([]);
-        } else if (next === 'speaking') status.textContent = 'Speaking the grounded answer. You can interrupt at any time.';
+        else if (next === 'thinking') { status.textContent = 'Using the grounded course tutor to answer…'; bridge.replaceAnswer?.(''); bridge.renderSources?.([]); }
+        else if (next === 'speaking') status.textContent = 'Speaking the grounded answer. You can interrupt at any time.';
         const active = !['stopped','disposed'].includes(next);
-        startButton.disabled = active;
-        muteButton.disabled = !active;
-        interruptButton.disabled = !active;
-        stopButton.disabled = !active;
+        startButton.disabled = active; muteButton.disabled = !active; interruptButton.disabled = !active; stopButton.disabled = !active;
       },
       onTranscript(text) { transcript.textContent = String(text || ''); },
       onTutorText(text) { bridge.appendAnswer?.(text); },
       onTutorResult(result) {
         bridge.renderSources?.(result?.sources || []);
         bridge.setModeBadge?.(result?.kind === 'course-guide' ? 'Course Guide' : 'Local AI Tutor');
-        bridge.setStatus?.(result?.kind === 'course-guide'
-          ? 'Grounded Course Guide response. This is not being presented as AI.'
-          : 'Local AI Tutor response grounded in this course.');
+        bridge.setStatus?.(result?.kind === 'course-guide' ? 'Grounded Course Guide response. This is not being presented as AI.' : 'Local AI Tutor response grounded in this course.');
       },
       onError(error) { status.textContent = `Voice unavailable: ${error?.message || 'unknown error'}. The text tutor remains available.`; },
     });
@@ -121,45 +109,18 @@ async function bootVoice(bridge) {
       bridge.controller.setSharedWorkbook?.(bridge.isWorkbookShared?.() ? (bridge.getCurrentWorkbookText?.() || '') : null);
       await active.start();
       status.textContent = 'Listening. Speak naturally; your question will use the same grounded course tutor.';
-    } catch (error) {
-      status.textContent = `Voice could not start: ${error?.message || 'microphone or local engine error'}. The text tutor remains available.`;
-      startButton.disabled = false;
-    }
+    } catch (error) { status.textContent = `Voice could not start: ${error?.message || 'microphone or local engine error'}. The text tutor remains available.`; startButton.disabled = false; }
   });
-
-  muteButton.addEventListener('click', () => {
-    if (!session) return;
-    muted = !muted;
-    if (muted) session.mute(); else session.unmute();
-    muteButton.textContent = muted ? 'Unmute' : 'Mute';
-    status.textContent = muted ? 'Microphone input is muted.' : 'Listening again.';
-  });
-
-  interruptButton.addEventListener('click', async () => {
-    await session?.interrupt();
-    status.textContent = 'Tutor speech stopped. Listening again.';
-  });
-  stopButton.addEventListener('click', async () => {
-    await session?.stop();
-    status.textContent = 'Voice ended. Press Start voice whenever you want to talk again.';
-    startButton.disabled = false;
-  });
+  muteButton.addEventListener('click', () => { if (!session) return; muted = !muted; if (muted) session.mute(); else session.unmute(); muteButton.textContent = muted ? 'Unmute' : 'Mute'; status.textContent = muted ? 'Microphone input is muted.' : 'Listening again.'; });
+  interruptButton.addEventListener('click', async () => { await session?.interrupt(); status.textContent = 'Tutor speech stopped. Listening again.'; });
+  stopButton.addEventListener('click', async () => { await session?.stop(); status.textContent = 'Voice ended. Press Start voice whenever you want to talk again.'; startButton.disabled = false; });
 
   const onDeviceChange = async () => {
     if (!session || ['stopped','disposed'].includes(session.getState())) return;
-    await session.stop();
-    muted = false;
-    muteButton.textContent = 'Mute';
-    status.textContent = 'Audio device changed. Voice ended safely; press Start voice to use the new headset or microphone.';
-    state.textContent = 'Audio device changed';
-    startButton.disabled = false;
+    await session.stop(); muted = false; muteButton.textContent = 'Mute'; status.textContent = 'Audio device changed. Voice ended safely; press Start voice to use the new headset or microphone.'; state.textContent = 'Audio device changed'; startButton.disabled = false;
   };
   navigator.mediaDevices.addEventListener?.('devicechange', onDeviceChange);
-
-  window.addEventListener('pagehide', () => {
-    navigator.mediaDevices.removeEventListener?.('devicechange', onDeviceChange);
-    session?.dispose();
-  }, { once:true });
+  window.addEventListener('pagehide', () => { navigator.mediaDevices.removeEventListener?.('devicechange', onDeviceChange); session?.dispose(); }, { once:true });
 }
 
 if (globalThis.TRILLIONAI_TUTOR_BRIDGE) void bootVoice(globalThis.TRILLIONAI_TUTOR_BRIDGE);
