@@ -5,12 +5,13 @@ import fs from 'node:fs';
 const script = fs.readFileSync('scripts/qualify-trillion-platform.mjs', 'utf8');
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
-test('qualification harness covers every proprietary platform and release layer', () => {
-  for (const path of ['platform/tutor','platform/voice','platform/xr','platform/video','workers','scripts','tests']) {
+test('qualification harness covers every proprietary platform, all courses, paid delivery pages and release tooling', () => {
+  for (const path of ['platform/tutor','platform/voice','platform/xr','platform/video','courses','downloads/r','workers','scripts','tests']) {
     assert.match(script, new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   }
   assert.match(script,/wrangler\.jsonc/);
   assert.match(script,/package\.json/);
+  assert.match(script,/workers\/course-products\.js/);
 });
 
 test('qualification harness executes syntax checks and the complete node test suite', () => {
