@@ -45,6 +45,17 @@ test('AI package reads canonical Hugging Face metadata and preserves inherited b
   assert.match(build,/Base model has no licence metadata/);
 });
 
+test('AI deploy refuses unverified package identity, revision, licence or byte count',()=>{
+  assert.match(deploy,/TRILLIONAI_WEBLLM_MODEL_REVISION/);
+  assert.match(deploy,/40-character commit SHA/);
+  assert.match(deploy,/modelRevision !== expectedRevision/);
+  assert.match(deploy,/provenance\.revision !== expectedRevision/);
+  assert.match(deploy,/model licence mismatch/i);
+  assert.match(deploy,/licence provenance is incomplete/i);
+  assert.match(deploy,/package byte manifest mismatch/i);
+  assert.match(deploy,/MODEL-LICENSE\.txt/);
+});
+
 test('AI deployment shards large runtime files and publishes readiness manifest last',()=>{
   assert.match(deploy,/20 \* 1024 \* 1024/);
   assert.match(deploy,/binary-chunk:/);
@@ -57,5 +68,6 @@ test('AI deployment shards large runtime files and publishes readiness manifest 
 test('AI package records only protected same-origin model paths',()=>{
   assert.match(build,/baseUrl.*\/vendor\/webllm/);
   assert.match(build,/modelLibUrl.*\/vendor\/webllm/);
+  assert.match(deploy,/protected same-origin paths/);
   assert.doesNotMatch(provider,/https:\/\//);
 });
