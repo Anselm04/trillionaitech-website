@@ -5,6 +5,7 @@ import fs from 'node:fs';
 const script=fs.readFileSync('scripts/qualify-trillion-platform.mjs','utf8');
 const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
 const browserVerifier=fs.readFileSync('scripts/verify-ai-runtime-browser.mjs','utf8');
+const videoBrowserVerifier=fs.readFileSync('scripts/verify-video-runtime-browser.mjs','utf8');
 
 test('qualification harness covers every proprietary platform, all courses, paid delivery pages and release tooling',()=>{
   for(const path of ['platform/tutor','platform/voice','platform/xr','platform/video','courses','downloads/r','workers','scripts','tests'])assert.match(script,new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
@@ -14,6 +15,7 @@ test('qualification harness covers every proprietary platform, all courses, paid
   assert.match(script,/workers\/access-session\.js/);
   assert.match(script,/scripts\/verify-deployed-platform\.mjs/);
   assert.match(script,/platform\/xr\/webxr-session\.js/);
+  assert.match(script,/platform\/video\/video-runtime-probe\.js/);
 });
 
 test('qualification harness executes syntax checks and the complete node test suite',()=>{
@@ -45,20 +47,26 @@ test('runtime qualification requires pinned voice binaries and all customer vide
 });
 
 test('runtime qualification calls fixed real-runtime verifier scripts',()=>{
-  for(const verifier of ['scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs'])assert.match(script,new RegExp(verifier.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+  for(const verifier of ['scripts/verify-ai-runtime-browser.mjs','scripts/verify-voice-device-evidence.mjs','scripts/verify-xr-device-evidence.mjs','scripts/verify-video-runtime.mjs','scripts/verify-video-runtime-browser.mjs'])assert.match(script,new RegExp(verifier.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
   assert.match(script,/browser runtime probe/);
   assert.match(script,/real-device voice probe/);
   assert.match(script,/real-device immersive XR probe/);
   assert.match(script,/video media probe/);
+  assert.match(script,/deployed browser video probe/);
   assert.doesNotMatch(script,/shell:true/);
   assert.doesNotMatch(script,/TRILLIONAI_BROWSER_RUNTIME_PROBE|TRILLIONAI_DEVICE_RUNTIME_PROBE|TRILLIONAI_XR_DEVICE_PROBE/);
   assert.equal(pkg.scripts['verify:ai-runtime-browser'],'node scripts/verify-ai-runtime-browser.mjs');
   assert.equal(pkg.scripts['verify:voice-device'],'node scripts/verify-voice-device-evidence.mjs');
   assert.equal(pkg.scripts['verify:xr-device'],'node scripts/verify-xr-device-evidence.mjs');
+  assert.equal(pkg.scripts['verify:video-runtime-browser'],'node scripts/verify-video-runtime-browser.mjs');
   assert.match(browserVerifier,/browser-rendering\/content/);
   assert.match(browserVerifier,/data-runtime-probe/);
   assert.match(browserVerifier,/TRILLIONAI_RUNTIME_OK_7B3F/);
   assert.match(browserVerifier,/modelRevision/);
+  assert.match(videoBrowserVerifier,/browser-rendering\/content/);
+  assert.match(videoBrowserVerifier,/data-video-runtime-probe/);
+  assert.match(videoBrowserVerifier,/lessonDecoded/);
+  assert.match(videoBrowserVerifier,/shortDecoded/);
 });
 
 test('runtime qualification content-addresses actual AI voice and media artifacts',()=>{
