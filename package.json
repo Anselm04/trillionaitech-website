@@ -5,6 +5,8 @@
   "scripts": {
     "build:starter-knowledge": "node scripts/build-starter-knowledge.mjs",
     "build:ai-runtime": "bash scripts/build-self-hosted-webllm.sh",
+    "build:qualification-runtimes": "node scripts/build-qualification-runtimes.mjs",
+    "check:qualification-build-machine": "node scripts/build-qualification-runtimes.mjs --check",
     "deploy:commercial-gate": "npx wrangler deploy --config wrangler.commercial.jsonc",
     "test:commercial-gate": "node --test tests/commercial-gate.test.mjs",
     "deploy:ai-runtime": "node scripts/deploy-self-hosted-webllm.mjs",
