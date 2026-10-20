@@ -12,13 +12,20 @@ class FakeWorker {
   terminate(){ this.terminated=true; }
 }
 
-class FailOnceWorker extends FakeWorker {
+class FailOnceWorker {
+  static instances=[];
   static attempts=0;
   constructor(url){
-    super(url);
+    this.url=String(url); this.messages=[]; this.listeners=[]; this.terminated=false;
+    FailOnceWorker.instances.push(this);
     const attempt=++FailOnceWorker.attempts;
-    if(attempt===1) queueMicrotask(()=>this.emit({type:'error',message:'first load failed'}));
+    queueMicrotask(()=>this.emit(attempt===1 ? {type:'error',message:'first load failed'} : {type:'ready'}));
   }
+  addEventListener(type,fn){ if(type==='message') this.listeners.push(fn); }
+  removeEventListener(type,fn){ if(type==='message') this.listeners=this.listeners.filter(x=>x!==fn); }
+  postMessage(message){ this.messages.push(message); }
+  emit(data){ for(const fn of this.listeners) fn({data}); }
+  terminate(){ this.terminated=true; }
 }
 
 class FakeAudioContext {
@@ -43,13 +50,13 @@ test('runtime stays lazy until explicit speech model preparation', async () => {
 });
 
 test('failed speech worker preparation can recover on explicit retry', async () => {
-  FakeWorker.instances=[]; FailOnceWorker.attempts=0;
+  FailOnceWorker.instances=[]; FailOnceWorker.attempts=0;
   const runtime=createSherpaVoiceRuntime({ WorkerCtor:FailOnceWorker, AudioContextCtor:FakeAudioContext });
   const stt=await runtime.sttFactory();
   await assert.rejects(()=>stt.prepare(),/first load failed/i);
   await stt.prepare();
   assert.equal(FailOnceWorker.attempts,2);
-  assert.equal(FakeWorker.instances[0].terminated,true);
+  assert.equal(FailOnceWorker.instances[0].terminated,true);
   await stt.dispose();
 });
 
