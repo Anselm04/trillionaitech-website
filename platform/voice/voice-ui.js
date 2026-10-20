@@ -65,7 +65,6 @@ function bootVoice(bridge) {
   startButton.disabled = false;
   let session = null;
   let muted = false;
-  let lastTranscript = '';
 
   async function ensureSession() {
     if (session) return session;
@@ -81,23 +80,17 @@ function bootVoice(bridge) {
       tutor: bridge.controller,
       onState(next) {
         state.textContent = next;
+        if (next === 'thinking') {
+          bridge.replaceAnswer?.('');
+          bridge.renderSources?.([]);
+        }
         const active = !['stopped','disposed'].includes(next);
         startButton.disabled = active;
         muteButton.disabled = !active;
         interruptButton.disabled = !active;
         stopButton.disabled = !active;
       },
-      onTranscript(text) {
-        const value = String(text || '');
-        transcript.textContent = value;
-        if (value && value !== lastTranscript) {
-          lastTranscript = value;
-          if (state.textContent === 'thinking') {
-            bridge.replaceAnswer?.('');
-            bridge.renderSources?.([]);
-          }
-        }
-      },
+      onTranscript(text) { transcript.textContent = String(text || ''); },
       onTutorText(text) { bridge.appendAnswer?.(text); },
       onTutorResult(result) {
         bridge.renderSources?.(result?.sources || []);
