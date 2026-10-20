@@ -15,13 +15,15 @@ function walk(dir) {
     return entry.isDirectory() ? walk(full) : [full];
   });
 }
-
 function rel(file) { return path.relative(ROOT, file).split(path.sep).join('/'); }
 function sha256(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 function exists(file) { return fs.existsSync(path.join(ROOT, file)); }
 function gitHead() {
   const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
   return result.status === 0 ? String(result.stdout || '').trim() : null;
+}
+function fileBytes(dir, exclude = new Set()) {
+  return walk(dir).filter(file => !exclude.has(file)).reduce((sum,file)=>sum+fs.statSync(file).size,0);
 }
 
 const criticalRoots = [
@@ -33,9 +35,21 @@ const criticalRoots = [
   'courses/xr',
   'courses/video',
   'workers',
+  'scripts',
+  'tests',
 ];
-const criticalFiles = criticalRoots.flatMap(root => walk(path.join(ROOT, root)))
-  .filter(file => /\.(?:js|mjs|json|css)$/.test(file))
+const criticalExact = [
+  'package.json',
+  'wrangler.jsonc',
+  'downloads/r/7f9c2a4e8b61-starter.html',
+];
+const criticalFiles = [
+  ...criticalRoots.flatMap(root => walk(path.join(ROOT, root))),
+  ...criticalExact.map(file => path.join(ROOT, file)),
+]
+  .filter(file => fs.existsSync(file) && fs.statSync(file).isFile())
+  .filter(file => /\.(?:js|mjs|json|css|html|sh|py|jsonc)$/.test(file))
+  .filter((file,index,all)=>all.indexOf(file)===index)
   .sort();
 
 const tests = walk(path.join(ROOT, 'tests')).filter(file => file.endsWith('.test.mjs')).sort();
@@ -47,7 +61,6 @@ function record(name, ok, details = {}) {
   if (!ok) failed = true;
   process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name}${details.message ? ` — ${details.message}` : ''}\n`);
 }
-
 function run(name, command, args, options = {}) {
   const started = Date.now();
   const result = spawnSync(command, args, {
@@ -67,30 +80,52 @@ function run(name, command, args, options = {}) {
   return ok;
 }
 
-record('critical source files discovered', criticalFiles.length > 20, { count: criticalFiles.length });
-record('test files discovered', tests.length > 10, { count: tests.length });
-
-for (const file of criticalFiles.filter(file => /\.(?:js|mjs)$/.test(file))) {
-  run(`syntax ${rel(file)}`, process.execPath, ['--check', file]);
-}
-
+record('critical source files discovered', criticalFiles.length > 30, { count: criticalFiles.length });
+record('test files discovered', tests.length > 15, { count: tests.length });
+for (const file of criticalFiles.filter(file => /\.(?:js|mjs)$/.test(file))) run(`syntax ${rel(file)}`, process.execPath, ['--check', file]);
 if (tests.length) run('node test suite', process.execPath, ['--test', ...tests]);
 
 const mandatory = [
   'platform/tutor/tutor-controller.js',
+  'platform/tutor/webllm-provider.js',
   'platform/voice/voice-session-controller.js',
   'platform/xr/xr-runtime.js',
   'platform/video/video-ui.js',
   'courses/xr/ai-business-starter-scene.js',
   'courses/video/ai-business-starter-video-projects.js',
   'workers/course-gate.js',
+  'workers/platform-gate.js',
+  'scripts/release-qualified-platform.mjs',
 ];
 for (const file of mandatory) record(`required ${file}`, exists(file));
 
 if (LEVEL === 'runtime') {
+  const aiRoot = path.join(ROOT, 'vendor', 'webllm', '0.2.86');
+  const aiManifestPath = path.join(aiRoot, 'manifest.json');
+  let aiManifest = null;
+  try { aiManifest = JSON.parse(fs.readFileSync(aiManifestPath, 'utf8')); } catch (_) {}
+  record('self-hosted AI manifest', Boolean(aiManifest));
+  record('self-hosted AI engine/version', aiManifest?.selfHosted === true && aiManifest?.engine === 'webllm' && aiManifest?.version === '0.2.86');
+  record('self-hosted WebLLM browser bundle', fs.existsSync(path.join(aiRoot, 'webllm.js')) && fs.statSync(path.join(aiRoot, 'webllm.js')).size > 0);
+  const aiPrefix='/vendor/webllm/0.2.86/';
+  const modelBase = aiManifest?.model?.baseUrl?.startsWith(aiPrefix) ? path.join(aiRoot, aiManifest.model.baseUrl.slice(aiPrefix.length)) : '';
+  const modelLib = aiManifest?.model?.modelLibUrl?.startsWith(aiPrefix) ? path.join(aiRoot, aiManifest.model.modelLibUrl.slice(aiPrefix.length)) : '';
+  for (const name of ['mlc-chat-config.json','ndarray-cache.json','tokenizer.json','tokenizer_config.json']) {
+    record(`AI model ${name}`, Boolean(modelBase && fs.existsSync(path.join(modelBase,name)) && fs.statSync(path.join(modelBase,name)).size > 0));
+  }
+  record('AI model WASM library', Boolean(modelLib && fs.existsSync(modelLib) && fs.statSync(modelLib).size > 0));
+  if (aiManifest) {
+    const actualPackageBytes=fileBytes(aiRoot,new Set([aiManifestPath]));
+    record('AI package byte manifest matches', Number(aiManifest.packageBytes)===actualPackageBytes,{expected:aiManifest.packageBytes,actual:actualPackageBytes});
+    record('AI package stays inside configured storage budget', actualPackageBytes<=Number(process.env.TRILLIONAI_MAX_AI_RUNTIME_BYTES||450000000),{bytes:actualPackageBytes});
+  }
+
   const voiceRoot = path.join(ROOT, 'vendor', 'sherpa-onnx', 'v1.13.8');
+  const voiceManifestPath=path.join(voiceRoot,'manifest.json');
+  let voiceManifest=null;
+  try{voiceManifest=JSON.parse(fs.readFileSync(voiceManifestPath,'utf8'));}catch(_){}
+  record('voice runtime manifest', voiceManifest?.selfHosted===true && voiceManifest?.engine==='sherpa-onnx' && voiceManifest?.version==='v1.13.8');
   const voiceRequired = [
-    path.join(voiceRoot, 'manifest.json'),
     path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.js'),
     path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.wasm'),
     path.join(voiceRoot, 'asr', 'sherpa-onnx-wasm-main-asr.data'),
@@ -112,16 +147,17 @@ if (LEVEL === 'runtime') {
     for (const variant of ['lesson', 'short']) {
       const media = item?.[variant];
       const publicPrefix = '/courses/video/ai-business-starter/';
-      const local = media?.src?.startsWith(publicPrefix)
-        ? path.join(videoRoot, media.src.slice(publicPrefix.length))
-        : '';
-      record(`video ${item.id} ${variant}`, Boolean(local && fs.existsSync(local) && fs.statSync(local).size > 1024));
+      const localFrom = value => value?.startsWith(publicPrefix) ? path.join(videoRoot, value.slice(publicPrefix.length)) : '';
+      const videoFile=localFrom(media?.src), captionFile=localFrom(media?.captions), transcriptFile=localFrom(media?.transcript);
+      record(`video ${item.id} ${variant}`, Boolean(videoFile && fs.existsSync(videoFile) && fs.statSync(videoFile).size > 1024));
+      record(`captions ${item.id} ${variant}`, Boolean(captionFile && fs.existsSync(captionFile) && fs.statSync(captionFile).size > 0));
+      record(`transcript ${item.id} ${variant}`, Boolean(transcriptFile && fs.existsSync(transcriptFile) && fs.statSync(transcriptFile).size > 0));
     }
   }
 }
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
-const fileHashes = criticalFiles.filter(fs.existsSync).map(file => ({ file: rel(file), sha256: sha256(file), bytes: fs.statSync(file).size }));
+const fileHashes = criticalFiles.map(file => ({ file: rel(file), sha256: sha256(file), bytes: fs.statSync(file).size }));
 const report = {
   schema: 'trillionai-qualification-v1',
   generatedAt: new Date().toISOString(),
