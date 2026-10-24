@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://trillionaitech.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://trillionaitech.com/ai-business-starter-kit.html</loc><lastmod>2026-10-20</lastmod><changefreq>weekly</changefreq><priority>0.95</priority></url>
   <url><loc>https://trillionaitech.com/free/ai-business-clarity-check.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
@@ -26,6 +26,7 @@
   <url><loc>https://trillionaitech.com/learn/ai-invoice-follow-up-automation-small-business.html</loc><lastmod>2026-10-22</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://trillionaitech.com/learn/ai-approval-workflow-small-business.html</loc><lastmod>2026-10-23</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://trillionaitech.com/learn/ai-lead-qualification-small-business.html</loc><lastmod>2026-10-24</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://trillionaitech.com/learn/ai-content-calendar-small-business.html</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://trillionaitech.com/privacy.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://trillionaitech.com/terms.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
   <url><loc>https://trillionaitech.com/refunds.html</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
