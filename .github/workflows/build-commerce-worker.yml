@@ -33,15 +33,17 @@ jobs:
         run: |
           node <<'NODE'
           const fs=require('fs');
+          const learnPaths=fs.readdirSync('learn',{withFileTypes:true})
+            .filter(entry=>entry.isFile()&&entry.name.endsWith('.html'))
+            .map(entry=>`learn/${entry.name}`)
+            .sort();
           const paths=[
             'index.html','404.html','styles.css','app.js','boot.js',
             'privacy.html','terms.html','refunds.html','affiliate-disclosure.html',
             'robots.txt','sitemap.xml',
             'assets/favicon.svg','assets/logo.svg','assets/mark.svg',
             'free/ai-business-clarity-check.html',
-            'learn/choose-a-digital-product.html',
-            'learn/what-ai-should-automate-first.html',
-            'learn/why-your-first-offer-should-be-simple.html',
+            ...learnPaths,
             'downloads/r/2d6e1c9b73af-planner.html',
             'downloads/r/7f9c2a4e8b61-starter.html',
             'downloads/r/a84d39f62c17-bundle.html',
