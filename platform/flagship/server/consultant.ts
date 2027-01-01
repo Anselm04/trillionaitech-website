@@ -155,7 +155,18 @@ export function consult({message,locale,context}:Question):Answer {
   // handles orders or downloads is still a project enquiry.
   const order=/\b(refunds?|reembolsos?|my (digital )?(order|purchase)|(?:previous|existing|past) (order|purchase)|help with an order|mi (pedido|compra)|(?:pedido|compra) anterior|i (bought|purchased)|compre)\b/.test(text);
   const download=/\b(downloads?|descargas?|descargar)\b/.test(text) &&
-    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|pague|no puedo|no funciona|fallo|perdi|no se abre)\b/.test(text);
+    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|expired|resend|send again|never (got|received)|didnt (get|receive)|pague|no puedo|no funciona|fallo|perdi|no se abre|no recibi|nunca recibi|no (me )?llego|caducad[oa]|caduco|vencio|vencid[oa]|reenviar)\b/.test(text);
+  const projectRequest=/\b(build|make|design|develop|new|create|need|crear|hacer|desarrollar|disenar|nuev[oa]|necesito)\b/.test(text);
+  if ((order || download) && projectRequest &&
+      !/\b(my (order|purchase|download)|mi (pedido|compra|descarga)|i paid|pague)\b/.test(text)) {
+    const service=/\b(website|site|web|tienda online)\b/.test(text) ? 'website-development'
+      : /\b(app|aplicacion)\b/.test(text) ? 'mobile-apps'
+      : /\b(software|system|sistema)\b/.test(text) ? 'custom-software' : null;
+    if (service) return answer(service,services[service][1],services[service][2]);
+  }
+  if (order && /\b(automate|automatizar)\b/.test(text)) {
+    return answer('business-automation',services['business-automation'][1],services['business-automation'][2]);
+  }
   const buyerFollowUp=context==='order-help' &&
     /^(what is your email|whats the email|who do i contact|how do i contact support|email|correo|a quien escribo|cual es el correo)$/.test(text);
   if (order || download || buyerFollowUp) {

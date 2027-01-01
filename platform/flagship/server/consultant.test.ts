@@ -12,9 +12,15 @@ test('existing customers get the digital shop policy without booking or disclosi
     ['How do I get a refund?', 'en'],
     ['I need help with a previous purchase', 'en'],
     ['I paid but my download link has stopped working', 'en'],
+    ['My download link expired', 'en'],
+    ['I never received the download', 'en'],
+    ['Please resend the download', 'en'],
+    ['I need help with my download that failed on the website','en'],
     ['My order is missing, contact buyer@example.invalid', 'en'],
     ['No puedo descargar mi pedido', 'es'],
     ['El enlace de descarga no funciona', 'es'],
+    ['No recibí el enlace de descarga', 'es'],
+    ['Mi enlace de descarga ha caducado', 'es'],
     ['Quiero un reembolso de mi compra', 'es'],
   ] as const) {
     const result=ask(message,locale,'book');
@@ -32,6 +38,17 @@ test('existing customers get the digital shop policy without booking or disclosi
 });
 
 test('buyer support does not take over new projects, general questions or appointments', () => {
+  for (const [message,target] of [
+    ['Build me a new website for paid downloads','website-development'],
+    ['I need software for handling refunds','custom-software'],
+    ['Can you automate order refunds?', 'business-automation'],
+    ['Desarrollar una aplicación que gestione reembolsos','mobile-apps'],
+    ['Automatizar los reembolsos','business-automation'],
+  ]) {
+    const result=ask(message,'en','order-help');
+    assert.equal(result.action,'none',message);
+    assert.equal(result.context,target,message);
+  }
   for (const message of ['Book a consultation','I need a website to accept orders',
     'Add downloads to my website','What is AppForge?', 'Necesito soporte para AppForge',
     'Crear una tienda online con descargas', 'I want a quote', 'Can I speak with someone?']) {

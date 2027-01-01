@@ -13,15 +13,14 @@ extension type _PolicyLink(JSObject _) implements JSObject {
 }
 
 /// Only invoked by the visitor. Never forward the preview URL or its query.
-bool openRefundPolicy() {
+void openRefundPolicy() {
   try {
     final link = _createElement('a'.toJS);
     link.href = refundPolicyUrl.toJS;
     link.target = '_blank'.toJS;
     link.rel = 'noopener noreferrer'.toJS;
     link.click();
-    return true;
   } catch (_) {
-    return false;
+    // The contact page also reveals the address on tap.
   }
 }

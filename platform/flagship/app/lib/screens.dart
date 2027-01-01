@@ -1445,7 +1445,10 @@ class _PurchaseSupportState extends State<_PurchaseSupport> {
           link: true,
           child: InkWell(
             onTap: () {
-              if (!openRefundPolicy()) setState(() => _showAddress = true);
+              // A browser can silently block a new tab. Keep a selectable
+              // address available after every explicit activation.
+              setState(() => _showAddress = true);
+              openRefundPolicy();
             },
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
@@ -1470,8 +1473,8 @@ class _PurchaseSupportState extends State<_PurchaseSupport> {
           Semantics(
             liveRegion: true,
             child: Text(es
-                ? 'Copie esta dirección y ábrala en su navegador.'
-                : 'Copy this address and open it in your browser.'),
+                ? 'Si la pestaña no se abrió, copie esta dirección y ábrala en su navegador.'
+                : 'If the tab did not open, copy this address into your browser.'),
           ),
           const SelectableText(refundPolicyUrl, key: ValueKey('refund-policy-url')),
         ],
