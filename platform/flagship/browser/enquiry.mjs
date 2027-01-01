@@ -479,6 +479,42 @@ async function editField(page, label, index, before, after) {
   await expectValue(after, 'after');
 }
 
+// The native editing element can update before Flutter finishes moving the
+// canvas for the focused field. Wait for an enabled, stationary pointer
+// target in the visible page, then perform exactly one ordinary click.
+async function previewSpanishPlan(page) {
+  const name = 'Ver mi plan';
+  const button = page.getByRole('button', { name, exact: true });
+  const { width, height } = page.viewportSize();
+  const deadline = Date.now() + 10_000;
+  let previous;
+  let stable = 0;
+  let status;
+  await page.mouse.move(width / 2, height / 2);
+  while (Date.now() < deadline) {
+    const box = await button.boundingBox({ timeout: 1500 });
+    const enabled = await button.isEnabled();
+    const y = box && box.y + box.height / 2;
+    status = { enabled, y, stable };
+    if (box && enabled && previous != null && Math.abs(previous - y) < 1) {
+      if (y < 110 || y > height - 50) {
+        await page.mouse.wheel(0, y - height / 2);
+        stable = 0;
+      } else if (++stable >= 3) {
+        await button.click({ timeout: 5000 });
+        await waitForText(page, 'Su plan');
+        await waitForText(page, 'Revisar la consulta');
+        return;
+      }
+    } else {
+      stable = 0;
+    }
+    previous = y;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('Spanish plan button never became actionable: ' + JSON.stringify(status));
+}
+
 async function planWebsite(page, posts) {
   const press = (name) => page.getByRole('button', { name, exact: true })
     .click({ timeout: 10_000 });
@@ -500,8 +536,7 @@ async function planWebsite(page, posts) {
     await press('Desarrollo de sitios web');
     await press('Tengo una idea');
     await editField(page, 'Mi objetivo', 0, '', GOAL);
-    await press('Ver mi plan');
-    await waitForText(page, 'Su plan');
+    await previewSpanishPlan(page);
     assertEqual(posts.length, 0, 'planning must stay local');
   });
 

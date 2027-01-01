@@ -29,6 +29,8 @@ connection. Store the run link, commit, totals and any skips with the review.
 
 ## Release boundaries
 
+For the current storefront, see the [domain rehearsal and rollback plan](DOMAIN.md).
+
 Keep the public warning while delivery remains unverified. Confirm what the
 published server actually does only through a separately authorized, isolated
 copy. Do not test its public submission path with visitor data. Verify every
