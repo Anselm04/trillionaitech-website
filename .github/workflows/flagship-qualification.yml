@@ -50,6 +50,7 @@ jobs:
           export CHROME_PATH="$(command -v google-chrome)"
           test -x "$CHROME_PATH"
           node --test ../server/static.test.ts ../server/revalidation.test.ts
+          node --test ../../../tests/flagship*.test.mjs
           node preflight.mjs
           node --test package-preview.test.mjs
           node --test preview.test.mjs

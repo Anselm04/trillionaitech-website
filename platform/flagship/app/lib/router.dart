@@ -17,6 +17,7 @@ import 'i18n/locale_scope.dart';
 import 'i18n/locales.dart';
 import 'i18n/strings.dart';
 import 'screens.dart';
+import 'skip_to_content.dart' show SkipToContent;
 import 'site_search.dart' show pageMetadata, showSiteSearch;
 import 'document_stub.dart'
     if (dart.library.js_interop) 'document_web.dart';
@@ -212,34 +213,31 @@ class _SiteShellState extends State<SiteShell> {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: dark ? const Color(0xff061121) : const Color(0xfff7f4ed),
-      body: Column(
-        children: <Widget>[
-          SiteHeader(
-            current: widget.current,
-            go: widget.go,
-            onThemeToggle: widget.onThemeToggle,
-          ),
-          Expanded(
-            child: Scrollbar(
-              controller: _scroll,
-              child: SingleChildScrollView(
-                controller: _scroll,
-                child: Column(
-                  children: <Widget>[
-                    // `/` is the home page and is not routed through
-                    // screenFor, which returns a not-found screen for it.
-                    if (widget.current == '/')
-                      widget.homeBuilder(context, widget.go)
-                    else
-                      screenFor(widget.current, widget.go, widget.enquire,
-                          reviewBrief: widget.reviewBrief),
-                    SiteFooter(go: widget.go),
-                  ],
-                ),
-              ),
+      body: SkipToContent(
+        label: LocaleScope.stringsOf(context).isSpanish
+            ? 'Saltar al contenido'
+            : 'Skip to content',
+        header: SiteHeader(
+          current: widget.current,
+          go: widget.go,
+          onThemeToggle: widget.onThemeToggle,
+        ),
+        child: Scrollbar(
+          controller: _scroll,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: Column(
+              children: <Widget>[
+                if (widget.current == '/')
+                  widget.homeBuilder(context, widget.go)
+                else
+                  screenFor(widget.current, widget.go, widget.enquire,
+                      reviewBrief: widget.reviewBrief),
+                SiteFooter(go: widget.go),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
