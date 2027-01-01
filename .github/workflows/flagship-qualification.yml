@@ -1,0 +1,56 @@
+name: Flagship local qualification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'platform/flagship/**'
+      - 'tests/flagship*.mjs'
+      - '.github/workflows/flagship-qualification.yml'
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify pinned Flutter SDK
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = abaf9c523780a608bd46686fd5e53740a07077f8
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Flutter analysis, widget checks and local web build
+        working-directory: platform/flagship/app
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build web --no-web-resources-cdn
+          test -s build/web/index.html
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: fixture-only-password
+          POSTGRES_DB: flagship_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d flagship_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test least privilege, concurrent replay and persisted outbox
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash platform/flagship/server/qualify-postgres.sh

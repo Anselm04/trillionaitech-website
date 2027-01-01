@@ -1,0 +1,7 @@
+# Flagship qualification and release safety
+
+The existing public repository can use standard GitHub-hosted Ubuntu runners for source qualification. The new workflow only runs on pull requests, uses a pinned checkout and Flutter SDK, executes tests and builds a local web bundle, and uses an isolated PostgreSQL service with fictional inputs. Nothing is uploaded, deployed, or sent to the CRM. The existing storefront remains unchanged.
+
+The historic course release workflow used a hardcoded credential and could publish on changes to its own workflow. It is now manual-only, requires an explicit release input from main, and reads its credential from a repository secret. **Do not dispatch it without owner approval.** Treat the former credential as exposed, rotate or revoke it at its issuing service, and configure the replacement using the repository's secure secret management. Rewriting Git history or changing live credential configuration is not performed by this patch. Do not paste credentials in issues, source, logs, or the engineering register.
+
+The new database qualification exercises the existing SQL function and independent concurrent requests, verifies the intake role cannot directly read or modify protected tables, and checks persistence following a disposable database restart. It does not qualify external CRM delivery or production databases. Flutter qualification uses the existing AppForge repository's verified SDK revision; no new reference dependency is introduced. Full original design and customer journey parity remain open.
