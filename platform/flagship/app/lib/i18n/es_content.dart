@@ -371,11 +371,11 @@ class EsFaqCopy {
 const List<EsFaqCopy> esFaqs = <EsFaqCopy>[
   EsFaqCopy(
     '¿Puedo usar los productos ahora?',
-    'Todavía no. Siete productos están en desarrollo y dos están planificados. Nada está a la venta y no se ha fijado ninguna fecha de lanzamiento. Puede registrar su interés y le escribiremos cuando haya algo que probar.',
+    'Todavía no. Siete productos están en desarrollo y dos están planificados. Nada está a la venta y no se ha fijado ninguna fecha de lanzamiento. Puede consultar la descripción de cada producto y su estado.',
   ),
   EsFaqCopy(
-    '¿Cómo empiezo una conversación?',
-    'Use el formulario de consulta o escriba a hello@trillionaitech.com. Respondemos por correo, normalmente en dos días hábiles. No hay cita que reservar ni llamada que concertar.',
+    '¿Puedo solicitar una consulta?',
+    'Escriba a hello@trillionaitech.com para solicitar una consulta. No se reserva una cita hasta que se la confirmemos directamente.',
   ),
   EsFaqCopy(
     'Ya tengo software. ¿Pueden trabajar con él?',
@@ -387,6 +387,6 @@ const List<EsFaqCopy> esFaqs = <EsFaqCopy>[
   ),
   EsFaqCopy(
     '¿Cómo registro mi interés en un producto?',
-    'Abra la página del producto y elija «Registrar interés». Nos dice qué producto le interesa y qué quiere hacer con él. No es una reserva ni un pedido, y no le inscribe en ningún boletín.',
+    'Abra la página del producto y elija «Registrar interés». Si el formulario está desactivado, puede escribirnos desde su correo. No es una reserva ni un pedido, y no le inscribe en ningún boletín.',
   ),
 ];
