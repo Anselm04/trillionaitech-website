@@ -194,8 +194,11 @@ export function consult({message,locale,context}:Question):Answer {
   // handles orders or downloads is still a project enquiry.
   const order=/\b(refunds?|reembolsos?|my (digital )?(order|purchase)|(?:previous|existing|past) (order|purchase)|help with an order|mi (pedido|compra)|(?:pedido|compra) anterior|i (bought|purchased)|compre)\b/.test(text);
   const download=/\b(downloads?|descargas?|descargar)\b/.test(text) &&
-    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|expired|resend|send again|never (got|received)|didnt (get|receive)|pague|no puedo|no funciona|fallo|perdi|no se abre|no recibi|nunca recibi|no (me )?llego|caducad[oa]|caduco|vencio|vencid[oa]|reenviar)\b/.test(text);
-  const projectRequest=/\b(build|make|design|develop|new|create|need|crear|hacer|desarrollar|disenar|nuev[oa]|necesito)\b/.test(text);
+    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|expired|resend|send again|never (got|received)|(?:didnt|did not) (get|receive)|(?:have not|havent) received|pague|no puedo|no funciona|fallo|perdi|no se abre|no recibi|(?:no|nunca) he recibido|nunca recibi|no (me )?llego|caducad[oa]|caduco|vencio|vencid[oa]|reenviar)\b/.test(text);
+  const formHelp=/\b(contact form|formulario de contacto)\b/.test(text) &&
+    /\b(where|how (?:do|can) i (?:use|find)|your (?:contact form|website|site)|donde|como (?:uso|encuentro)|(?:su|tu) (?:formulario|sitio|pagina|web))\b/.test(text);
+  const projectRequest=/\b(build|make|design|develop|create|crear|hacer|desarrollar|disenar)\b/.test(text) ||
+    /\b(?:need|want|new|nuev[oa]|necesito|quiero) (?:an? |un[ao]? )?(?:new |nuev[oa] |custom |mobile )?(?:website|site|web|app|aplicacion|software|system|sistema|tienda online)\b/.test(text);
   if ((order || download) && projectRequest &&
       !/\b(my (order|purchase|download)|mi (pedido|compra|descarga)|i paid|pague)\b/.test(text)) {
     const service=/\b(website|site|web|tienda online)\b/.test(text) ? 'website-development'
@@ -206,7 +209,7 @@ export function consult({message,locale,context}:Question):Answer {
   if (order && /\b(automate|automatizar)\b/.test(text)) {
     return answer('business-automation',services['business-automation'][1],services['business-automation'][2]);
   }
-  const buyerFollowUp=context==='order-help' && asksForAddress(text);
+  const buyerFollowUp=context==='order-help' && (asksForAddress(text) || formHelp);
   if (order || download || buyerFollowUp) {
     return answer('order-help',
       'For a past digital purchase or a failed download, email '+buyerEmail+'. Read the refund policy at '+policy+'. Leave out passwords and payment details. This chat sends no email. For new projects, use '+email+'.',
@@ -237,13 +240,14 @@ export function consult({message,locale,context}:Question):Answer {
   // Remove named features only for software enquiries. An independent
   // request to speak to a person still takes priority over the feature.
   const channel=project ?? (/\b(app|aplicacion|android|ios|iphone)\b/.test(text) ? 'mobile-apps'
+    : /\b(portal|software|system|sistema)\b/.test(text) ? 'custom-software'
     : /\b(website|site|web|pagina|sitio)\b/.test(text) ? 'website-development' : undefined);
   const contactText=channel ? text.replace(
-    /\b(?:contact forms?|formularios? de contacto|email (?:reminders?|notifications?|confirmations?)|(?:reminders?|notifications?|confirmations?) (?:by|via) email|(?:recordatorios?|notificaciones|confirmaciones) por correo(?: electronico)?)\b/g,' ') : text;
+    /\b(?:contact forms?|formularios? de contacto|email (?:reminders?|notifications?|confirmations?)|(?:reminders?|notifications?|confirmations?) (?:by|via) email|(?:recordatorios?|notificacion(?:es)?|confirmacion(?:es)?) por correo(?: electronico)?)\b/g,' ') : text;
   const feature=contactText!==text ? channel : undefined;
-  if ((!feature && intent==='human') ||
+  if (formHelp || (!feature && intent==='human') ||
       /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(contactText) ||
-      (feature && /\b(contact|contacto|speak|talk|hablar|someone|alguien)\b/.test(contactText))) {
+      (feature && /\b(contact|contacto|speak (?:to|with)|talk (?:to|with)|hablar con|someone|alguien)\b/.test(contactText))) {
     return answer('human','Email '+email+' to speak with the team. For support, describe the issue without passwords or payment details. This chat sends no email.',
       'Escribe a '+email+' para hablar con el equipo. Para soporte, describe el problema sin contraseñas ni datos de pago. Este chat no envía correos.', 'human');
   }

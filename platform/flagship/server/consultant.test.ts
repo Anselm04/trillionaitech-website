@@ -378,3 +378,27 @@ test('a form or automated email is a feature unless the visitor asks to contact 
   }
   assert.equal(ask('Please book a consultation to discuss a contact form for my website').action,'book');
 });
+
+test('buyers seeking a refund or a lost download keep priority over a website or app mention',()=>{
+  for(const message of ['I need a refund, is there a contact form on your website?',
+    'I need a refund from your app','I did not receive my download',
+    'Necesito un reembolso de su aplicación','No he recibido mi descarga']){
+    const result=ask(message);
+    assert.equal(result.context,'order-help',message);
+    assert.match(result.reply,/support@trillionaitech.com/);
+  }
+});
+
+test('finding our form differs from commissioning a form or meeting to discuss one',()=>{
+  for(const message of ['Where is the contact form on your website?',
+    '¿Dónde está el formulario de contacto en su sitio web?','How do I use your contact form?']){
+    assert.equal(ask(message).action,'human',message);
+    assert.equal(ask(message,'es','order-help').context,'order-help',message);
+  }
+  for (const message of ['Can I book a consultation to talk about a contact form for my website?',
+    'Quiero reservar una consulta para hablar del formulario de contacto de mi sitio web']){
+    assert.equal(ask(message).action,'book',message);
+  }
+  assert.equal(ask('I need a customer portal with email reminders').context,'custom-software');
+  assert.equal(ask('Necesito un portal con notificación por correo','es').context,'custom-software');
+});
