@@ -196,6 +196,7 @@ void main() {
     await _tab(tester);
 
     expect(tester.takeException(), isNull);
+    expect(_nodeOf(tester, 'Brand').hasFocus, isTrue);
     expect(_nodeOf(tester, _english).hasFocus, isFalse);
   });
 }

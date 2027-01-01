@@ -39,6 +39,7 @@ class _SkipToContentState extends State<SkipToContent> {
   static const Color _navy = Color(0xff061121);
 
   final FocusNode _skipNode = FocusNode(debugLabel: 'Skip to content');
+  final FocusNode _headerNode = FocusNode(debugLabel: 'Header');
   final FocusNode _mainNode =
       FocusNode(debugLabel: 'Main content', skipTraversal: true);
   bool _focused = false;
@@ -46,6 +47,7 @@ class _SkipToContentState extends State<SkipToContent> {
   @override
   void dispose() {
     _skipNode.dispose();
+    _headerNode.dispose();
     _mainNode.dispose();
     super.dispose();
   }
@@ -70,18 +72,18 @@ class _SkipToContentState extends State<SkipToContent> {
     if (HardwareKeyboard.instance.isShiftPressed) {
       return KeyEventResult.ignored;
     }
-    final FocusNode? first = _firstActionable();
-    if (first == null) {
-      _skipNode.nextFocus();
-      return KeyEventResult.handled;
-    }
+    // A page with only text has no actions. Resume at the first header
+    // action explicitly. nextFocus() from the skipped landing node wraps
+    // back to the link itself on empty pages.
+    final first = _firstActionable(_mainNode) ?? _firstActionable(_headerNode);
+    if (first == null) return KeyEventResult.ignored;
     first.requestFocus();
     Scrollable.ensureVisible(first.context!);
     return KeyEventResult.handled;
   }
 
-  FocusNode? _firstActionable() {
-    for (final FocusNode node in _mainNode.traversalDescendants) {
+  FocusNode? _firstActionable(FocusNode region) {
+    for (final FocusNode node in region.traversalDescendants) {
       if (node.context == null) continue;
       if (!node.canRequestFocus || node.skipTraversal) continue;
       return node;
@@ -106,7 +108,12 @@ class _SkipToContentState extends State<SkipToContent> {
             child: FocusTraversalGroup(
               child: Column(
                 children: <Widget>[
-                  widget.header,
+                  Focus(
+                    focusNode: _headerNode,
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    child: widget.header,
+                  ),
                   Expanded(
                     child: Focus(
                       focusNode: _mainNode,
