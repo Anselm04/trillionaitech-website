@@ -724,6 +724,7 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
                       TextField(
                         key: const ValueKey('language-search'),
                         controller: _search,
+                        style: const TextStyle(fontFamilyFallback: ['TrillionGlobal']),
                         autocorrect: false,
                         onChanged: (_) => setState(() {}),
                         textInputAction: TextInputAction.search,
@@ -796,7 +797,7 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
                       Text(option.name, textDirection: option.rtl
                           ? TextDirection.rtl : TextDirection.ltr,
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontFamilyFallback: const ['TrillionGlobal'],
+                            fontFamily: 'TrillionGlobal',
                           )),
                       Text(option.code == 'en' ? 'New Zealand' : option.englishName,
                           textDirection: TextDirection.ltr,

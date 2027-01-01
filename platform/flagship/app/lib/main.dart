@@ -162,10 +162,10 @@ class _FlagshipAppState extends State<FlagshipApp> {
         controller: _locale,
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,
-          // Keep the original theme untouched for the two full editions.
-          // Other scripts need a local fallback, including while offline.
+          // Keep the navigator and overlay themes stable through a language
+          // switch. A captured sheet can outlive the locale it was opened in.
+          // Keep Roboto first and supply only its missing glyphs locally.
           builder: (context, child) {
-            if (!LocaleScope.stringsOf(context).hasLandingPack) return child!;
             final theme = Theme.of(context);
             const fallback = ['TrillionGlobal'];
             return Theme(

@@ -177,7 +177,7 @@ class HomeProductCard extends StatelessWidget {
                                   horizontal: 18, vertical: 12),
                               tapTargetSize: MaterialTapTargetSize.padded,
                               shape: const StadiumBorder(),
-                              textStyle: TextStyle(
+                              textStyle: TextStyle(fontFamilyFallback: const ['TrillionGlobal'],
                                 fontSize: compact ? 14 : 15,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.1,
@@ -197,7 +197,7 @@ class HomeProductCard extends StatelessWidget {
                                 tapTargetSize: MaterialTapTargetSize.padded,
                                 side: BorderSide(color: gold, width: 1.2),
                                 shape: const StadiumBorder(),
-                                textStyle: TextStyle(
+                                textStyle: TextStyle(fontFamilyFallback: const ['TrillionGlobal'],
                                   fontSize: compact ? 13.5 : 14.5,
                                   fontWeight: FontWeight.w600,
                                 ),

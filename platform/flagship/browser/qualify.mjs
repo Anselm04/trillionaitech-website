@@ -188,7 +188,13 @@ async function qualifyViewport(browser, origin, viewport) {
     if (isLoopback(url, origin)) return route.continue();
     let key = url;
     try {
-      key = new URL(url).origin;
+      const parsed = new URL(url);
+      key = parsed.origin;
+      if (parsed.hostname === 'fonts.gstatic.com') {
+        // Only the public family identifier, never request parameters.
+        const family = /^\/s\/([a-z0-9-]+)\//i.exec(parsed.pathname)?.[1];
+        if (family) key += ' (font: ' + family + ')';
+      }
     } catch {
       /* keep the raw url as the key */
     }
