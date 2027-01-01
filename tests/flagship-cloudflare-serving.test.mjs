@@ -12,7 +12,6 @@ import { createFlagshipHandler } from '../platform/flagship/cloudflare/handler.m
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
-const LIVE_GUARD_FIXTURE = 'export default { fetch: () => new Response("legacy") };\n';
 
 const DOMAIN = 'trillionaitech.com';
 const CATALOGUE = [
@@ -415,16 +414,34 @@ test('refuses an invalid manifest, catalogue or subject list at construction', (
   assert.throws(make({ subjects: { subjects: SUBJECTS.subjects.filter((s) => s !== 'appforge') } }), /enquiry subject/);
 });
 
+const LEGACY_FIXTURE = [
+  '// Test fixture standing in for the privately supplied live guard.',
+  'const legacy = {',
+  '  async fetch() {',
+  "    return new Response('legacy', { status: 200, headers: { 'x-legacy': 'yes' } });",
+  '  },',
+  '};',
+  'export default legacy;',
+  '',
+].join('\n');
+
 test('assembles a Worker module from the real consultant source', async () => {
   const scratch = await mkdtemp(join(tmpdir(), 'flagship-serving-'));
   try {
     const manifestPath = join(scratch, 'manifest.json');
     await writeFile(manifestPath, JSON.stringify(MANIFEST), 'utf8');
-    const legacyPath = join(scratch, 'live-guard.mjs');
-    await writeFile(legacyPath, LIVE_GUARD_FIXTURE, 'utf8');
+    const legacyPath = join(scratch, 'legacy-fixture.mjs');
+    await writeFile(legacyPath, LEGACY_FIXTURE, 'utf8');
     const out = join(scratch, 'out');
     const script = join(repo, 'platform', 'flagship', 'cloudflare', 'assemble.mjs');
-    await run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', out], { cwd: repo });
+    const assemble = (destination) => run(
+      process.execPath,
+      [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', destination],
+      { cwd: repo },
+    );
+    await assemble(out);
+
+    assert.equal(await readFile(join(out, 'cloudflare', 'legacy.mjs'), 'utf8'), LEGACY_FIXTURE);
 
     const consultant = await readFile(join(out, 'cloudflare', 'consultant.mjs'), 'utf8');
     assert.ok(!consultant.includes('readFileSync'));
@@ -470,53 +487,53 @@ test('assembles a Worker module from the real consultant source', async () => {
     assert.equal(closed.status, 503);
 
     const second = join(scratch, 'out2');
-    await run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', second], { cwd: repo });
+    await assemble(second);
     for (const name of ['cloudflare/worker.mjs', 'cloudflare/consultant.mjs', 'assembly-manifest.json']) {
       assert.equal(await readFile(join(out, name), 'utf8'), await readFile(join(second, name), 'utf8'), name);
     }
 
-    await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', out], { cwd: repo }),
-      /existing destination/,
-    );
-    await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', join(repo, 'tmp-out')], { cwd: repo }),
-      /inside the source repository/,
-    );
+    await assert.rejects(assemble(out), /existing destination/);
+    await assert.rejects(assemble(join(repo, 'tmp-out')), /inside the source repository/);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
 });
 
-test('requires an explicit live guard and refuses the starter-only course gate', async () => {
-  const scratch = await mkdtemp(join(tmpdir(), 'flagship-serving-legacy-'));
+test('assembly requires an explicit --legacy guard and refuses the starter-only file', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'flagship-legacy-'));
   try {
     const manifestPath = join(scratch, 'manifest.json');
     await writeFile(manifestPath, JSON.stringify(MANIFEST), 'utf8');
     const script = join(repo, 'platform', 'flagship', 'cloudflare', 'assemble.mjs');
+    const runWith = (args) => run(process.execPath, [script, ...args], { cwd: repo });
 
     const missing = join(scratch, 'out-missing');
     await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--out', missing], { cwd: repo }),
-      /--legacy/,
+      runWith(['--manifest', manifestPath, '--out', missing]),
+      /a --legacy path is required/,
     );
-    await assert.rejects(lstat(missing), /ENOENT/);
+    await assert.rejects(lstat(missing), { code: 'ENOENT' });
+
+    const empty = join(scratch, 'out-empty');
+    await assert.rejects(
+      runWith(['--manifest', manifestPath, '--legacy', '--out', empty]),
+      /missing value for --legacy/,
+    );
+    await assert.rejects(lstat(empty), { code: 'ENOENT' });
 
     const starter = join(scratch, 'out-starter');
     await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--legacy',
-        join(repo, 'workers', 'course-gate.js'), '--out', starter], { cwd: repo }),
+      runWith(['--manifest', manifestPath, '--legacy', join(repo, 'workers', 'course-gate.js'), '--out', starter]),
       /starter-only/,
     );
-    await assert.rejects(lstat(starter), /ENOENT/);
+    await assert.rejects(lstat(starter), { code: 'ENOENT' });
 
     const absent = join(scratch, 'out-absent');
     await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--legacy',
-        join(scratch, 'no-such-guard.mjs'), '--out', absent], { cwd: repo }),
+      runWith(['--manifest', manifestPath, '--legacy', join(scratch, 'not-there.mjs'), '--out', absent]),
       /ENOENT/,
     );
-    await assert.rejects(lstat(absent), /ENOENT/);
+    await assert.rejects(lstat(absent), { code: 'ENOENT' });
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
