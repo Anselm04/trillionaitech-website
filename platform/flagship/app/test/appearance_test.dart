@@ -31,11 +31,11 @@ class _DeniedStore implements AppearanceStore {
 
 void main() {
   group('appearance preference', () {
-    test('dark is the default when nothing has been stored', () {
+    test('light is the default when nothing has been stored', () {
       final AppearanceController controller =
           AppearanceController(store: _MemoryStore());
-      expect(controller.load(), Appearance.dark);
-      expect(controller.isDark, isTrue);
+      expect(controller.load(), Appearance.light);
+      expect(controller.isDark, isFalse);
     });
 
     test('a chosen appearance round trips through the store', () {
@@ -43,12 +43,12 @@ void main() {
 
       final AppearanceController first = AppearanceController(store: store);
       first.load();
-      first.set(Appearance.light);
-      expect(store.value, 'light');
+      first.set(Appearance.dark);
+      expect(store.value, 'dark');
 
       final AppearanceController second = AppearanceController(store: store);
-      expect(second.load(), Appearance.light);
-      expect(second.isDark, isFalse);
+      expect(second.load(), Appearance.dark);
+      expect(second.isDark, isTrue);
     });
 
     test('toggling flips the appearance and persists each change', () {
@@ -57,15 +57,15 @@ void main() {
       controller.load();
 
       controller.toggle();
-      expect(controller.value, Appearance.light);
-      expect(store.value, 'light');
-
-      controller.toggle();
       expect(controller.value, Appearance.dark);
       expect(store.value, 'dark');
+
+      controller.toggle();
+      expect(controller.value, Appearance.light);
+      expect(store.value, 'light');
     });
 
-    test('a corrupt stored value falls back to dark', () {
+    test('a corrupt stored value falls back to light', () {
       for (final String raw in <String>[
         '',
         '   ',
@@ -76,23 +76,23 @@ void main() {
       ]) {
         final AppearanceController controller =
             AppearanceController(store: _MemoryStore(raw));
-        expect(controller.load(), Appearance.dark, reason: raw);
+        expect(controller.load(), Appearance.light, reason: raw);
       }
     });
 
     test('a stored value is matched without regard to case or padding', () {
       final AppearanceController controller =
-          AppearanceController(store: _MemoryStore('  Light '));
-      expect(controller.load(), Appearance.light);
+          AppearanceController(store: _MemoryStore('  Dark '));
+      expect(controller.load(), Appearance.dark);
     });
 
     test('denied storage still applies the choice for the session', () {
       final AppearanceController controller =
           AppearanceController(store: _DeniedStore());
 
-      expect(controller.load(), Appearance.dark);
+      expect(controller.load(), Appearance.light);
       expect(() => controller.toggle(), returnsNormally);
-      expect(controller.value, Appearance.light);
+      expect(controller.value, Appearance.dark);
     });
 
     test('choosing the appearance already in use writes nothing', () {
@@ -100,7 +100,7 @@ void main() {
       final AppearanceController controller = AppearanceController(store: store);
       controller.load();
 
-      controller.set(Appearance.dark);
+      controller.set(Appearance.light);
       expect(store.writes, 0);
     });
 
@@ -112,13 +112,13 @@ void main() {
       int notified = 0;
       controller.addListener(() => notified += 1);
 
-      controller.set(Appearance.dark);
+      controller.set(Appearance.light);
       expect(notified, 0);
 
-      controller.set(Appearance.light);
+      controller.set(Appearance.dark);
       expect(notified, 1);
 
-      controller.set(Appearance.light);
+      controller.set(Appearance.dark);
       expect(notified, 1);
     });
 
