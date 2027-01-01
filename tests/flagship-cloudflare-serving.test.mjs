@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +12,7 @@ import { createFlagshipHandler } from '../platform/flagship/cloudflare/handler.m
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..');
+const LIVE_GUARD_FIXTURE = 'export default { fetch: () => new Response("legacy") };\n';
 
 const DOMAIN = 'trillionaitech.com';
 const CATALOGUE = [
@@ -419,9 +420,11 @@ test('assembles a Worker module from the real consultant source', async () => {
   try {
     const manifestPath = join(scratch, 'manifest.json');
     await writeFile(manifestPath, JSON.stringify(MANIFEST), 'utf8');
+    const legacyPath = join(scratch, 'live-guard.mjs');
+    await writeFile(legacyPath, LIVE_GUARD_FIXTURE, 'utf8');
     const out = join(scratch, 'out');
     const script = join(repo, 'platform', 'flagship', 'cloudflare', 'assemble.mjs');
-    await run(process.execPath, [script, '--manifest', manifestPath, '--out', out], { cwd: repo });
+    await run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', out], { cwd: repo });
 
     const consultant = await readFile(join(out, 'cloudflare', 'consultant.mjs'), 'utf8');
     assert.ok(!consultant.includes('readFileSync'));
@@ -467,19 +470,53 @@ test('assembles a Worker module from the real consultant source', async () => {
     assert.equal(closed.status, 503);
 
     const second = join(scratch, 'out2');
-    await run(process.execPath, [script, '--manifest', manifestPath, '--out', second], { cwd: repo });
+    await run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', second], { cwd: repo });
     for (const name of ['cloudflare/worker.mjs', 'cloudflare/consultant.mjs', 'assembly-manifest.json']) {
       assert.equal(await readFile(join(out, name), 'utf8'), await readFile(join(second, name), 'utf8'), name);
     }
 
     await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--out', out], { cwd: repo }),
+      run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', out], { cwd: repo }),
       /existing destination/,
     );
     await assert.rejects(
-      run(process.execPath, [script, '--manifest', manifestPath, '--out', join(repo, 'tmp-out')], { cwd: repo }),
+      run(process.execPath, [script, '--manifest', manifestPath, '--legacy', legacyPath, '--out', join(repo, 'tmp-out')], { cwd: repo }),
       /inside the source repository/,
     );
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test('requires an explicit live guard and refuses the starter-only course gate', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'flagship-serving-legacy-'));
+  try {
+    const manifestPath = join(scratch, 'manifest.json');
+    await writeFile(manifestPath, JSON.stringify(MANIFEST), 'utf8');
+    const script = join(repo, 'platform', 'flagship', 'cloudflare', 'assemble.mjs');
+
+    const missing = join(scratch, 'out-missing');
+    await assert.rejects(
+      run(process.execPath, [script, '--manifest', manifestPath, '--out', missing], { cwd: repo }),
+      /--legacy/,
+    );
+    await assert.rejects(lstat(missing), /ENOENT/);
+
+    const starter = join(scratch, 'out-starter');
+    await assert.rejects(
+      run(process.execPath, [script, '--manifest', manifestPath, '--legacy',
+        join(repo, 'workers', 'course-gate.js'), '--out', starter], { cwd: repo }),
+      /starter-only/,
+    );
+    await assert.rejects(lstat(starter), /ENOENT/);
+
+    const absent = join(scratch, 'out-absent');
+    await assert.rejects(
+      run(process.execPath, [script, '--manifest', manifestPath, '--legacy',
+        join(scratch, 'no-such-guard.mjs'), '--out', absent], { cwd: repo }),
+      /ENOENT/,
+    );
+    await assert.rejects(lstat(absent), /ENOENT/);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
