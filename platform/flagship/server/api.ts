@@ -88,7 +88,19 @@ const publicPages = new Set([
     .map(slug => '/services/' + slug)
 ]);
 
-export function website(store?:Store, origin?:string, webRoot?:string, calendar?:ConsultationCalendar, mailRoot?:string, planner?:Planner) {
+// A trusted server composition root must inject both functions. Never infer a
+// customer from request fields or trust the presence of a browser return URL.
+export type TestCheckout = {
+  authenticate: (req: IncomingMessage) => Promise<string | null>;
+  start: (input: unknown, accountId:string) => Promise<
+    {status:200; body:{url:string; testMode:true}} |
+    {status:400|401|409|429|502|503; body:{error:string}}>
+};
+
+export function website(store?:Store, origin?:string, webRoot?:string, calendar?:ConsultationCalendar, mailRoot?:string, planner?:Planner, testCheckout?:TestCheckout) {
+  const checkoutLimits = new Map<string, number>();
+  let checkoutReset = Date.now() + 60000;
+  let checkoutActive = 0;
   // Separate from enquiry rate limits. An agent reply has no authority to
   // reserve a slot, opt in to marketing, or trigger an external workflow.
   const usage=new Map<string,{chat:number,book:number}>();
@@ -128,6 +140,41 @@ export function website(store?:Store, origin?:string, webRoot?:string, calendar?
         return;
       }
       return serve(webRoot,req.url,res,req.headers);
+    }
+    if (req.url === '/api/v1/checkout/sessions') {
+      if (req.method !== 'POST') return send(405, {error:'post_only'});
+      if (!testCheckout || !origin) return send(503, {error:'checkout_closed'});
+      if (req.headers.origin !== origin ||
+          (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
+        return send(403, {error:'origin'});
+      }
+      if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+        return send(415, {error:'json_required'});
+      }
+      if (checkoutActive >= 8) return send(429, {error:'busy'});
+      checkoutActive++;
+      try {
+        const account = await testCheckout.authenticate(req);
+        if (!account || !uuid.test(account)) return send(401, {error:'account_required'});
+        const key = account.toLowerCase();
+        if (Date.now() >= checkoutReset) {
+          checkoutLimits.clear();
+          checkoutReset = Date.now() + 60000;
+        }
+        const used = checkoutLimits.get(key) ?? 0;
+        if (used >= 8 || (!used && checkoutLimits.size >= 1024)) return send(429, {error:'busy'});
+        checkoutLimits.set(key, used + 1);
+        let fields;
+        try { fields = await readFields(req); }
+        catch (e) { return send(e instanceof RangeError ? 413 : 400, {error:'invalid_checkout'}); }
+        if (!fields) return send(400, {error:'invalid_checkout'});
+        const result = await testCheckout.start(fields, key);
+        return send(result.status, result.body);
+      } catch {
+        return send(503, {error:'checkout_unavailable'});
+      } finally {
+        checkoutActive--;
+      }
     }
     if(req.url?.startsWith('/api/v1/consultation/')){
       const action=req.url.slice('/api/v1/consultation/'.length);

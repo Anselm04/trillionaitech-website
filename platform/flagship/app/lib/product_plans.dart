@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'test_checkout.dart';
 import 'contact_email.dart' show PublicEnquiry;
 import 'i18n/locale_scope.dart';
 
@@ -758,12 +759,18 @@ class _TierCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(tier.allowance(spanish)),
                     const SizedBox(height: 12),
-                    Text(spanish ? 'Los pagos aún no están abiertos. Puede consultar este plan por correo. No se ha hecho ningún cargo.'
+                    if (sandboxCheckout && testPlanAllowed(slug, tier.name))
+                      Text(spanish ? 'Prueba de Stripe. No se realiza ningún cargo real.'
+                          : 'Stripe test checkout. No real charge or subscription.')
+                    else Text(spanish ? 'Los pagos aún no están abiertos. Puede consultar este plan por correo. No se ha hecho ningún cargo.'
                         : 'Payments are not open yet. You can ask us about this plan by email. No charge has been made.'),
                   ]),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(context), child: Text(spanish ? 'Volver' : 'Back')),
-                  FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) =>
+                  if (sandboxCheckout && testPlanAllowed(slug, tier.name))
+                    TestCheckoutButton(slug: slug, tier: tier.name, spanish: spanish)
+                  else
+                    FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) =>
                       PublicEnquiry(topic: '${product.name} · ${tier.name}')),
                     child: Text(spanish ? 'Consultar este plan' : 'Ask about this plan')),
                 ],
