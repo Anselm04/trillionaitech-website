@@ -39,7 +39,7 @@ import {
 } from './support.mjs';
 
 /** The intake server the supervisor starts. Never opened by this script. */
-const ORIGIN = (process.env.FLAGSHIP_ORIGIN ?? 'http://127.0.0.1:8787').replace(/\/+$/, '');
+const ORIGIN = 'http://127.0.0.1:8787';
 const ENDPOINT = `${ORIGIN}/api/v1/enquiries`;
 
 const PRODUCT = 'appforge';
@@ -54,11 +54,6 @@ const RUN_BUDGET = 300_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/**
- * A font fallback is not a data leak; anything else leaving the origin is.
- * Everything else is aborted before dispatch and asserted absent.
- */
-const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 
 let passed = 0;
 
@@ -241,6 +236,7 @@ async function main() {
 
   await step('preflight: the intake server is accepting enquiries', async () => {
     const response = await fetch(`${ORIGIN}/api/v1/catalogue`, {
+      redirect: 'error',
       headers: { accept: 'application/json' },
     });
     assertEqual(response.status, 200, 'catalogue status');
@@ -402,13 +398,7 @@ async function main() {
     });
 
     await step('the run made no external request', async () => {
-      const external = blocked.filter((url) => {
-        try {
-          return !FONT_HOSTS.has(new URL(url).host);
-        } catch {
-          return true;
-        }
-      });
+      const external = blocked;
       assertEqual(external.length, 0, `external requests: ${external.join(' | ')}`);
     });
 

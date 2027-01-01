@@ -62,6 +62,52 @@ jobs:
             }
           }
           JS
+      - name: Verify Flutter enquiry through the local API and disposable PostgreSQL
+        working-directory: platform/flagship
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          npm ci --prefix server --ignore-scripts --no-audit --no-fund
+          export CHROME_PATH="$(command -v google-chrome)"
+          export FLAGSHIP_TEST_PASSWORD="$(openssl rand -hex 24)"
+          export FLAGSHIP_LOCAL_INTAKE=yes FLAGSHIP_ORIGIN=http://127.0.0.1:8787
+          db=$(docker run -d --rm -p 127.0.0.1:5432:5432 -e POSTGRES_DB=flagship_test \
+            -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine)
+          cleanup() {
+            if [[ -n "${api_pid:-}" ]]; then kill "$api_pid" || true; fi
+            docker stop -t 3 "$db" >/dev/null || true
+          }
+          trap cleanup EXIT
+          for i in {1..40}; do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d flagship_test >/dev/null; then break; fi
+            sleep 1
+          done
+          sql() {
+            docker exec -i "$db" psql -XAtq -v ON_ERROR_STOP=1 -U postgres -d flagship_test "$@"
+          }
+          sql <<SQL
+          CREATE ROLE flagship_owner NOLOGIN;
+          CREATE ROLE flagship_intake LOGIN PASSWORD '$FLAGSHIP_TEST_PASSWORD';
+          GRANT CREATE ON DATABASE flagship_test TO flagship_owner;
+          SQL
+          { echo 'SET ROLE flagship_owner;'; cat server/schema.sql; } | sql
+          sql <<'SQL'
+          GRANT USAGE ON SCHEMA flagship TO flagship_intake;
+          GRANT EXECUTE ON FUNCTION flagship.accept_lead(uuid,text,text,text,boolean,boolean) TO flagship_intake;
+          SQL
+          node server/main.ts &
+          api_pid=$!
+          curl -fsS --retry-connrefused --retry 5 --retry-delay 1 "$FLAGSHIP_ORIGIN/api/v1/catalogue" | grep -q '"acceptingEnquiries":true'
+          node browser/enquiry.mjs | tee "$RUNNER_TEMP/enquiry.log"
+          receipt=$(sql -c 'SELECT receipt FROM flagship.enquiries')
+          grep -Fxq "Recorded receipt $receipt" "$RUNNER_TEMP/enquiry.log"
+          test "$(sql -c 'SELECT count(*) FROM flagship.enquiries')" = 1
+          test "$(sql -c 'SELECT count(*) FROM flagship.outbox')" = 1
+          test "$(sql -c "SELECT count(*) FROM flagship.enquiries e JOIN flagship.outbox o USING(receipt)
+            WHERE e.email='qa@example.invalid' AND e.product='appforge'
+              AND e.brief='Automated local enquiry qualification'
+              AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
+          echo 'PASS: one consented test enquiry, one pending outbox item, no delivery attempts'
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
