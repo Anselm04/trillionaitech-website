@@ -11,6 +11,10 @@ dev_dependencies:
     sdk: flutter
 flutter:
   uses-material-design: true
+  fonts:
+    - family: TrillionGlobal
+      fonts:
+        - asset: assets/fonts/TrillionGlobal-Regular.ttf
   assets:
     - assets/cards/
     - assets/brand/

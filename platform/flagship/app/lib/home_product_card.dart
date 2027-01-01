@@ -84,10 +84,12 @@ class HomeProductCard extends StatelessWidget {
       _planned ? 'planned' : 'inDevelopment',
       _planned ? 'Planned' : 'In development',
     );
-    final String viewLabel = s.isTranslated ? 'Ver $name' : 'View $name';
+    final String viewLabel = s.hasLandingPack
+        ? "${s.action('readMore', 'View')} · $name"
+        : s.isTranslated ? 'Ver $name' : 'View $name';
     final String interestLabel =
         s.action('registerInterest', 'Register interest');
-    final String copy = s.product(slug)?.tagline ?? tagline;
+    final String copy = s.local('card.$slug', s.product(slug)?.tagline ?? tagline);
 
     return Semantics(
       container: true,
@@ -175,7 +177,7 @@ class HomeProductCard extends StatelessWidget {
                                   horizontal: 18, vertical: 12),
                               tapTargetSize: MaterialTapTargetSize.padded,
                               shape: const StadiumBorder(),
-                              textStyle: TextStyle(
+                              textStyle: TextStyle(fontFamilyFallback: const ['TrillionGlobal'],
                                 fontSize: compact ? 14 : 15,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.1,
@@ -195,7 +197,7 @@ class HomeProductCard extends StatelessWidget {
                                 tapTargetSize: MaterialTapTargetSize.padded,
                                 side: BorderSide(color: gold, width: 1.2),
                                 shape: const StadiumBorder(),
-                                textStyle: TextStyle(
+                                textStyle: TextStyle(fontFamilyFallback: const ['TrillionGlobal'],
                                   fontSize: compact ? 13.5 : 14.5,
                                   fontWeight: FontWeight.w600,
                                 ),

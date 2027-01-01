@@ -48,6 +48,15 @@ void main() {
     }
   });
 
+  test('sign-in and duplicate orders never open checkout or report a new charge', () async {
+    for (final entry in {401: PlanBlock.signedOut, 409: PlanBlock.existingOrder}.entries) {
+      final client = MockClient((_) async => http.Response('{}', entry.key));
+      addTearDown(client.close);
+      await expectLater(planPaymentUrl(client, api, 'marketing', 'Starter', id),
+          throwsA(equals(entry.value)));
+    }
+  });
+
   test('closed, unverified and mismatched sessions cannot open checkout', () async {
     final closed = MockClient((_) async => http.Response('{}', 503));
     addTearDown(closed.close);
