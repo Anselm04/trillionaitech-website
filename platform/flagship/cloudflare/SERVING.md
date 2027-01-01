@@ -3,7 +3,8 @@
 `handler.mjs` is the Worker-compatible request handler for the flagship
 release. It wraps the existing live Worker handler — passed in unchanged — and
 answers only the selected apex routes of the flagship. `assemble.mjs` builds
-the Worker module from the repository sources.
+the Worker module from the repository sources and the privately supplied live
+guard.
 
 Nothing here deploys, registers a route, changes DNS or activates a binding.
 
@@ -17,7 +18,7 @@ export default createFlagshipHandler({ legacy, manifest, catalogue, subjects, co
 
 | Option | Shape | Notes |
 |---|---|---|
-| `legacy` | `{ fetch(request, env, ctx) }` | The existing live handler. Called with the exact `Request`, `env` and `ctx` it would have received. |
+| `legacy` | `{ fetch(request, env, ctx) }` | The current live guard, supplied privately by the operator at assembly time with `--legacy` and never committed here. Called with the exact `Request`, `env` and `ctx` it would have received. |
 | `manifest` | release manifest object | `domain` must be `trillionaitech.com`; `routes.files` is the allowlist; `routes.reserved` must include `/index.html`; `routes.modules` must be the two browser modules. |
 | `catalogue` | the nine catalogue rows | Validated: nine unique slugs, known stage, non-empty name and tagline. |
 | `subjects` | `enquiry-subjects.json` (or its `subjects` array) | Validated: every catalogue slug present, `not-sure` present. |
@@ -63,8 +64,16 @@ messages per client per minute, 8 in flight, 4096 tracked clients.
 ```bash
 node platform/flagship/cloudflare/assemble.mjs \
   --manifest <path to the release manifest> \
+  --legacy <path to the current live guard, supplied privately> \
   --out <fresh directory outside the repository>
 ```
+
+`--legacy` is mandatory and has no default. The current live guard is provided
+privately by the operator at assembly time and is copied into the output as
+`cloudflare/legacy.mjs`; it is never committed to this repository. The
+repository's `workers/course-gate.js` is starter-only — it would break other
+purchases — so the script refuses that path. A missing `--legacy`, a missing
+value or a missing file fails before any output directory is created.
 
 The output is deterministic — the same inputs produce byte-identical files:
 
@@ -73,7 +82,7 @@ The output is deterministic — the same inputs produce byte-identical files:
 <out>/cloudflare/handler.mjs       copy of handler.mjs
 <out>/cloudflare/consultant.mjs    server/consultant.ts, types stripped,
                                    catalogue inlined (no fs, no readFileSync)
-<out>/cloudflare/legacy.mjs        copy of workers/course-gate.js
+<out>/cloudflare/legacy.mjs        copy of the live guard passed with --legacy
 <out>/browser/domain-plan.mjs      the routing plan the handler imports
 <out>/release-manifest.json        the manifest that was injected
 <out>/assembly-manifest.json       path, size and SHA-256 of each file
@@ -82,7 +91,7 @@ The output is deterministic — the same inputs produce byte-identical files:
 The consultant module is produced with `node:module` `stripTypeScriptTypes`
 and the two filesystem anchors are replaced exactly once each; the script
 fails if either anchor is missing or duplicated, or if the stripped module
-still mentions `node:fs` or `readFileSync`. The live handler is copied at
+still mentions `node:fs` or `readFileSync`. The live guard is copied at
 assembly time and is never committed here, so no guard, binding or secret is
 duplicated in Git.
 
@@ -90,12 +99,18 @@ The destination must be a fresh directory outside the repository.
 
 ## Bindings
 
-The assembled Worker needs one binding:
+The Worker inherits the four bindings the existing live handler already uses.
+They stay configured on the deployed Worker and are deliberately not listed or
+duplicated in this repository. The flagship adds one binding:
 
 - `FLAGSHIP_ASSETS` — the static assets of the release package, with
-  `html_handling: "none"` and no SPA fallback. The compiled Flutter web output
-  is mounted at the root with `index.html` renamed to `flagship-home.html`,
-  and `domain-plan.mjs` and `storefront-entry.mjs` sit at the root.
+  `run_worker_first: true` (Worker-first: every request reaches the Worker
+  before assets are considered), `html_handling: "none"` and no SPA fallback
+  (`not_found_handling: "none"`). The compiled Flutter web output is mounted at
+  the root with `index.html` renamed to `flagship-home.html`, and
+  `domain-plan.mjs` and `storefront-entry.mjs` sit at the root. The two browser
+  modules must be served with a JavaScript MIME type (`text/javascript`); the
+  handler passes the binding's `content-type` through unchanged.
 
 When `FLAGSHIP_ASSETS` is absent or its `fetch` fails, `/` and the allowlisted
 files answer `503 assets_unavailable` (or `503 unavailable` when the binding
@@ -111,12 +126,21 @@ node --test tests/flagship-cloudflare-serving.test.mjs
 Covers the homepage, the allowlist, the legacy hand-off (same `Request`, `env`
 and `ctx`), the published-page redirects, unknown API rejection, the catalogue
 and its ETag, the closed intake/slots/booking routes, chat validation and
-limits, missing and failing bindings, invalid construction input, and the
-assembly of a Worker module from the real consultant source.
+limits, missing and failing bindings, invalid construction input, the assembly
+of a Worker module from the real consultant source with an explicit test
+fixture passed as `--legacy`, and the refusal of a missing `--legacy` or the
+starter-only `workers/course-gate.js`.
+
+## Rollback
+
+The existing handler stays the default for every path not listed above, so a
+cutover is reversible without touching routes: restore the previous Worker
+version (Cloudflare deployments → rollback). Do not remove the route — removing
+it would send apex traffic back to the old shop homepage instead of the
+previous Worker version.
 
 ## Not done here
 
 No deployment, no Worker route, no DNS change, no binding activation and no
-wrangler configuration change. The existing handler stays the default for every
-path not listed above, so a cutover is reversible by removing the flagship
-route.
+wrangler configuration change. The live guard is supplied privately at assembly
+time and is never stored in this repository.

@@ -9,17 +9,17 @@
  *   <out>/cloudflare/handler.mjs      copy of cloudflare/handler.mjs
  *   <out>/cloudflare/consultant.mjs   server/consultant.ts, types stripped,
  *                                     catalogue inlined (no fs, no readFileSync)
- *   <out>/cloudflare/legacy.mjs       copy of the existing live handler
+ *   <out>/cloudflare/legacy.mjs       copy of the live guard passed with --legacy
  *   <out>/browser/domain-plan.mjs     the routing plan the handler imports
  *   <out>/release-manifest.json       the manifest that was injected
  *
- * The live handler is copied at assembly time and never committed here, so no
- * guard, binding or secret is duplicated in Git. Nothing is uploaded, deployed
- * or activated by this script.
+ * The live guard is supplied privately by the operator at assembly time with
+ * --legacy and is never committed here, so no guard, binding or secret is
+ * duplicated in Git. The repository's workers/course-gate.js is starter-only
+ * and is refused. Nothing is uploaded, deployed or activated by this script.
  *
  * Usage:
- *   node platform/flagship/cloudflare/assemble.mjs --manifest <file> --out <dir>
- *        [--legacy <file>]   (default: ../../workers/course-gate.js)
+ *   node platform/flagship/cloudflare/assemble.mjs --manifest <file> --legacy <file> --out <dir>
  */
 
 import { stripTypeScriptTypes } from 'node:module';
@@ -80,6 +80,14 @@ function replaceExactlyOnce(source, needle, replacement, label) {
 export async function assembleWorker({ manifestPath, out, legacyPath } = {}) {
   if (!manifestPath) throw new Error('a --manifest path is required');
   if (!out) throw new Error('a --out directory is required');
+  if (!legacyPath) throw new Error('a --legacy path is required: pass the current live guard');
+
+  const legacyFile = resolve(legacyPath);
+  if (legacyFile === join(repo, 'workers', 'course-gate.js')) {
+    throw new Error(
+      'refusing the starter-only workers/course-gate.js; pass the current live guard with --legacy',
+    );
+  }
 
   const manifestText = await readSource(resolve(manifestPath));
   const manifest = JSON.parse(manifestText);
@@ -98,7 +106,7 @@ export async function assembleWorker({ manifestPath, out, legacyPath } = {}) {
 
   const handlerText = await readSource(join(here, 'handler.mjs'));
   const planText = await readSource(join(flagship, 'browser', 'domain-plan.mjs'));
-  const legacySource = await readSource(resolve(legacyPath ?? join(repo, 'workers', 'course-gate.js')));
+  const legacySource = await readSource(legacyFile);
 
   const consultantSource = await readSource(join(flagship, 'server', 'consultant.ts'));
   let patched = replaceExactlyOnce(consultantSource, FS_IMPORT, '', 'consultant fs import');
