@@ -349,7 +349,7 @@ async function controlPresent(page, name) {
         const text = (node.textContent ?? '').trim();
         return label === args.name || title === args.name || text === args.name;
       }),
-    name,
+    { name },
   );
 }
 
