@@ -135,8 +135,14 @@ const predict=train(training);
 
 // A booking can be the feature being commissioned. Determine who is
 // scheduling before allowing a word like "appointment" to open the calendar.
-function bookingProject(text:string):string|undefined {
-  const booking=text.search(/\b(book(?:ings?)?|schedul(?:e|ing)|appointments?|reservations?|reserv(?:as?|ar)|citas?|agendar|turnos?)\b/);
+// A declined appointment ("no quiero una cita", "please don't schedule a
+// meeting") is not a request to meet. It is removed before any index is taken,
+// so a refusal plus a website or app for the visitor's own clients stays a
+// build project rather than an appointment change.
+const declinedAppointment=/\b(?:no quiero|no deseo|no necesito|mejor no|please dont|dont|do not|does not|not|never|without|sin|no)\b[^.,;]{0,30}\b(?:citas?|consultas?|reuniones?|reunion|llamadas?|appointments?|consultations?|meetings?|calls?|bookings?|reservas?)\b/g;
+function bookingProject(raw:string):string|undefined {
+  const text=raw.replace(declinedAppointment,' ');
+  const booking=text.search(/\b(book(?:ings?)?|schedul(?:e|ing)|appointments?|reservations?|reserv\w*|citas?|agendar|turnos?)\b/);
   if (booking<0) return;
   const customers=text.search(/\b(clients?|customers?|patients?|users?|visitors?|clientes?|pacientes?|usuarios?|visitantes?)\b/);
   const automation=text.search(/\b(automate|automation|automatizar|automatizacion)\b/);
@@ -199,6 +205,8 @@ export function consult({message,locale,context}:Question):Answer {
     (slug==='appforge' && /\bapp forge\b/.test(text)) ||
     (slug==='trillionengine' && /\btrillion engine\b/.test(text)) ||
     (slug==='trillionos-security' && /\btrillion os security\b/.test(text)) ||
+    ((slug==='marketing' || slug==='audit') &&
+      new RegExp('^(?:(?:how much is|cuanto cuesta|price of|precio de|plans for|planes de) '+slug+'|'+slug+' (?:pricing|plans|precios|planes))$').test(text)) ||
     (slug!=='marketing' && slug!=='audit' && (' '+text+' ').includes(' '+normalise(slug)+' ')));
   const negative=/\b(no|not|never|dont|didnt|wont|cannot|cant|avoid|without|cancel|cancelar|cancela|sin|nunca|tampoco)\b/.test(text);
   // Previous digital purchases have separate support. A new website that
@@ -242,8 +250,13 @@ export function consult({message,locale,context}:Question):Answer {
   const requesting=/\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(text);
   // This chat cannot inspect or modify an existing booking. A second
   // booking prompt would be misleading for a status or cancellation request.
+  // A refusal of an appointment ("no quiero una cita") is not a booking to
+  // check, so the negative clause reads the text with those refusals removed.
+  const declinedText=text.replace(declinedAppointment,' ');
+  const declinedAppointmentMention=/\b(appointments?|consultations?|bookings?|reservations?|calls?|meetings?|citas?|consultas?|reservas?|reuniones|reunion|llamadas?)\b/.test(declinedText) ||
+    /\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(declinedText);
   const needsCheck=pastRequest || ((appointment || followUp) && (existing || statusQuestion || held)) ||
-    (personal && !requesting) || (negative && (appointment || requesting));
+    (personal && !requesting) || (negative && declinedAppointmentMention);
   if ((personal && existing) || (!project && needsCheck)) {
     return answer('human','This chat cannot confirm, change or cancel appointments. Email '+email+' to check with the team.',
       'Este chat no puede confirmar, cambiar ni cancelar citas. Escribe a '+email+' para consultar al equipo.', 'human');
@@ -279,21 +292,25 @@ export function consult({message,locale,context}:Question):Answer {
   // A new named service takes precedence over the previous catalogue topic.
   const topic=pricing ? predict(text.replace(/^no (?:thanks|thank you|gracias) /,'')
     .replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
-  const service=project ?? communication ?? feature ?? (Object.hasOwn(services,topic) ? topic : undefined);
+  const declinedProject=declinedText!==text ? channel : undefined;
+  const service=project ?? communication ?? feature ?? declinedProject ?? (Object.hasOwn(services,topic) ? topic : undefined);
   const useProductContext=!service && !appointment;
+  const planGuide='Plans and pricing — select a product’s price tag to compare monthly USD plans. AppForge and Marketing show reference prices. The other seven show indicative estimates.';
+  const planes='Planes y precios — selecciona el precio de un producto para comparar los planes mensuales en USD. AppForge y Marketing muestran precios de referencia. Los otros siete muestran estimaciones orientativas.';
   if (pricing && !product && useProductContext && context==='products') {
-    return answer('products','None of the nine products is for sale. No product prices are published. Email '+email+' to register interest.',
-      'Ninguno de los nueve productos está a la venta. No se han publicado precios. Escribe a '+email+' para mostrar tu interés.');
+    return answer('products','None of the nine products is for sale. '+planGuide+' Email '+email+' to register interest.',
+      'Ninguno de los nueve productos está a la venta. '+planes+' Escribe a '+email+' para mostrar tu interés.');
   }
   const item=product ?? (useProductContext && (pricing || intent==='availability' || intent==='next')
     ? catalogue.find(([slug])=>slug===context) : undefined);
   if (item) {
     const [slug,name,summary,stage]=item;
     const planned=stage==='planned';
+    const reference=slug==='appforge' || slug==='marketing';
     return answer(slug,name+' is '+(planned?'planned':'in development')+'. '+summary+
-      ' It is not for sale. No launch date or price is published. To register interest, email '+email+'.',
+      ' It is not for sale. No launch date is published. Plans and pricing — select the price tag to see monthly USD '+(reference?'reference prices':'indicative estimates')+', included features and limits. For details, email '+email+'.',
       name+(planned?' está en fase de planificación. ':' está en desarrollo. ')+descriptions[slug]+
-      ' No está a la venta. No hay fecha de lanzamiento ni precio publicados. Para mostrar tu interés, escribe a '+email+'.');
+      ' No está a la venta. No hay fecha de lanzamiento publicada. Planes y precios — selecciona el precio para ver '+(reference?'los precios de referencia':'las estimaciones orientativas')+' en USD al mes, las funciones y los límites. Escribe a '+email+'.');
   }
   if (project && !pricing) {
     return answer(project,
@@ -303,13 +320,13 @@ export function consult({message,locale,context}:Question):Answer {
   const subject=service ?? prior;
   if (pricing || (intent==='next' && subject)) {
     const details=subject ? services[subject][es?2:1]+' ' : '';
-    return answer(subject ?? 'price',details+'Costs depend on scope. Email '+email+' with a short brief to request a written estimate.',
-      details+'El coste depende del alcance. Envía una breve descripción a '+email+' para pedir un presupuesto por escrito.');
+    return answer(subject ?? 'price',details+(subject?'':planGuide+' None of the nine products is for sale. For custom projects, please send a brief. ')+'Costs depend on scope. Email '+email+' with a short brief to request a written estimate.',
+      details+(subject?'':planes+' Ninguno de los nueve productos está a la venta. Para proyectos a medida, cuéntanos tu idea. ')+'El coste depende del alcance. Envía una breve descripción a '+email+' para pedir un presupuesto por escrito.');
   }
   if (service) return answer(service,services[service][1],services[service][2]);
   if (intent==='availability' || intent==='products' || (context==='products' && intent==='next')) {
-    return answer(intent,'None of the nine products is for sale. Seven are in development and two are planned. Ask about one by name for its purpose and stage.',
-      'Ninguno de los nueve productos está a la venta. Siete están en desarrollo y dos están previstos. Pregunta por uno por su nombre para conocer su función y estado.');
+    return answer(intent,'None of the nine products is for sale. Seven are in development and two are planned. '+planGuide,
+      'Ninguno de los nueve productos está a la venta. Siete están en desarrollo y dos están previstos. '+planes);
   }
   if (intent==='greeting' || intent==='services' || intent==='next') {
     return answer(intent,'I can help with websites, mobile apps, custom software, games, automation, marketing and security reviews. What would you like to achieve?',

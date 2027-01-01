@@ -326,7 +326,7 @@ test('all nine named products preserve real stages, including Spanish follow-ups
     assert.match(follow.reply,stage==='planned' ? /planificación/ : /en desarrollo/);
     assert.match(follow.reply,/No está a la venta/);
     assert.doesNotMatch(follow.reply,/undefined/);
-    assert.match(ask('Is it available now?', 'en',slug).reply,/No launch date or price/);
+    assert.match(ask('Is it available now?', 'en',slug).reply,/No launch date is published/);
   }
   assert.match(ask('Are these products available today?').reply,/None of the nine products/);
 });
@@ -450,4 +450,19 @@ test('a person or a meeting can be requested about software whose name also cont
       assert.equal(ask(message,'en',context).action,'book',message);
     }
   }
+});
+
+test('each product has an honest USD plan comparison without a payment promise', () => {
+  const catalogue:string[][] = JSON.parse(readFileSync(new URL('../catalogue.json',import.meta.url),'utf8'));
+  for (const [slug,name] of catalogue) {
+    for (const [locale, message] of [['en','How much is '+name+'?'], ['es','¿Cuánto cuesta '+name+'?']] as const) {
+      const reply = ask(message,locale);
+      assert.equal(reply.context,slug,message);
+      assert.match(reply.reply,/USD/);
+      assert.match(reply.reply,locale==='en' ? /not for sale/i : /No está a la venta/i);
+      assert.equal(reply.action,'none');
+      assert.doesNotMatch(reply.reply,/no product prices|no se han publicado precios|buy\.stripe|checkout\.stripe/i);
+    }
+  }
+  assert.equal(ask('How much does a security audit cost?').context,'security-review');
 });
