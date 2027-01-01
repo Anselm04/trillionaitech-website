@@ -200,12 +200,18 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    testWidgets('the language sheet offers English only', (tester) async {
+    testWidgets('the language sheet offers every published language',
+        (tester) async {
       await tester.pumpWidget(const MaterialApp(
         home: Scaffold(body: SiteLanguageSheet()),
       ));
+      // The picker reads the same registry the lookup layer uses, so it can
+      // never offer a language the site cannot render.
       expect(find.byKey(const ValueKey<String>('language-en')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('language-es')), findsOneWidget);
       expect(find.text('English'), findsOneWidget);
+      expect(find.text('Español'), findsOneWidget);
+      expect(find.text('Spanish'), findsOneWidget);
     });
   });
 }

@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+
+import 'i18n/locale_scope.dart';
+import 'i18n/strings.dart';
 import 'package:http/http.dart' as http;
 import 'appearance.dart';
 import 'hero.dart';
@@ -34,11 +37,14 @@ class FlagshipApp extends StatefulWidget {
 }
 
 class _FlagshipAppState extends State<FlagshipApp> {
+  final _locale = LocaleController();
+
   final AppearanceController _appearance = AppearanceController();
 
   @override
   void initState() {
     super.initState();
+    _locale.restore();
     _appearance.load();
     _appearance.addListener(_onAppearanceChanged);
   }
@@ -66,6 +72,7 @@ class _FlagshipAppState extends State<FlagshipApp> {
   @override
   void dispose() {
     _appearance.removeListener(_onAppearanceChanged);
+    _locale.dispose();
     _appearance.dispose();
     _router.dispose();
     super.dispose();
@@ -95,12 +102,12 @@ class _FlagshipAppState extends State<FlagshipApp> {
         context: context,
         builder: (dialog) => AlertDialog(
           title: Text(name),
-          content: const Text(
+          content: Text(LocaleScope.stringsOf(dialog).isTranslated ? 'Las consultas no están disponibles en esta vista previa. No se recopilarán datos. Explore los productos en desarrollo.' :
               'Enquiries are not available on this preview. No information will be collected. Explore the products to learn what is in development.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(dialog),
-                child: const Text('Close'))
+                child: Text(LocaleScope.stringsOf(dialog).action('close', 'Close')))
           ],
         ),
       );
@@ -108,8 +115,10 @@ class _FlagshipAppState extends State<FlagshipApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-        debugShowCheckedModeBanner: false,
+  Widget build(BuildContext context) => LocaleScope(
+        controller: _locale,
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
         theme: ThemeData.light().copyWith(
             colorScheme: const ColorScheme.light(primary: Color(0xff72500f)),
             scaffoldBackgroundColor: const Color(0xfff7f4ed)),
@@ -117,8 +126,9 @@ class _FlagshipAppState extends State<FlagshipApp> {
             colorScheme: const ColorScheme.dark(primary: Color(0xffedbc57)),
             scaffoldBackgroundColor: const Color(0xff061121)),
         themeMode: _appearance.isDark ? ThemeMode.dark : ThemeMode.light,
-        routerDelegate: _router,
-        routeInformationParser: const PathInformationParser(),
+          routerDelegate: _router,
+          routeInformationParser: const PathInformationParser(),
+        ),
       );
 }
 
@@ -188,13 +198,13 @@ class _FlagshipState extends State<Flagship> {
       await showDialog<void>(
           context: context,
           builder: (dialog) => AlertDialog(
-                title: const Text('Build My Business'),
-                content: const Text(
+                title: Text(LocaleScope.stringsOf(dialog).hero('primaryCta', 'Build My Business')),
+                content: Text(LocaleScope.stringsOf(dialog).isTranslated ? 'Las consultas no están disponibles en esta vista previa. No se recopilarán datos. Explore los productos en desarrollo.' :
                     'Enquiries are not available on this preview. No information will be collected. Explore the products to learn what is in development.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(dialog),
-                      child: const Text('Close'))
+                      child: Text(LocaleScope.stringsOf(dialog).action('close', 'Close')))
                 ],
               ));
     }
@@ -370,6 +380,7 @@ class _EnquiryState extends State<Enquiry> {
 
   Future<void> submit() async {
     if (busy || !reply) return;
+    final SiteStrings s = LocaleScope.stringsOf(context);
     final values = {
       'email': email.text.trim(),
       'brief': brief.text.trim(),
@@ -399,17 +410,22 @@ class _EnquiryState extends State<Enquiry> {
           final messenger = ScaffoldMessenger.of(context);
           Navigator.of(context).pop();
           messenger.showSnackBar(SnackBar(
-              content: Text('Enquiry recorded. Reference ${body["receipt"]}')));
+              content: Text(s
+                  .enquiry('success', 'Enquiry recorded. Reference {receipt}')
+                  .replaceAll('{receipt}', '${body["receipt"]}'))));
           return;
         }
       }
       status = switch (result.statusCode) {
-        422 => 'Check your email and enter at least 10 characters in your brief.',
-        429 => 'Request limit reached. Please wait before retrying.',
-        _ => 'Receipt unconfirmed. Retry without changing your details.',
+        422 => s.enquiry('err422',
+            'Check your email and enter at least 10 characters in your brief.'),
+        429 => s.enquiry(
+            'err429', 'Request limit reached. Please wait before retrying.'),
+        _ => s.enquiry('errUnconfirmed',
+            'Receipt unconfirmed. Retry without changing your details.'),
       };
     } catch (_) {
-      status = 'Connection interrupted. Retry without changing your details.';
+      status = s.enquiry('errNetwork', 'Connection interrupted. Retry without changing your details.');
     } finally {
       if (mounted) {
         setState(() {
@@ -424,20 +440,21 @@ class _EnquiryState extends State<Enquiry> {
         title: Text(widget.name),
         content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Local testing only. Use fictional details. No email is sent.'),
+          Text(LocaleScope.stringsOf(context).enquiry('localOnly', 'Local testing only. Use fictional details. No email is sent.')),
           TextField(
               controller: email,
               enabled: !busy,
               maxLength: 254,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email')),
+              decoration: InputDecoration(labelText: LocaleScope.stringsOf(context).enquiry('email', 'Email'))),
           TextField(
               controller: brief,
               enabled: !busy,
               maxLength: 2000,
               maxLines: 4,
-              decoration: const InputDecoration(
-                  labelText: 'What would you like to build?')),
+              decoration: InputDecoration(
+                  labelText: LocaleScope.stringsOf(context).enquiry(
+                      'message', 'What would you like to build?'))),
           CheckboxListTile(
               value: reply,
               onChanged: busy
@@ -445,17 +462,17 @@ class _EnquiryState extends State<Enquiry> {
                   : (v) => setState(() {
                         reply = v ?? false;
                       }),
-              title: const Text('You may reply about this enquiry only.')),
+              title: Text(LocaleScope.stringsOf(context).enquiry('consent', 'You may reply about this enquiry only.'))),
           if (status != null)
             Semantics(liveRegion: true, child: Text(status!)),
         ])),
         actions: [
           TextButton(
               onPressed: busy ? null : () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              child: Text(LocaleScope.stringsOf(context).action('cancel', 'Cancel'))),
           FilledButton(
               onPressed: reply && !busy ? submit : null,
-              child: Text(busy ? 'Recording…' : 'Record enquiry')),
+              child: Text(busy ? LocaleScope.stringsOf(context).action('recording', 'Recording…') : LocaleScope.stringsOf(context).action('record', 'Record enquiry'))),
         ],
       );
 }

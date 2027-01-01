@@ -9,6 +9,9 @@ library;
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'i18n/locale_scope.dart';
+import 'i18n/locales.dart';
+import 'i18n/strings.dart';
 import 'screens.dart';
 
 /// Builds the home page, given a way to navigate.
@@ -356,6 +359,23 @@ class SiteBrand extends StatelessWidget {
       );
 }
 
+/// Maps a route to its translation key.
+///
+/// The key is separate from the path so the URL stays stable while the label
+/// changes language. An unknown path falls through to the English label.
+String _navKeyFor(String path) => switch (path) {
+      '/ecosystem' => 'ecosystem',
+      '/products' => 'products',
+      '/services' => 'services',
+      '/solutions' => 'solutions',
+      '/industries' => 'industries',
+      '/portfolio' => 'portfolio',
+      '/about' => 'about',
+      '/faq' => 'faq',
+      '/contact' => 'contact',
+      _ => '',
+    };
+
 class _NavRow extends StatelessWidget {
   const _NavRow({required this.current, required this.go});
 
@@ -371,7 +391,8 @@ class _NavRow extends StatelessWidget {
         children: <Widget>[
           for (final NavItem item in navRoutes)
             _NavButton(
-              label: item.label,
+              label: LocaleScope.stringsOf(context)
+                  .nav(_navKeyFor(item.path), item.label),
               selected: current == item.path,
               onPressed: () => go(item.path),
             ),
@@ -428,7 +449,7 @@ class _MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: 'Open menu',
+        tooltip: LocaleScope.stringsOf(context).a11y('openMenu', 'Open menu'),
         constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         padding: EdgeInsets.zero,
         onPressed: () => showModalBottomSheet<void>(
@@ -442,7 +463,8 @@ class _MenuButton extends StatelessWidget {
                 children: <Widget>[
                   for (final NavItem item in navRoutes)
                     ListTile(
-                      title: Text(item.label),
+                      title: Text(LocaleScope.stringsOf(context)
+                          .nav(_navKeyFor(item.path), item.label)),
                       selected: current == item.path,
                       onTap: () {
                         Navigator.of(sheet).pop();
@@ -477,12 +499,14 @@ class SiteThemeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final SiteStrings s = LocaleScope.stringsOf(context);
     return IconButton(
       onPressed: onPressed,
       constraints: const BoxConstraints.tightFor(width: 44, height: 44),
       padding: EdgeInsets.zero,
-      tooltip:
-          dark ? 'Switch to light appearance' : 'Switch to dark appearance',
+      tooltip: dark
+          ? s.a11y('switchToLight', 'Switch to light appearance')
+          : s.a11y('switchToDark', 'Switch to dark appearance'),
       icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
     );
   }
@@ -493,53 +517,82 @@ class SiteLanguageButton extends StatelessWidget {
   const SiteLanguageButton({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: 'Language: English',
-        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-        padding: EdgeInsets.zero,
-        onPressed: () => showModalBottomSheet<void>(
-          context: context,
-          showDragHandle: true,
-          builder: (BuildContext sheet) => const SiteLanguageSheet(),
-        ),
-        icon: const Icon(Icons.translate),
-      );
+  Widget build(BuildContext context) {
+    final SiteStrings s = LocaleScope.stringsOf(context);
+    return IconButton(
+      tooltip: '${s.a11y('changeLanguage', 'Language')}: ${s.languageName}',
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      padding: EdgeInsets.zero,
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (BuildContext sheet) => const SiteLanguageSheet(),
+      ),
+      icon: const Icon(Icons.translate),
+    );
+  }
 }
 
 /// The languages the site actually publishes.
 ///
-/// Only English is listed. Translating the site is real work, and offering a
-/// language that has not been translated would be a promise the site cannot
-/// keep, so this list grows only when a translation ships.
+/// The list comes from `supportedLocales`, the same registry the lookup layer
+/// and the preference layer use, so the picker cannot offer a language the site
+/// cannot render. Choosing one switches the page immediately and remembers the
+/// choice; if storage refuses, the page still switches for this visit and the
+/// sheet says so rather than pretending it was saved.
 class SiteLanguageSheet extends StatelessWidget {
   const SiteLanguageSheet({super.key});
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('Language', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
-              const Text(
-                  'Only English is published so far. Other languages are added '
-                  'as each translation is finished.'),
-              const SizedBox(height: 12),
+  Widget build(BuildContext context) {
+    final LocaleController controller = LocaleScope.of(context);
+    final SiteStrings s = controller.strings;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(s.a11y('changeLanguage', 'Language'),
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+                s.isTranslated
+                    ? 'Algunas páginas, incluidos los textos legales, siguen en inglés.'
+                    : 'Some pages, including legal information, are available only in English.'),
+            const SizedBox(height: 12),
+            for (final LocaleOption option in supportedLocales)
               ListTile(
-                key: const ValueKey<String>('language-en'),
-                leading: const Icon(Icons.check),
-                title: const Text('English'),
-                subtitle: const Text('New Zealand'),
-                selected: true,
-                onTap: () => Navigator.of(context).maybePop(),
+                key: ValueKey<String>('language-${option.code}'),
+                leading: Icon(option.code == controller.code
+                    ? Icons.check
+                    : Icons.translate),
+                title: Text(option.name),
+                subtitle: ExcludeSemantics(
+                  child: Text(option.code == "en" ? "New Zealand" : option.englishName),
+                ),
+                selected: option.code == controller.code,
+                onTap: () async {
+                  final ScaffoldMessengerState? messenger =
+                      ScaffoldMessenger.maybeOf(context);
+                  final NavigatorState navigator = Navigator.of(context);
+                  final bool saved = await controller.select(option.code);
+                  if (!context.mounted) return;
+                   navigator.maybePop();
+                  if (!saved) {
+                    messenger?.showSnackBar(SnackBar(
+                        content: Text(controller.strings.a11y(
+                            'languageNotSaved',
+                            'Language changed for this visit only.'))));
+                  }
+                },
               ),
-            ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// The site footer: legal links, contact and the current year.

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'i18n/locale_scope.dart';
+import 'i18n/strings.dart';
+
 const productSlugs = ['appforge','marketing','manager','testlab','trillionengine',
   'audit','observability','education','trillionos-security'];
 
@@ -10,39 +13,50 @@ class HeroPanel extends StatelessWidget {
     required this.onProduct});
   static const _gold = Color(0xffedbc57);
 
-  Widget _copy(BuildContext context, bool compact) => Column(
+  Widget _copy(BuildContext context, bool compact) =>
+      _copyFor(LocaleScope.stringsOf(context), compact);
+
+  /// The hero copy for one language.
+  ///
+  /// English is passed in at each call site rather than duplicated in a
+  /// translation file, so a missing Spanish line shows the English sentence
+  /// instead of a blank. The brand identifier and the product names are not
+  /// translated: they are identifiers, and translating them would make the page
+  /// disagree with the catalogue.
+  Widget _copyFor(SiteStrings s, bool compact) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text('TRILLIONAI TECH / NEW ZEALAND',
         style: TextStyle(color:_gold,letterSpacing:2,fontWeight:FontWeight.bold)),
       const SizedBox(height:16),
-      Text('You describe your dream business.\nOur AI builds it, runs it and grows it.',
+      Text('${s.hero('attention1', 'You describe your dream business.')}\n${s.hero('attention2', 'Our AI builds it, runs it and grows it.')}',
         style:TextStyle(color:_gold,fontSize:compact?22:27,fontWeight:FontWeight.w700)),
       const SizedBox(height:20),
-      Semantics(header:true,child:Text('Any business.\nEvery ambition.',
+      Semantics(header:true,child:Text('${s.hero('headline1', 'Any business.')}\n${s.hero('headline2', 'Every ambition.')}',
         style:TextStyle(color:Colors.white,fontSize:compact?34:52,
           height:1.06,fontWeight:FontWeight.w800))),
-      Text('One intelligent ecosystem.',style:TextStyle(color:Colors.white,fontSize:compact?29:43,
+      Text(s.hero('headlineItalic', 'One intelligent ecosystem.'),style:TextStyle(color:Colors.white,fontSize:compact?29:43,
         height:1.12,fontFamily:'serif',fontStyle:FontStyle.italic)),
       const SizedBox(height:20),
-      const Text('Tell our AI what you want to achieve in plain language. From creation and marketing to management and automation, your entire business ecosystem works together.',
+      Text(s.hero('supporting', 'Tell our AI what you want to achieve in plain language. From creation and marketing to management and automation, your entire business ecosystem works together.'),
         style:TextStyle(color:Color(0xffe3e7ed),fontSize:17,height:1.5)),
       const SizedBox(height:18),
-      const Text('From your first idea to a global enterprise.',
+      Text(s.hero('closing', 'From your first idea to a global enterprise.'),
         style:TextStyle(color:_gold,fontWeight:FontWeight.w700)),
       const SizedBox(height:24),
       Wrap(spacing:12,runSpacing:12,children:[
         FilledButton(onPressed:onBuild,
           style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xff061121)),
-          child:const Text('Build My Business')),
+          child:Text(s.hero('primaryCta', 'Build My Business'))),
         OutlinedButton(onPressed:onExplore,
           style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)),
-          child:const Text('Explore the Ecosystem')),
+          child:Text(s.hero('secondaryCta', 'Explore the Ecosystem'))),
       ]),
     ],
   );
 
   Widget _network(BuildContext context) => LayoutBuilder(builder:(context,box) {
+    final SiteStrings s = LocaleScope.stringsOf(context);
     final scale=MediaQuery.textScalerOf(context).scale(14);
     final columns=box.maxWidth>=320 && scale<=18?3:box.maxWidth>=225&&scale<=25?2:1;
     final width=(box.maxWidth-(columns-1)*8)/columns;
@@ -76,7 +90,7 @@ class HeroPanel extends StatelessWidget {
                   else Icon(icon,color:_gold,size:23),
                   const SizedBox(height:8),
                   Text(label,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),
-                  if(slug.isNotEmpty) Text(slug=='education'||slug=='trillionengine'?'Planned':'In development',
+                  if(slug.isNotEmpty) Text(slug=='education'||slug=='trillionengine'?s.status('planned','Planned'):s.status('inDevelopment','In development'),
                     textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffe3e7ed),fontSize:11)),
                 ]),
               ),
@@ -88,7 +102,7 @@ class HeroPanel extends StatelessWidget {
         child:ListTile(key:const ValueKey('hero-tile-appforge'),
           onTap:()=>onProduct('appforge'),leading:const Icon(Icons.code,color:_gold),
           title:const Text('AppForge',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
-          subtitle:const Text('Websites, apps and custom software',style:TextStyle(color:Color(0xffe3e7ed))),
+          subtitle:Text(s.hero('appforgeTagline','Websites, apps and custom software'),style:const TextStyle(color:Color(0xffe3e7ed))),
           trailing:const Icon(Icons.arrow_forward,color:_gold))),
     ]);
   });
