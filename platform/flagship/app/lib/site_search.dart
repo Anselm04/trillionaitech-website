@@ -22,11 +22,16 @@ import 'i18n/strings.dart';
 ///
 /// [go] is the app's own navigation callback, so a chosen result lands on the
 /// same route the header would take you to. The dialog closes before [go] runs.
-Future<void> showSiteSearch(BuildContext context, ValueChanged<String> go) {
-  return showDialog<void>(
+Future<void> showSiteSearch(BuildContext context, ValueChanged<String> go) async {
+  // Let the editing overlay and its semantics leave the viewport before
+  // laying out the destination page, including at tablet breakpoints.
+  final route = DialogRoute<String>(
     context: context,
-    builder: (BuildContext dialogContext) => _SiteSearchDialog(go: go),
+    builder: (_) => const _SiteSearchDialog(),
   );
+  final path = await Navigator.of(context).push(route);
+  await route.completed;
+  if (context.mounted && path != null) go(path);
 }
 
 /// English titles for the static routes. Spanish comes from [SiteStrings].
@@ -209,9 +214,7 @@ String _countLabel(bool es, int count) {
 }
 
 class _SiteSearchDialog extends StatefulWidget {
-  const _SiteSearchDialog({required this.go});
-
-  final ValueChanged<String> go;
+  const _SiteSearchDialog();
 
   @override
   State<_SiteSearchDialog> createState() => _SiteSearchDialogState();
@@ -239,8 +242,8 @@ class _SiteSearchDialogState extends State<_SiteSearchDialog> {
   void _open(_SearchEntry entry) {
     if (_opening) return;
     _opening = true;
-    Navigator.of(context).pop();
-    widget.go(entry.path);
+    _focus.unfocus();
+    Navigator.of(context).pop(entry.path);
   }
 
   @override

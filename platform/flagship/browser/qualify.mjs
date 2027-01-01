@@ -226,7 +226,17 @@ async function qualifyViewport(browser, origin, viewport) {
       await waitForHash(page, '#/products/appforge');
       await waitForTextGone(page, 'Close search', 5000);
       await waitForText(page, 'Register interest');
-      await assertFitsViewport(page, 'search result');
+      // Let the browser finish retiring the Flutter editing layer.
+      await page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      try {
+        await assertFitsViewport(page, 'search result');
+      } catch (error) {
+        const edges = await page.evaluate(() => [...document.querySelectorAll('*')]
+          .map(node => [node.tagName, node.getBoundingClientRect().right])
+          .filter(([,right]) => right > innerWidth + 1).slice(0, 8));
+        throw new Error(`${error.message} (right edges: ${JSON.stringify(edges)})`);
+      }
     }, seen);
 
     await step(`${viewport.name}: switch and reset example plans, then open the matching service`, async () => {
