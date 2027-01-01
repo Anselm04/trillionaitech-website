@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { CrmContact, CrmGateway } from "../src/crm.ts";
 import { createSafeLogger, type LogRecord } from "../src/log.ts";
 import { PgOutboxStore, type Queryable } from "../src/pg.ts";
+import { createHighLevelGateway } from "../src/highlevel.ts";
 import { runOutboxBatch } from "../src/worker.ts";
 
 /* ------------------------------------------------------------------ driver */
@@ -309,6 +310,56 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
     } finally {
       await client.query("ROLLBACK");
     }
+  });
+
+  it("keeps two subjects from one email distinct across an unconfirmed record write", async () => {
+    await reset(client);
+    const h = harness(client);
+    const ids: string[] = [];
+    for (const product of ["marketing", "service-marketing"]) {
+      const created = await client.query<{receipt: string}>(
+        "SELECT flagship.accept_lead($1,$2,$3,$4,$5,$6) AS receipt",
+        [randomUUID(), product, FICTIONAL_EMAIL, FICTIONAL_BRIEF, true, false],
+      );
+      ids.push(created.rows[0]!.receipt);
+      seeded.push(created.rows[0]!.receipt);
+    }
+    assert.notEqual(ids[0], ids[1]);
+    const records = new Map<string, string>();
+    let lost: string | undefined;
+    const crm = createHighLevelGateway({
+      locationId: "testlocation", token: "fictional-token",
+      schemaKey: "custom_objects.website_enquiries",
+      uniqueReceiptConfirmed: true, automationsSuppressed: true,
+      transport: async request => {
+        const { properties } = await request.json() as {
+          properties: {receipt: string; subject: string; marketing_consent: string};
+        };
+        records.set(properties.receipt, properties.subject);
+        if (!lost) {
+          lost = properties.receipt;
+          throw new Error("lost_after_write");
+        }
+        return Response.json({ record: { id: "record_" + properties.receipt, properties } });
+      },
+    });
+    const options = {store: h.store, crm, log: h.log, now: Date.now,
+      baseDelayMs: 60000, maxDelayMs: 60000, batchSize: 2};
+    const first = await runOutboxBatch(options);
+    assert.equal(first.sent, 1);
+    assert.equal(first.retried, 1);
+    assert.ok(lost && ids.includes(lost));
+    assert.equal((await rowState(client, lost))?.state, "pending");
+    await client.query("UPDATE flagship.outbox SET available_at = now() WHERE receipt = $1", [lost]);
+    assert.equal((await runOutboxBatch(options)).sent, 1);
+    assert.equal((await runOutboxBatch(options)).claimed, 0);
+    assert.equal(records.size, 2);
+    assert.equal(records.get(ids[0]!), "marketing");
+    assert.equal(records.get(ids[1]!), "service-marketing");
+    for (const id of ids) {
+      assert.equal((await rowState(client, id))?.state, "sent");
+    }
+    assert.ok(!JSON.stringify(h.records).includes(FICTIONAL_EMAIL));
   });
 
   it("does not mark an unacknowledged contact sent at the attempt limit", async () => {

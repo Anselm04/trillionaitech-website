@@ -5,8 +5,8 @@ Reliable delivery of a recorded enquiry to the CRM, from `flagship.outbox`.
 The intake (`platform/flagship/server/api.ts`) already commits the enquiry and
 its outbox row in one transaction via `flagship.accept_lead`, and answers `202`
 with a receipt. This module is the other half: it takes those committed rows and
-gets them to the CRM, using the receipt as an idempotency key. The worker requires a nonblank
-contact ID before marking a delivery sent.
+gets them to the CRM, using the receipt as an idempotency key. The worker accepts a nonblank contact ID from legacy gateways. Enquiry record
+gateways must return a record ID and the exact receipt of the claimed job.
 
 ## Why an outbox
 
@@ -85,30 +85,41 @@ is the only place `FOR UPDATE SKIP LOCKED`, the `CASE` in `markRetry` and the
 
 The outbox CI job loads the server schema in a disposable PostgreSQL database on 127.0.0.1, then creates a per-run marker. Integration tests require explicit opt-in and the matching token. They clean up only their own fictional receipts. A missing driver or database fails the opted-in run.
 
-## Wiring it into the server
+## HighLevel qualification
 
-`PgOutboxStore` takes a `query` function, so it adds no dependency:
+The adapter in `src/highlevel.ts` uses the HighLevel custom object record
+[upsert contract](https://marketplace.gohighlevel.com/docs/2023-02-21/ghl/objects/upsert-object-record/index.html).
+It is disabled by default. No transport, credentials, schema, schedule or
+location are provisioned by the website. The database remains authoritative.
+The contract needs separate verification with HighLevel in an isolated location.
+
+Use an isolated location with outbound messages and automations suppressed.
+Check that the location supports record upsert, that the token is restricted to
+that location with `objects/record.write`, and that the object is configured
+with a unique text field named `receipt`. Other fields must not be unique.
+The other text properties are `subject`, `email`, `brief`, `reply_consent`
+and `marketing_consent`. The brief needs space for 2,000 characters. Each
+consent value is explicitly `yes` or `no`. The flags in the constructor
+are operator confirmations. The adapter cannot verify account settings itself.
+
+A supervising process can inject an isolated transport and run one pass.
+The transport must respect the abort signal and reject redirects. Keep the
+location-scoped token on the server. The preview and CI use fictional data
+and locally constructed responses only.
 
 ```ts
-import { Pool } from "pg";
-import { PgOutboxStore } from "./outbox/src/pg.ts";
-import { runOutboxBatch } from "./outbox/src/worker.ts";
-import { createSafeLogger } from "./outbox/src/log.ts";
-
-const pool = new Pool({ connectionString: process.env["DATABASE_URL"] });
-const store = new PgOutboxStore((text, params) => pool.query(text, params as unknown[]));
-
-setInterval(() => {
-  void runOutboxBatch({
-    store,
-    crm,
-    log: createSafeLogger((record) => console.log(JSON.stringify(record))),
-    now: Date.now,
-  });
-}, 5_000);
+const crm = createHighLevelGateway(verifiedOptions);
+const result = await runOutboxBatch({
+  store: new PgOutboxStore(query), crm, log: createSafeLogger(sink),
+  now: Date.now, batchSize: 1, leaseMs: 60_000,
+});
 ```
 
-Run more than one process and the `SKIP LOCKED` claim keeps them apart.
+Before enabling any persistent worker, verify a retry after a lost response
+upserts one record, then send a distinct fictional receipt with the same
+address and confirm two separate records. Check that the delivery preserves
+all fields and triggers no notifications. A 200 without the matching record
+and properties stays unconfirmed. Investigate failed jobs before replaying.
 
 ## What is verified, and what is not
 
@@ -152,7 +163,7 @@ The flagship qualification workflow runs strict TypeScript checks against the wo
 
 **Not verified here:**
 
-- **No real CRM.** `InMemoryCrm` and `SimulatedCrm` are the only gateways used.
+- **No live CRM tests.** HighLevel responses are simulated in the tests.
   Whether the real CRM honours `receipt` as an idempotency key is a property of
   that system and must be confirmed before relying on it.
 - **No scheduler.** Nothing here decides how often to run, how many workers to

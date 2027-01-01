@@ -67,21 +67,16 @@ export function backoffDelayMs(
   return Math.min(maxMs, exponential + jitter);
 }
 
-/**
- * Whether a CRM response is a usable acknowledgement.
- *
- * `CrmGateway.upsertContact` is typed to resolve a `CrmReceipt`, but that type
- * is our expectation of the destination, not a guarantee from it: a proxy, a
- * changed endpoint or a bug can resolve `null`, `undefined`, a bare string or
- * an object whose `contactId` is blank. Marking a row sent on any of those
- * would record a delivery the CRM never confirmed, so the response must be a
- * non-null object carrying a string `contactId` that is non-empty once trimmed.
- * The value itself is never logged.
- */
-function isAcknowledged(ack: unknown): boolean {
-  if (ack === null || typeof ack !== "object") return false;
-  const contactId = (ack as { readonly contactId?: unknown }).contactId;
-  return typeof contactId === "string" && contactId.trim() !== "";
+// A custom object acknowledgement must identify the exact queued enquiry.
+// Ambiguous responses may not fall back to a contact-only acknowledgement.
+function isAcknowledged(ack: unknown, expected: string): boolean {
+  if (ack === null || typeof ack !== "object" || Array.isArray(ack)) return false;
+  const value = ack as Record<string, unknown>;
+  if ("recordId" in value || "receipt" in value) {
+    return !("contactId" in value) && value.receipt === expected &&
+      typeof value.recordId === "string" && value.recordId.trim() !== "";
+  }
+  return typeof value.contactId === "string" && value.contactId.trim() !== "";
 }
 
 function emptyResult(): BatchResult {
@@ -153,10 +148,9 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
 
     try {
       const ack = await crm.upsertContact(toCrmContact(job.enquiry));
-      if (!isAcknowledged(ack)) {
+      if (!isAcknowledged(ack, job.receipt)) {
         /*
-         * The CRM resolved without a usable contact id, so it did not confirm a
-         * contact and this is not a delivery. Throwing here sends the row down
+         * The CRM did not confirm delivery of this enquiry. Throwing here sends the row down
          * the same bounded retry path as a transport failure; the catch below
          * logs no error detail, so nothing from the response can reach a log.
          */
