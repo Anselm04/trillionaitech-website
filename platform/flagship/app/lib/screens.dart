@@ -584,7 +584,9 @@ class StageBadge extends StatelessWidget {
 }
 
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.onTap});
+  const Panel({super.key, required this.child, this.onTap, this.actionLabel});
+
+  final String? actionLabel;
 
   final Widget child;
   final VoidCallback? onTap;
@@ -604,10 +606,15 @@ class Panel extends StatelessWidget {
 
     if (onTap == null) return content;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: content,
+    return Semantics(
+      container: true,
+      button: true,
+      label: actionLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: content,
+      ),
     );
   }
 }
@@ -732,6 +739,7 @@ class EcosystemScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Panel(
+              actionLabel: copy.isTranslated ? 'Ver ${p.name}' : 'View ${p.name}',
               onTap: () => go(p.path),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -808,6 +816,7 @@ class ProductsScreen extends StatelessWidget {
                   SizedBox(
                     width: width,
                     child: Panel(
+                      actionLabel: copy.isTranslated ? 'Ver ${p.name}' : 'View ${p.name}',
                       onTap: () => go(p.path),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -949,6 +958,7 @@ class ServicesScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Panel(
+              actionLabel: copy.isTranslated ? 'Ver ${copy.service(s.slug)?.title ?? s.name}' : 'View ${s.name}',
               onTap: () => go(s.path),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1200,6 +1210,7 @@ class PortfolioScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Panel(
+              actionLabel: copy.isTranslated ? 'Ver servicio de ${translated?[index].title ?? concept.name}' : 'View service for ${concept.name}',
               onTap: () => go('/services/${concept.serviceSlug}'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
