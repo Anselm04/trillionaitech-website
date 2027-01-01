@@ -46,6 +46,8 @@ class PlanTier {
     required this.price,
     required this.allowanceEn,
     required this.allowanceEs,
+    required this.bestForEn,
+    required this.bestForEs,
   });
 
   /// Tier name. A product identifier, so it is never translated.
@@ -54,10 +56,18 @@ class PlanTier {
   /// Monthly price in USD, e.g. `$79` or `From $2,499`.
   final String price;
 
+  /// The genuine unit limit of this tier.
   final String allowanceEn;
   final String allowanceEs;
 
+  /// Who this tier is intended for. This is what separates one tier from the
+  /// next when the unit limit alone does not tell the whole story.
+  final String bestForEn;
+  final String bestForEs;
+
   String allowance(bool spanish) => spanish ? allowanceEs : allowanceEn;
+
+  String bestFor(bool spanish) => spanish ? bestForEs : bestForEn;
 }
 
 /// Every tier for one product.
@@ -89,27 +99,37 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Free',
           price: r'$0',
           allowanceEn: '20 build credits · 3 requests',
-          allowanceEs: '20 créditos de creación · 3 solicitudes'),
+          allowanceEs: '20 créditos de creación · 3 solicitudes',
+          bestForEn: 'Trying the builder on one small idea',
+          bestForEs: 'Probar el creador con una idea pequeña'),
       PlanTier(
           name: 'Starter',
           price: r'$79',
           allowanceEn: '100 build credits · 16 requests',
-          allowanceEs: '100 créditos de creación · 16 solicitudes'),
+          allowanceEs: '100 créditos de creación · 16 solicitudes',
+          bestForEn: 'A first working website or internal tool',
+          bestForEs: 'Un primer sitio web o herramienta interna'),
       PlanTier(
           name: 'Builder',
           price: r'$199',
           allowanceEn: '400 build credits · 66 requests',
-          allowanceEs: '400 créditos de creación · 66 solicitudes'),
+          allowanceEs: '400 créditos de creación · 66 solicitudes',
+          bestForEn: 'Several apps, or one larger build in progress',
+          bestForEs: 'Varias aplicaciones o un proyecto más grande'),
       PlanTier(
           name: 'Studio',
           price: r'$499',
           allowanceEn: '1,500 build credits · credit-limited',
-          allowanceEs: '1.500 créditos de creación · limitado por créditos'),
+          allowanceEs: '1.500 créditos de creación · limitado por créditos',
+          bestForEn: 'A studio running many builds at once',
+          bestForEs: 'Un estudio con muchas creaciones a la vez'),
       PlanTier(
           name: 'Enterprise',
           price: r'From $2,499',
           allowanceEn: 'Contract only',
-          allowanceEs: 'Solo con contrato'),
+          allowanceEs: 'Solo con contrato',
+          bestForEn: 'Volume builds under a written contract',
+          bestForEs: 'Creaciones en volumen con contrato escrito'),
     ],
     noteEn:
         'Extra metered AI provider credits are separate from build credits: 1,000 for \$25, 3,000 for \$69, 8,000 for \$169. Previews only, no automatic top-ups.',
@@ -124,22 +144,30 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Starter',
           price: r'$149',
           allowanceEn: '1M monthly token maximum · 2 campaigns',
-          allowanceEs: 'Máximo de 1M de tokens al mes · 2 campañas'),
+          allowanceEs: 'Máximo de 1M de tokens al mes · 2 campañas',
+          bestForEn: 'One business running a couple of campaigns',
+          bestForEs: 'Un negocio con un par de campañas'),
       PlanTier(
           name: 'Growth',
           price: r'$399',
           allowanceEn: '5M monthly token maximum · 10 campaigns',
-          allowanceEs: 'Máximo de 5M de tokens al mes · 10 campañas'),
+          allowanceEs: 'Máximo de 5M de tokens al mes · 10 campañas',
+          bestForEn: 'A growing team with regular campaigns',
+          bestForEs: 'Un equipo en crecimiento con campañas habituales'),
       PlanTier(
           name: 'Agency',
           price: r'$999',
           allowanceEn: '15M monthly token maximum · 25 campaigns',
-          allowanceEs: 'Máximo de 15M de tokens al mes · 25 campañas'),
+          allowanceEs: 'Máximo de 15M de tokens al mes · 25 campañas',
+          bestForEn: 'An agency managing several clients',
+          bestForEs: 'Una agencia con varios clientes'),
       PlanTier(
           name: 'Enterprise',
           price: r'$2,499',
           allowanceEn: '50M monthly token maximum · 100 campaigns',
-          allowanceEs: 'Máximo de 50M de tokens al mes · 100 campañas'),
+          allowanceEs: 'Máximo de 50M de tokens al mes · 100 campañas',
+          bestForEn: 'High-volume marketing across many brands',
+          bestForEs: 'Marketing de alto volumen para muchas marcas'),
     ],
     noteEn: 'Ad spend is separate from the subscription.',
     noteEs: 'La inversión publicitaria es aparte de la suscripción.',
@@ -152,17 +180,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Starter',
           price: r'$39',
           allowanceEn: '1 user · CRM and scheduling included',
-          allowanceEs: '1 usuario · CRM y agenda incluidos'),
+          allowanceEs: '1 usuario · CRM y agenda incluidos',
+          bestForEn: 'A sole operator keeping customers in one place',
+          bestForEs: 'Un profesional independiente con sus clientes en un solo lugar'),
       PlanTier(
           name: 'Growth',
           price: r'$109',
           allowanceEn: '5 users · CRM and scheduling included',
-          allowanceEs: '5 usuarios · CRM y agenda incluidos'),
+          allowanceEs: '5 usuarios · CRM y agenda incluidos',
+          bestForEn: 'A small team sharing customers and jobs',
+          bestForEs: 'Un equipo pequeño que comparte clientes y trabajos'),
       PlanTier(
           name: 'Business',
           price: r'$249',
           allowanceEn: '15 users · CRM and scheduling included',
-          allowanceEs: '15 usuarios · CRM y agenda incluidos'),
+          allowanceEs: '15 usuarios · CRM y agenda incluidos',
+          bestForEn: 'A larger operation with several crews',
+          bestForEs: 'Una operación mayor con varios equipos'),
     ],
   ),
   'testlab': ProductPlans(
@@ -173,17 +207,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Starter',
           price: r'$49',
           allowanceEn: '500 virtual test minutes',
-          allowanceEs: '500 minutos de pruebas virtuales'),
+          allowanceEs: '500 minutos de pruebas virtuales',
+          bestForEn: 'One project with occasional test runs',
+          bestForEs: 'Un proyecto con pruebas ocasionales'),
       PlanTier(
           name: 'Team',
           price: r'$149',
           allowanceEn: '2,500 virtual test minutes',
-          allowanceEs: '2.500 minutos de pruebas virtuales'),
+          allowanceEs: '2.500 minutos de pruebas virtuales',
+          bestForEn: 'A team testing every release',
+          bestForEs: 'Un equipo que prueba cada versión'),
       PlanTier(
           name: 'Scale',
           price: r'$399',
           allowanceEn: '7,500 virtual test minutes',
-          allowanceEs: '7.500 minutos de pruebas virtuales'),
+          allowanceEs: '7.500 minutos de pruebas virtuales',
+          bestForEn: 'Continuous testing across several products',
+          bestForEs: 'Pruebas continuas en varios productos'),
     ],
     noteEn: 'Physical devices are charged extra.',
     noteEs: 'Los dispositivos físicos se cobran aparte.',
@@ -196,17 +236,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Creator',
           price: r'$19',
           allowanceEn: '1 tooling seat',
-          allowanceEs: '1 puesto de herramientas'),
+          allowanceEs: '1 puesto de herramientas',
+          bestForEn: 'A solo developer building one game',
+          bestForEs: 'Un desarrollador creando un juego'),
       PlanTier(
           name: 'Team',
           price: r'$69',
           allowanceEn: '3 tooling seats',
-          allowanceEs: '3 puestos de herramientas'),
+          allowanceEs: '3 puestos de herramientas',
+          bestForEn: 'A small team sharing one project',
+          bestForEs: 'Un equipo pequeño con un proyecto'),
       PlanTier(
           name: 'Studio',
           price: r'$199',
           allowanceEn: '10 tooling seats',
-          allowanceEs: '10 puestos de herramientas'),
+          allowanceEs: '10 puestos de herramientas',
+          bestForEn: 'A studio with several projects running',
+          bestForEs: 'Un estudio con varios proyectos'),
     ],
     noteEn: 'The runtime licence is separate.',
     noteEs: 'La licencia de ejecución es aparte.',
@@ -219,17 +265,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Starter',
           price: r'$99',
           allowanceEn: '1 evidence project',
-          allowanceEs: '1 proyecto de evidencias'),
+          allowanceEs: '1 proyecto de evidencias',
+          bestForEn: 'One system review with a written record',
+          bestForEs: 'Una revisión de un sistema con registro escrito'),
       PlanTier(
           name: 'Growth',
           price: r'$249',
           allowanceEn: '3 evidence projects',
-          allowanceEs: '3 proyectos de evidencias'),
+          allowanceEs: '3 proyectos de evidencias',
+          bestForEn: 'Several systems reviewed in the same period',
+          bestForEs: 'Varios sistemas revisados en el mismo periodo'),
       PlanTier(
           name: 'Business',
           price: r'$599',
           allowanceEn: '8 evidence projects',
-          allowanceEs: '8 proyectos de evidencias'),
+          allowanceEs: '8 proyectos de evidencias',
+          bestForEn: 'An ongoing audit programme',
+          bestForEs: 'Un programa de auditoría continuo'),
     ],
     noteEn: 'No certification is offered or implied.',
     noteEs: 'No se ofrece ni se implica ninguna certificación.',
@@ -242,17 +294,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Starter',
           price: r'$19',
           allowanceEn: '1 host · 1 GB monthly ingest',
-          allowanceEs: '1 servidor · 1 GB de ingesta al mes'),
+          allowanceEs: '1 servidor · 1 GB de ingesta al mes',
+          bestForEn: 'A single server or service',
+          bestForEs: 'Un solo servidor o servicio'),
       PlanTier(
           name: 'Growth',
           price: r'$79',
           allowanceEn: '5 hosts · 5 GB monthly ingest',
-          allowanceEs: '5 servidores · 5 GB de ingesta al mes'),
+          allowanceEs: '5 servidores · 5 GB de ingesta al mes',
+          bestForEn: 'A small fleet of services',
+          bestForEs: 'Un conjunto pequeño de servicios'),
       PlanTier(
           name: 'Business',
           price: r'$249',
           allowanceEn: '20 hosts · 20 GB monthly ingest',
-          allowanceEs: '20 servidores · 20 GB de ingesta al mes'),
+          allowanceEs: '20 servidores · 20 GB de ingesta al mes',
+          bestForEn: 'A production estate with several services',
+          bestForEs: 'Un entorno de producción con varios servicios'),
     ],
   ),
   'education': ProductPlans(
@@ -263,17 +321,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Learner',
           price: r'$15',
           allowanceEn: 'Single learner',
-          allowanceEs: 'Un estudiante'),
+          allowanceEs: 'Un estudiante',
+          bestForEn: 'One person learning at their own pace',
+          bestForEs: 'Una persona aprendiendo a su ritmo'),
       PlanTier(
           name: 'Pro',
           price: r'$39',
           allowanceEn: 'Single learner with labs',
-          allowanceEs: 'Un estudiante con laboratorios'),
+          allowanceEs: 'Un estudiante con laboratorios',
+          bestForEn: 'One learner who wants hands-on labs',
+          bestForEs: 'Un estudiante que quiere laboratorios prácticos'),
       PlanTier(
           name: 'Classroom',
           price: r'$149',
           allowanceEn: '5 learners with labs',
-          allowanceEs: '5 estudiantes con laboratorios'),
+          allowanceEs: '5 estudiantes con laboratorios',
+          bestForEn: 'A small class or team training together',
+          bestForEs: 'Una clase pequeña o un equipo en formación'),
     ],
   ),
   'trillionos-security': ProductPlans(
@@ -284,17 +348,23 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           name: 'Personal',
           price: r'$12',
           allowanceEn: '1 device',
-          allowanceEs: '1 dispositivo'),
+          allowanceEs: '1 dispositivo',
+          bestForEn: 'One personal computer or phone',
+          bestForEs: 'Un ordenador o teléfono personal'),
       PlanTier(
           name: 'Team',
           price: r'$49',
           allowanceEn: '5 devices',
-          allowanceEs: '5 dispositivos'),
+          allowanceEs: '5 dispositivos',
+          bestForEn: 'A small team’s devices',
+          bestForEs: 'Los dispositivos de un equipo pequeño'),
       PlanTier(
           name: 'Business',
           price: r'$169',
           allowanceEn: '20 devices',
-          allowanceEs: '20 dispositivos'),
+          allowanceEs: '20 dispositivos',
+          bestForEn: 'A business covering its staff devices',
+          bestForEs: 'Una empresa que cubre los dispositivos de su personal'),
     ],
   ),
 };
@@ -329,6 +399,12 @@ List<String> planDisclosure(bool spanish) => spanish
         'No plan includes unrestricted usage.',
         'Checkout is closed: nothing can be bought yet.',
       ];
+
+/// The planned AI options notice. Nothing here is switched on: no key is
+/// collected, no provider is activated and no balance is charged.
+String planAiOptionsNotice(bool spanish) => spanish
+    ? 'Opciones de IA previstas: el uso elegible está incluido en su plan; los modelos premium usan un saldo prepago con límite; puede usar su propio proveedor con sus tarifas; el plan de la plataforma sigue aplicándose. Aquí no se recogen claves ni se activa ningún proveedor.'
+    : 'Planned AI options: eligible usage is included in your plan; premium models use a capped prepaid balance; you can use your own provider at their rates; the platform plan still applies. No keys are collected here and no provider is activated.';
 
 String _productName(String slug) {
   for (final Product p in products) {
@@ -422,7 +498,7 @@ class PlanComparisonButton extends StatelessWidget {
   }
 }
 
-/// Every tier, price and allowance for one product, with the disclosure that
+/// Every tier for one product, each as its own card, with the disclosure that
 /// applies to all nine.
 class PlanComparisonDialog extends StatelessWidget {
   const PlanComparisonDialog({super.key, required this.slug});
@@ -511,26 +587,29 @@ class PlanComparisonDialog extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    for (int i = 0; i < plans.tiers.length; i++) ...<Widget>[
-                      if (i > 0)
-                        Divider(height: 1, color: dark ? _lineDark : _lineLight),
-                      _TierRow(
-                        tier: plans.tiers[i],
+                    const SizedBox(height: 10),
+                    for (final PlanTier tier in plans.tiers)
+                      _TierCard(
+                        tier: tier,
                         spanish: spanish,
                         gold: gold,
                         ink: ink,
                         muted: muted,
+                        dark: dark,
                       ),
-                    ],
                     if (plans.note(spanish).isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 4),
                       Text(
                         plans.note(spanish),
                         style: TextStyle(
                             color: muted, fontSize: 12.5, height: 1.45),
                       ),
                     ],
+                    const SizedBox(height: 14),
+                    Text(
+                      planAiOptionsNotice(spanish),
+                      style: TextStyle(color: muted, fontSize: 12.5, height: 1.45),
+                    ),
                     const SizedBox(height: 14),
                     for (final String line in planDisclosure(spanish))
                       Padding(
@@ -572,13 +651,15 @@ class PlanComparisonDialog extends StatelessWidget {
   }
 }
 
-class _TierRow extends StatelessWidget {
-  const _TierRow({
+/// One tier, as its own card: price, unit limit and who it is for.
+class _TierCard extends StatelessWidget {
+  const _TierCard({
     required this.tier,
     required this.spanish,
     required this.gold,
     required this.ink,
     required this.muted,
+    required this.dark,
   });
 
   final PlanTier tier;
@@ -586,6 +667,7 @@ class _TierRow extends StatelessWidget {
   final Color gold;
   final Color ink;
   final Color muted;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -607,14 +689,21 @@ class _TierRow extends StatelessWidget {
         height: 1.25,
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: dark ? _lineDark : _lineLight),
+        color: dark ? _navy : const Color(0xFFFFFDF8),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              if (constraints.maxWidth >= 420) {
+              if (constraints.maxWidth >= 380) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -634,10 +723,15 @@ class _TierRow extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             tier.allowance(spanish),
-            style: TextStyle(color: muted, fontSize: 13, height: 1.4),
+            style: TextStyle(color: ink, fontSize: 13.5, height: 1.4),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tier.bestFor(spanish),
+            style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
           ),
         ],
       ),

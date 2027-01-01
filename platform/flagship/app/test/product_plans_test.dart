@@ -36,6 +36,8 @@ void main() {
         expect(t.price, contains(r'$'), reason: '${p.slug} ${t.name}');
         expect(t.allowanceEn.trim(), isNotEmpty, reason: '${p.slug} ${t.name}');
         expect(t.allowanceEs.trim(), isNotEmpty, reason: '${p.slug} ${t.name}');
+        expect(t.bestForEn.trim(), isNotEmpty, reason: '${p.slug} ${t.name}');
+        expect(t.bestForEs.trim(), isNotEmpty, reason: '${p.slug} ${t.name}');
       }
     }
   });
@@ -119,11 +121,14 @@ void main() {
       expect(find.text(t.name), findsWidgets, reason: t.name);
       expect(find.text(t.price), findsWidgets, reason: t.price);
       expect(find.text(t.allowanceEn), findsWidgets, reason: t.name);
+      expect(find.text(t.bestForEn), findsWidgets, reason: t.name);
     }
     expect(find.text('Reference pricing · USD per month'), findsOneWidget);
     expect(find.text('Not for sale yet.'), findsOneWidget);
     expect(find.textContaining('No plan includes unrestricted usage.'),
         findsOneWidget);
+    expect(find.textContaining('Planned AI options:'), findsOneWidget);
+    expect(find.textContaining('No keys are collected here'), findsOneWidget);
   });
 
   testWidgets('Spanish labels the comparison and keeps the prices',
@@ -150,6 +155,7 @@ void main() {
     expect(find.text('Aún no está a la venta.'), findsOneWidget);
     expect(find.textContaining('Ningún plan incluye uso ilimitado.'),
         findsOneWidget);
+    expect(find.textContaining('Opciones de IA previstas:'), findsOneWidget);
   });
 
   testWidgets('mobile 320px with large text does not overflow',
