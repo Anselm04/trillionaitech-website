@@ -569,6 +569,9 @@ class SiteLanguageSheet extends StatelessWidget {
                     ? Icons.check
                     : Icons.translate),
                 title: Text(option.name),
+                subtitle: ExcludeSemantics(
+                  child: Text(option.code == "en" ? "New Zealand" : option.englishName),
+                ),
                 selected: option.code == controller.code,
                 onTap: () async {
                   final ScaffoldMessengerState? messenger =
