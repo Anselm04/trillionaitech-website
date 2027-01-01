@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 
 import 'i18n/locale_scope.dart';
+import 'product_plans.dart';
 
 /// Brand palette. Repeated locally, as `hero.dart` does, so this card can be
 /// used from `main.dart`, `screens.dart` or a test without an import cycle.
@@ -155,6 +156,8 @@ class HomeProductCard extends StatelessWidget {
                           height: 1.45,
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      PlanSummaryLine(slug: slug),
                       const SizedBox(height: 14),
                       Wrap(
                         spacing: 10,
