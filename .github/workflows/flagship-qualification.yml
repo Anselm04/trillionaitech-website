@@ -43,6 +43,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           export CHROME_PATH="$(command -v google-chrome)"
           test -x "$CHROME_PATH"
+          node --test preview.test.mjs
           node qualify.mjs 2>&1 | tee "$RUNNER_TEMP/flagship.log"
       - name: Map browser error locations to Dart
         if: failure()
@@ -177,4 +178,3 @@ jobs:
           export OUTBOX_DISPOSABLE_TEST=yes OUTBOX_FIXTURE_TOKEN="$(openssl rand -hex 32)"
           psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE flagship.test_marker(token text); INSERT INTO flagship.test_marker VALUES ('$OUTBOX_FIXTURE_TOKEN')"
           node --test outbox/test/integration.test.ts
-

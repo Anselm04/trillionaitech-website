@@ -17,3 +17,6 @@ Future<bool> writeLocale(String key, String value) async => false;
 
 /// Removes the stored language. Always false on native until persistence exists.
 Future<bool> clearLocale(String key) async => false;
+
+/// Non-browser targets have no document element.
+void setDocumentLanguage(String code) {}

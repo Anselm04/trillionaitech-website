@@ -13,6 +13,10 @@ import 'locale_preference_stub.dart'
 
 /// Reads and writes the visitor's chosen language.
 class LocalePreference {
+  static void setDocumentLanguage(String code) =>
+      adapter.setDocumentLanguage(normalise(code));
+
+
   const LocalePreference._();
 
   /// Storage key. Namespaced so it cannot collide with the theme preference.
