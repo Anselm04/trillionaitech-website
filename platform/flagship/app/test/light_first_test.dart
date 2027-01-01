@@ -10,7 +10,7 @@ import 'package:trillionai_flagship/hero.dart';
 /// daylight hero itself, so a later change cannot quietly bring the dark
 /// canvas back as the opening screen.
 class _MemoryStore implements AppearanceStore {
-  _MemoryStore([this.value]);
+  _MemoryStore();
 
   String? value;
 
@@ -91,5 +91,41 @@ void main() {
     final Text headline =
         tester.widget<Text>(find.text('Any business.\nEvery ambition.'));
     expect(headline.style?.color, Colors.white);
+  });
+
+  testWidgets('narrow copy sits on a strong ivory scrim, not the mountain',
+      (tester) async {
+    await tester.pumpWidget(_hero());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final Iterable<Container> containers =
+        tester.widgetList<Container>(find.byType(Container));
+    expect(
+      containers.any((Container c) {
+        final Decoration? decoration = c.decoration;
+        return decoration is BoxDecoration &&
+            decoration.color == const Color(0xF7FBF6EC);
+      }),
+      isTrue,
+      reason: 'phones need a full-width ivory scrim behind the hero copy',
+    );
+  });
+
+  testWidgets('the daylight core tile keeps light text on deep gold',
+      (tester) async {
+    await tester.pumpWidget(_hero());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final Material core = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('hero-tile-')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(core.color, const Color(0xFF72500F));
   });
 }

@@ -20,6 +20,7 @@ class _Palette {
     required this.veil,
     required this.washColors,
     required this.washStops,
+    required this.scrim,
     required this.ink,
     required this.body,
     required this.gold,
@@ -43,6 +44,7 @@ class _Palette {
   final Color veil;
   final List<Color> washColors;
   final List<double> washStops;
+  final Color scrim;
   final Color ink;
   final Color body;
   final Color gold;
@@ -61,11 +63,15 @@ class _Palette {
   final Color outline;
   final Color outlineText;
 
+  /// True when this appearance paints a solid scrim behind narrow copy.
+  bool get hasScrim => scrim != const Color(0x00000000);
+
   static const _Palette day = _Palette(
     canvas: Color(0xFFFBF6EC),
     veil: Color(0x40FFF7EB),
     washColors: <Color>[Color(0xFFFBF6EC), Color(0xE6FBF6EC), Color(0x00FBF6EC)],
     washStops: <double>[0, 0.42, 0.82],
+    scrim: Color(0xF7FBF6EC),
     ink: Color(0xFF0E1F33),
     body: Color(0xFF3C4A5C),
     gold: Color(0xFF72500F),
@@ -75,7 +81,7 @@ class _Palette {
     tileEdge: Color(0x66B8862B),
     tileText: Color(0xFF0E1F33),
     tileMuted: Color(0xFF5A6675),
-    core: Color(0xFFB77A24),
+    core: Color(0xFF72500F),
     coreEdge: Color(0xFF7A4F13),
     coreText: Color(0xFFFFF7EB),
     trace: Color(0x99B8862B),
@@ -90,6 +96,7 @@ class _Palette {
     veil: Color(0x00000000),
     washColors: <Color>[Color(0xF0061121), Color(0xB3061121)],
     washStops: <double>[0, 1],
+    scrim: Color(0x00000000),
     ink: Colors.white,
     body: Color(0xFFE3E7ED),
     gold: Color(0xFFEDBC57),
@@ -333,8 +340,22 @@ class HeroPanel extends StatelessWidget {
               ]),
             );
           }
+          final Widget copy = _copy(context, true, p);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _copy(context, true, p), const SizedBox(height: 28), _network(context, p),
+            if (p.hasScrim)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: p.scrim,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: copy,
+              )
+            else
+              copy,
+            const SizedBox(height: 28),
+            _network(context, p),
           ]);
         })),
       ]),
