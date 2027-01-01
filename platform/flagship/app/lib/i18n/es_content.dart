@@ -387,6 +387,6 @@ const List<EsFaqCopy> esFaqs = <EsFaqCopy>[
   ),
   EsFaqCopy(
     '¿Cómo registro mi interés en un producto?',
-    'Abra la página del producto y elija «Registrar interés». Si el formulario está desactivado, puede escribirnos desde su correo. No es una reserva ni un pedido, y no le inscribe en ningún boletín.',
+    'Para registrar su interés, escriba a hello@trillionaitech.com e indique el producto. El formulario de prueba solo admite datos ficticios y no envía correos. No se hace ninguna reserva ni se le suscribe a un boletín.',
   ),
 ];
