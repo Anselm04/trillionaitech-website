@@ -21,7 +21,7 @@ export const OUTBOX_SQL = {
    */
   recoverExpiredLeases: `
     UPDATE flagship.outbox
-       SET state = 'pending', available_at = now()
+       SET state = CASE WHEN attempts >= $1 THEN 'failed' ELSE 'pending' END, available_at = now()
      WHERE state = 'processing' AND available_at <= now()
     RETURNING receipt
   `,

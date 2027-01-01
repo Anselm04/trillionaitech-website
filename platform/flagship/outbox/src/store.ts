@@ -9,7 +9,7 @@ import type { ClaimedJob, Enquiry, OutboxRow, OutboxState, RetryOutcome } from "
  */
 export type OutboxStore = {
   /** Return abandoned leases to the queue. Resolves with how many were recovered. */
-  recoverExpiredLeases(now: number): Promise<number>;
+  recoverExpiredLeases(now: number, maxAttempts?: number): Promise<number>;
   /** Atomically claim up to `limit` due rows, leasing each for `leaseMs`. */
   claimDue(now: number, limit: number, leaseMs: number): Promise<ClaimedJob[]>;
   /** Record delivery. Resolves `false` when the fence is stale. */
@@ -65,12 +65,12 @@ export class InMemoryOutboxStore implements OutboxStore {
     }
   }
 
-  async recoverExpiredLeases(now: number): Promise<number> {
+  async recoverExpiredLeases(now: number, maxAttempts = 5): Promise<number> {
     if (this.#latency) await Promise.resolve();
     let recovered = 0;
     for (const row of this.#rows.values()) {
       if (row.state === "processing" && row.availableAt <= now) {
-        row.state = "pending";
+        row.state = row.attempts >= maxAttempts ? "failed" : "pending";
         row.availableAt = now;
         recovered += 1;
       }

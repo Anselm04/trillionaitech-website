@@ -131,3 +131,45 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash platform/flagship/server/qualify-postgres.sh
+  outbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: fixture-only-password
+          POSTGRES_DB: flagship_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d flagship_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: platform/flagship
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - name: Install locked server dependencies
+        run: npm ci --prefix server --ignore-scripts --no-audit --no-fund
+      - name: Verify worker behaviour against the simulated CRM
+        run: node --test $(find outbox/test -name '*.test.ts' ! -name integration.test.ts)
+      - name: Check database claims, retries and crash recovery
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: fixture-only-password
+          PGDATABASE: flagship_test
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f server/schema.sql
+          export OUTBOX_DISPOSABLE_TEST=yes OUTBOX_FIXTURE_TOKEN="$(openssl rand -hex 32)"
+          psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE flagship.test_marker(token text); INSERT INTO flagship.test_marker VALUES ('$OUTBOX_FIXTURE_TOKEN')"
+          node --test outbox/test/integration.test.ts
+

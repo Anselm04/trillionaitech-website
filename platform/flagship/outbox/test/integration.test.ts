@@ -1,32 +1,4 @@
-/**
- * Integration tests against a real, disposable PostgreSQL.
- *
- * These are the tests the unit suites cannot be: they execute the actual SQL, so
- * `FOR UPDATE SKIP LOCKED`, the `CASE` in `markRetry`, and the `uuid[]` cast are
- * measured rather than asserted.
- *
- * Safety rails, all deliberate:
- *
- *   - The connection must be loopback. A non-loopback host is refused outright,
- *     so this can never point at a real server by accident.
- *   - The database name must end in `_test`. A production database is refused.
- *   - The driver is loaded through `createRequire` resolved against
- *     `platform/flagship/server/package.json`, so this uses the `pg` the server
- *     package already depends on and adds no dependency of its own.
- *   - Every row is fictional (`example.invalid`). The CRM is simulated in
- *     process; nothing is sent anywhere.
- *   - When no driver or no database is reachable the whole suite skips with a
- *     reason, rather than failing and looking like a regression.
- *
- * Run it against a throwaway server:
- *
- *   docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres \
- *     -e POSTGRES_DB=flagship_test postgres:16
- *   node --test platform/flagship/outbox/test/integration.test.ts
- *
- * Or point it elsewhere with `OUTBOX_TEST_DATABASE_URL`.
- */
-
+/** Only the isolated CI service, with the real server/schema.sql and a fresh marker. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
@@ -67,67 +39,12 @@ function loadPg(): PgModule | undefined {
 
 /* --------------------------------------------------------------- safety rail */
 
-const DEFAULT_URL = "postgres://postgres:postgres@127.0.0.1:5432/flagship_test";
-const CONNECTION_STRING = process.env["OUTBOX_TEST_DATABASE_URL"] ?? DEFAULT_URL;
-
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
-
-/** Returns a refusal reason, or `undefined` when the target is safe to touch. */
-function refuseTarget(url: string): string | undefined {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return `not a connection URL: ${url}`;
-  }
-  if (!LOOPBACK.has(parsed.hostname)) {
-    return `refusing non-loopback host ${parsed.hostname}`;
-  }
-  const database = parsed.pathname.replace(/^\//, "");
-  if (!database.endsWith("_test")) {
-    return `refusing database "${database}": the name must end with _test`;
-  }
-  return undefined;
-}
-
-const refusal = refuseTarget(CONNECTION_STRING);
-const pg = refusal ? undefined : loadPg();
-const skipReason =
-  refusal ??
-  (pg ? undefined : `pg is not installed under ${SERVER_MANIFEST}`);
-
-/* ------------------------------------------------------------------- schema */
-
-/*
- * Test fixture DDL mirroring the confirmed columns.
- *
- * This is not the production migration and deliberately differs in one place:
- * production CHECKs `reply_consent` true, which makes the worker's consent gate
- * unreachable. Here the constraint is omitted so the gate can actually be
- * exercised. That is the point of the test, not an oversight.
- */
-const SCHEMA_SQL = [
-  `CREATE SCHEMA IF NOT EXISTS flagship`,
-  `DROP TABLE IF EXISTS flagship.outbox`,
-  `DROP TABLE IF EXISTS flagship.enquiries`,
-  `CREATE TABLE flagship.enquiries (
-     receipt uuid PRIMARY KEY,
-     request_id uuid NOT NULL UNIQUE,
-     product text NOT NULL,
-     email text NOT NULL,
-     brief text NOT NULL,
-     reply_consent boolean NOT NULL,
-     marketing_consent boolean NOT NULL DEFAULT false,
-     received_at timestamptz NOT NULL DEFAULT now()
-   )`,
-  `CREATE TABLE flagship.outbox (
-     receipt uuid PRIMARY KEY REFERENCES flagship.enquiries(receipt) ON DELETE CASCADE,
-     state text NOT NULL DEFAULT 'pending'
-       CHECK (state IN ('pending', 'processing', 'sent', 'failed')),
-     attempts integer NOT NULL DEFAULT 0,
-     available_at timestamptz NOT NULL DEFAULT now()
-   )`,
-] as const;
+const enabled = process.env["OUTBOX_DISPOSABLE_TEST"] === "yes";
+const token = process.env["OUTBOX_FIXTURE_TOKEN"] ?? "";
+const CONNECTION_STRING = "postgres://postgres@127.0.0.1:5432/flagship_test";
+const pg = enabled ? loadPg() : undefined;
+const skipReason = enabled ? undefined : "requires the isolated outbox CI service";
+const seeded: string[] = [];
 
 /* --------------------------------------------------------------------- data */
 
@@ -149,6 +66,7 @@ async function seed(
   for (let index = 0; index < count; index += 1) {
     const receipt = randomUUID();
     receipts.push(receipt);
+    seeded.push(receipt);
     await client.query(
       `INSERT INTO flagship.enquiries
          (receipt, request_id, product, email, brief, reply_consent, marketing_consent)
@@ -177,7 +95,10 @@ async function seed(
 }
 
 async function reset(client: PgClient): Promise<void> {
-  await client.query("TRUNCATE flagship.outbox, flagship.enquiries");
+  if (seeded.length) {
+    await client.query("DELETE FROM flagship.enquiries WHERE receipt = ANY($1::uuid[]) AND email = $2", [seeded, FICTIONAL_EMAIL]);
+    seeded.length = 0;
+  }
 }
 
 async function rowState(
@@ -254,9 +175,10 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
     assert.ok(pg, "pg must be loadable when the suite is not skipped");
     client = new pg.Client({ connectionString: CONNECTION_STRING });
     await client.connect();
-    for (const statement of SCHEMA_SQL) {
-      await client.query(statement);
-    }
+    assert.match(token, /^[a-f0-9]{64}$/);
+    const check = await client.query("SELECT 1 FROM flagship.test_marker WHERE token = $1 AND current_database() = 'flagship_test' AND NOT EXISTS (SELECT FROM flagship.enquiries)", [token]);
+    assert.equal(check.rows.length, 1, "requires a fresh disposable database");
+    await client.query("SET statement_timeout = '5s'");
   });
 
   after(async () => {
@@ -272,6 +194,7 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
     assert.ok(pg);
     const other = new pg.Client({ connectionString: CONNECTION_STRING });
     await other.connect();
+    await other.query("SET statement_timeout = '5s'");
 
     try {
       const storeA = new PgOutboxStore((text, params) => client.query(text, params));
@@ -622,22 +545,24 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
 
   it("never delivers a row without reply consent", async () => {
     await reset(client);
-    const [receipt] = await seed(client, 1, { replyConsent: false });
-
+    await assert.rejects(seed(client, 1, { replyConsent: false }), {code: "23514"});
     const h = harness(client);
-    const result = await runOutboxBatch({
-      store: h.store,
-      crm: h.crm,
-      log: h.log,
-      now: Date.now,
-    });
+    const result = await runOutboxBatch({store: h.store, crm: h.crm, log: h.log, now: Date.now});
+    assert.equal(result.claimed, 0);
+    assert.equal(h.crm.attempts.length, 0);
+  });
 
-    assert.equal(result.consentBlocked, 1);
-    assert.equal(result.sent, 0);
-    assert.equal(h.crm.attempts.length, 0, "the CRM must not be called");
-
+  it("does not send again when the last allowed claim crashes", async () => {
+    await reset(client);
+    const [receipt] = await seed(client, 1);
+    const h = harness(client);
+    assert.equal((await h.store.claimDue(0, 1, 1000)).length, 1);
+    await client.query("UPDATE flagship.outbox SET available_at = now() WHERE receipt = $1", [receipt]);
+    await runOutboxBatch({store: h.store, crm: h.crm, log: h.log, now: Date.now, maxAttempts: 1});
+    assert.equal(h.crm.attempts.length, 0);
     const row = await rowState(client, receipt!);
     assert.equal(row?.state, "failed");
+    assert.equal(row?.attempts, 1);
   });
 
   /* ------------------------------------------------------------ uuid cast */

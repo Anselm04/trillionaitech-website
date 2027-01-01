@@ -88,7 +88,10 @@ function emptyResult(): BatchResult {
  * the worse failure for a lead pipeline.
  */
 export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResult> {
-  const { store, crm, log, now } = options;
+  const { store, crm, now } = options;
+  const log: Logger = (record) => {
+    try { options.log(record); } catch { /* A telemetry failure must never reschedule a delivery. */ }
+  };
   const leaseMs = options.leaseMs ?? DEFAULTS.leaseMs;
   const maxAttempts = options.maxAttempts ?? DEFAULTS.maxAttempts;
   const baseDelayMs = options.baseDelayMs ?? DEFAULTS.baseDelayMs;
@@ -99,7 +102,7 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
   const result = emptyResult();
   const startedAt = now();
 
-  result.recovered = await store.recoverExpiredLeases(startedAt);
+  result.recovered = await store.recoverExpiredLeases(startedAt, maxAttempts);
   if (result.recovered > 0) {
     log({ event: "outbox.leases_recovered", count: result.recovered });
   }

@@ -57,7 +57,7 @@ describe("SQL contract", () => {
 
     assert.ok(sql.includes("state = 'processing'"));
     assert.ok(sql.includes("available_at <= now()"));
-    assert.ok(sql.includes("state = 'pending'"), "a recovered row goes back to the queue");
+    assert.ok(sql.toLowerCase().includes("case when attempts >= $1 then 'failed' else 'pending' end"), "only recover rows below the limit");
   });
 
   it("the enquiry load selects the consent columns", () => {

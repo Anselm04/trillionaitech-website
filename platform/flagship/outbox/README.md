@@ -83,27 +83,7 @@ node --experimental-strip-types --test platform/flagship/outbox/test/*.test.ts
 is the only place `FOR UPDATE SKIP LOCKED`, the `CASE` in `markRetry` and the
 `uuid[]` cast are actually measured.
 
-```bash
-docker run --rm -d -p 5432:5432 \
-  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=flagship_test postgres:16
-
-node --test platform/flagship/outbox/test/integration.test.ts
-```
-
-Point it elsewhere with `OUTBOX_TEST_DATABASE_URL`. Two rails refuse anything
-unsafe, and both are tested:
-
-- the host must be loopback (`127.0.0.1`, `localhost`, `::1`);
-- the database name must end in `_test`.
-
-The driver is loaded with `createRequire` resolved against
-`platform/flagship/server/package.json`, so it uses the `pg` the server package
-already depends on. This module adds no dependency of its own. When `pg` or the
-database is unavailable the suite **skips with a reason** rather than failing, so
-a machine without Postgres does not look like a regression.
-
-The suite creates its own `flagship` schema and drops/recreates both tables, so
-it needs a disposable database, not a shared one.
+The outbox CI job loads the server schema in a disposable PostgreSQL database on 127.0.0.1, then creates a per-run marker. Integration tests require explicit opt-in and the matching token. They clean up only their own fictional receipts. A missing driver or database fails the opted-in run.
 
 ## Wiring it into the server
 
@@ -132,7 +112,7 @@ Run more than one process and the `SKIP LOCKED` claim keeps them apart.
 
 ## What is verified, and what is not
 
-**Verified by the unit suites** — 42 tests, executed with no database:
+**Verified by the unit suites** — executed with no database:
 
 - claiming: due filtering, batch bound, lease exclusivity, fence token minting
 - concurrency: four workers over twelve rows, twelve deliveries, no receipt twice
@@ -164,7 +144,7 @@ Run more than one process and the `SKIP LOCKED` claim keeps them apart.
 - a crash before completion leaves the row recoverable, and the attempt limit
   still bounds it
 - a full drain leaves no row `pending` or `processing`
-- a row without reply consent is never delivered and is marked `failed`
+- the schema rejects rows without consent before any CRM attempt
 - the `uuid[]` cast round-trips every receipt
 - no visitor data reaches the log during a real pass
 
@@ -180,7 +160,3 @@ Run more than one process and the `SKIP LOCKED` claim keeps them apart.
 - **No scheduler.** Nothing here decides how often to run, how many workers to
   run, or how to alert when rows sit in `failed`. Those are operational
   decisions for the owner.
-- **The integration DDL is a fixture, not the migration.** It mirrors the
-  confirmed columns but omits the production `CHECK (reply_consent)` so the
-  consent gate can be exercised. Production keeps the constraint, which makes
-  that gate defence-in-depth.

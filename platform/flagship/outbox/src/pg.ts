@@ -54,10 +54,10 @@ export class PgOutboxStore implements OutboxStore {
     this.#query = query;
   }
 
-  async recoverExpiredLeases(_now: number): Promise<number> {
+  async recoverExpiredLeases(_now: number, maxAttempts = 5): Promise<number> {
     const { rows } = await this.#query<{ receipt: string }>(
       OUTBOX_SQL.recoverExpiredLeases,
-      [],
+      [maxAttempts],
     );
     return rows.length;
   }
