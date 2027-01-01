@@ -160,20 +160,20 @@ class HeroPanel extends StatelessWidget {
       Text('${s.hero('attention1', 'You describe your dream business.')}\n${s.hero('attention2', 'Our AI builds it, runs it and grows it.')}',
         style: TextStyle(color: p.gold, fontSize: compact ? 22 : 27,
           fontWeight: FontWeight.w700, height: 1.25)),
-      const SizedBox(height: 22),
+      SizedBox(height: compact ? 22 : 16),
       Semantics(header: true, child: Text('${s.hero('headline1', 'Any business.')}\n${s.hero('headline2', 'Every ambition.')}',
         style: TextStyle(color: p.ink, fontSize: compact ? 34 : 52,
           height: 1.06, fontWeight: FontWeight.w800))),
       Text(s.hero('headlineItalic', 'One intelligent ecosystem.'),
         style: TextStyle(color: p.ink, fontSize: compact ? 29 : 43,
           height: 1.12, fontFamily: 'serif', fontStyle: FontStyle.italic)),
-      const SizedBox(height: 22),
+      SizedBox(height: compact ? 22 : 16),
       Text(s.hero('supporting', 'We’re developing tools to help you turn a business idea into a website, reach customers and manage everyday tasks.'),
         style: TextStyle(color: p.body, fontSize: 17, height: 1.5)),
-      const SizedBox(height: 20),
+      SizedBox(height: compact ? 20 : 14),
       Text(s.hero('closing', 'From your first idea to a global enterprise.'),
         style: TextStyle(color: p.gold, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 20),
+      SizedBox(height: compact ? 20 : 14),
       Text(s.hero('preview', 'You can plan on this device or ask our AI about your project. No automatic build starts here.'),
         style: TextStyle(color: p.body, fontSize: 15, height: 1.4)),
       const SizedBox(height: 18),
@@ -353,7 +353,7 @@ class HeroPanel extends StatelessWidget {
           constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
             padding: EdgeInsets.symmetric(
-                horizontal: wide ? 31 : 20, vertical: wide ? 56 : 28),
+                horizontal: wide ? 31 : 20, vertical: wide ? 16 : 28),
             child: wide
               ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   Expanded(
