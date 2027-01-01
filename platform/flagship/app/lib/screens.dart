@@ -855,9 +855,10 @@ class ProductScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return PageBody(
       children: <Widget>[
-        TextButton(
+        TextButton.icon(
           onPressed: () => go('/products'),
-          child: const Text('\u2190 All products'),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: const Text('All products'),
         ),
         const SizedBox(height: 8),
         StageBadge(product.stageLabel),
@@ -987,9 +988,10 @@ class ServiceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return PageBody(
       children: <Widget>[
-        TextButton(
+        TextButton.icon(
           onPressed: () => go('/services'),
-          child: const Text('\u2190 All services'),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: const Text('All services'),
         ),
         const SizedBox(height: 8),
         Text(

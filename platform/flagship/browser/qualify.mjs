@@ -272,10 +272,14 @@ async function qualifyViewport(browser, origin, viewport) {
           await clickName(page, 'Open menu');
           await waitForAccessibleName(page, 'Products');
         }
-        // The sheet is the last thing in the tree; the footer also says
-        // "Products", so the sheet's entry is the last match.
-        await clickName(page, 'Products', needsMenu ? 'last' : 'first');
+        if (needsMenu) {
+          await clickName(page, 'Products', 'last');
+        } else {
+          const products = page.getByRole('button', { name: 'Products', exact: true });
+          await products.click({ timeout: 5000 });
+        }
         await waitForHash(page, '#/products');
+        await enableSemantics(page);
         await waitForText(page, 'AppForge');
         await assertFitsViewport(page, 'products list');
       },

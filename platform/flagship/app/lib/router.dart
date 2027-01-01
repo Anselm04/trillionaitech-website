@@ -394,8 +394,12 @@ class _NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Semantics(
+      container: true,
       selected: selected,
       button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
