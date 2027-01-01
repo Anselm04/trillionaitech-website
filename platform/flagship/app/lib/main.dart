@@ -9,6 +9,7 @@ import 'appearance.dart';
 import 'contact_email.dart';
 import 'content.dart' show publicEmail;
 import 'hero.dart';
+import 'enquiry_receipt.dart';
 import 'home_product_card.dart';
 import 'router.dart';
 
@@ -302,7 +303,8 @@ class BrandBar extends StatelessWidget {
 
 class Enquiry extends StatefulWidget {
   final String slug, name;
-  const Enquiry(this.slug, this.name, {super.key});
+  final http.Client? client;
+  const Enquiry(this.slug, this.name, {super.key, this.client});
   @override
   State<Enquiry> createState() => _EnquiryState();
 }
@@ -338,25 +340,28 @@ class _EnquiryState extends State<Enquiry> {
       status = null;
     });
     try {
-      final result = await http
-          .post(endpoint('enquiries'),
+      final post = widget.client?.post ?? http.post;
+      final result = await post(endpoint('enquiries'),
               headers: {'Content-Type': 'application/json'},
               body: jsonEncode({...values, 'requestId': id}))
           .timeout(const Duration(seconds: 12));
       if (!mounted) return;
-      if (result.statusCode == 202) {
-        final body = jsonDecode(result.body);
-        if (body['status'] == 'recorded' && body['receipt'] is String) {
-          final messenger = ScaffoldMessenger.of(context);
-          Navigator.of(context).pop();
-          messenger.showSnackBar(SnackBar(
-              content: Text(s
-                  .enquiry('success', 'Enquiry recorded. Reference {receipt}')
-                  .replaceAll('{receipt}', '${body["receipt"]}'))));
-          return;
-        }
+      final receipt = confirmedReceipt(result.statusCode, result.body);
+      if (receipt != null) {
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).pop();
+        messenger.showSnackBar(SnackBar(
+            content: Text(s
+                .enquiry('success', 'Enquiry recorded. Reference {receipt}')
+                .replaceAll('{receipt}', receipt))));
+        return;
       }
+      // Only an explicit conflict proves this ID belongs to another payload.
+      // Keep it on network errors so a retry can recover the original receipt.
+      if (result.statusCode == 409) previous = null;
       status = switch (result.statusCode) {
+        409 => s.enquiry('err409',
+            'This reference belongs to a different enquiry. Review your details and submit again for a new reference.'),
         422 => s.enquiry('err422',
             'Check your email and enter at least 10 characters in your brief.'),
         429 => s.enquiry(

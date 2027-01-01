@@ -137,6 +137,7 @@ const Map<String, String> esEnquiry = <String, String>{
   'privacy': 'Al enviar esto, acepta nuestra política de privacidad.',
   'required': 'Obligatorio',
   'optional': 'Opcional',
+  'err409': 'Esta referencia pertenece a otra consulta. Revise los datos y vuelva a enviarlos para obtener una referencia nueva.',
   'err422': 'Revise el correo y escriba al menos 10 caracteres.',
   'err429': 'Límite de solicitudes alcanzado. Espere antes de volver a intentarlo.',
   'errUnconfirmed': 'Registro sin confirmar. Vuelva a intentarlo sin cambiar los datos.',
