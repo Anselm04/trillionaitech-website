@@ -60,14 +60,24 @@ for (const product of Object.values(COURSE_PRODUCTS)) {
   for (const paymentLink of product.paymentLinks) PAYMENT_LINK_TO_GRANTS.set(paymentLink, [...product.grants]);
 }
 
-export function productForPaidPath(path) { return PATH_TO_PRODUCT.get(String(path || '')) || null; }
-export function grantsForPaymentLink(paymentLink) { return [...(PAYMENT_LINK_TO_GRANTS.get(String(paymentLink || '')) || [])]; }
+export function productForPaidPath(path) {
+  return PATH_TO_PRODUCT.get(String(path || '')) || null;
+}
+
+export function grantsForPaymentLink(paymentLink) {
+  return [...(PAYMENT_LINK_TO_GRANTS.get(String(paymentLink || '')) || [])];
+}
+
 export function productCookieName(product) {
   if (product === 'starter') return 'tat_starter_access';
   return `tat_course_${String(product || '').replace(/[^a-z0-9]+/gi,'_').toLowerCase()}`;
 }
+
 export function isProductLandingPage(path, product) {
   if (product === 'starter') return path === STARTER_PAGE;
   return COURSE_PRODUCTS[product]?.page === path;
 }
-export const PAID_COURSE_ASSETS = Object.freeze([...new Set(Object.values(COURSE_PRODUCTS).flatMap(product=>product.assets))].sort());
+
+export const PAID_COURSE_ASSETS = Object.freeze(
+  [...new Set(Object.values(COURSE_PRODUCTS).flatMap(product=>product.assets))].sort()
+);

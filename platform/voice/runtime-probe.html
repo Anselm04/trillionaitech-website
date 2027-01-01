@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-voice-runtime-probe="idle">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TrillionAI Voice Runtime Qualification</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:900px;margin:40px auto;padding:0 20px;line-height:1.5;background:#0d1117;color:#e6edf3}
+    button{font:inherit;font-weight:700;padding:12px 18px;border-radius:10px;border:0;cursor:pointer}
+    pre{white-space:pre-wrap;word-break:break-word;padding:16px;border:1px solid #30363d;border-radius:8px;background:#161b22}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TrillionAI Voice Runtime Qualification</h1>
+    <p>This protected diagnostic runs the self-hosted speech engine on this device. It will play a short locally generated sentence, interrupt it, request microphone permission, then ask you to speak a fixed phrase.</p>
+    <button id="voice-probe-start" type="button">Run voice qualification</button>
+    <p id="voice-probe-status" aria-live="polite">Ready.</p>
+    <pre id="voice-probe-output">{"passed":false,"status":"idle"}</pre>
+  </main>
+  <script type="module">
+    import { runVoiceProbeIntoDocument } from './voice-runtime-probe.js';
+    document.getElementById('voice-probe-start').addEventListener('click',()=>{
+      document.documentElement.dataset.voiceRuntimeProbe='running';
+      runVoiceProbeIntoDocument().catch(error=>{
+        document.documentElement.dataset.voiceRuntimeProbe='fail';
+        document.getElementById('voice-probe-status').textContent=`FAIL — ${error?.message||error}`;
+      });
+    });
+  </script>
+</body>
+</html>

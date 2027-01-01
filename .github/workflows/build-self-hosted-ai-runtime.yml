@@ -1,0 +1,91 @@
+name: Build self-hosted AI runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/video-generation-foundation]
+    paths:
+      - 'platform/tutor/**'
+      - 'scripts/build-self-hosted-webllm.sh'
+      - 'scripts/deploy-self-hosted-webllm.mjs'
+      - 'tests/self-hosted-ai-packaging.test.mjs'
+      - 'tests/webllm-provider.test.mjs'
+      - 'tests/platform-gate.test.mjs'
+      - '.github/workflows/build-self-hosted-ai-runtime.yml'
+
+permissions:
+  contents: read
+
+env:
+  TRILLIONAI_WEBLLM_MODEL_REVISION: 38f1bf9c80b1c005775c9308303530a6aaa87f09
+  TRILLIONAI_WEBLLM_EXPECTED_LICENSE: apache-2.0
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts '@mlc-ai/web-llm@0.2.86'
+          python -m pip install --upgrade pip
+          python -m pip install 'huggingface_hub>=0.26,<1'
+      - name: Build TrillionAI self-hosted browser AI package
+        run: npm run build:ai-runtime
+      - name: Verify local-only package
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=vendor/webllm/0.2.86
+          manifest="$root/manifest.json"
+          provenance="$root/provenance.json"
+          test -s "$root/webllm.js"
+          test -s "$root/MODEL-LICENSE.txt"
+          test -s "$manifest"
+          test -s "$provenance"
+          grep -q '"selfHosted": true' "$manifest"
+          grep -q '"engine": "webllm"' "$manifest"
+          grep -q '"version": "0.2.86"' "$manifest"
+          ! grep -q 'https://huggingface.co' "$manifest"
+          ! grep -q 'cdn.jsdelivr.net' "$manifest"
+          python - <<'PY'
+          import json, os, pathlib
+          root=pathlib.Path('vendor/webllm/0.2.86')
+          data=json.loads((root/'manifest.json').read_text())
+          provenance=json.loads((root/'provenance.json').read_text())
+          expected=os.environ['TRILLIONAI_WEBLLM_MODEL_REVISION']
+          assert data['modelRevision'] == expected
+          assert provenance['revision'] == expected
+          assert provenance['requestedRevision'] == expected
+          assert data['modelLicense'].lower() == 'apache-2.0'
+          assert data['modelLicenseSource'] in {'model-card','base-model-card'}
+          assert data['modelLicenseRepository']
+          assert data['modelLicenseRevision']
+          assert data['baseModelRepository'] == 'HuggingFaceTB/SmolLM2-135M-Instruct'
+          assert data['baseModelRevision']
+          prefix='/vendor/webllm/0.2.86/'
+          assert data['model']['baseUrl'].startswith(prefix)
+          assert data['model']['modelLibUrl'].startswith(prefix)
+          model=root/pathlib.PurePosixPath(data['model']['baseUrl'][len(prefix):])
+          lib=root/pathlib.PurePosixPath(data['model']['modelLibUrl'][len(prefix):])
+          for name in ['mlc-chat-config.json','ndarray-cache.json','tokenizer.json','tokenizer_config.json']:
+              assert (model/name).is_file() and (model/name).stat().st_size > 0, name
+          assert lib.is_file() and lib.stat().st_size > 0
+          PY
+      - name: Run self-hosted tutor/gate tests
+        run: node --test tests/self-hosted-ai-packaging.test.mjs tests/webllm-provider.test.mjs tests/platform-gate.test.mjs
+      - name: Archive controlled AI runtime package
+        uses: actions/upload-artifact@v4
+        with:
+          name: trillionai-self-hosted-ai-webllm-0.2.86
+          path: vendor/webllm/0.2.86
+          if-no-files-found: error
+          retention-days: 7

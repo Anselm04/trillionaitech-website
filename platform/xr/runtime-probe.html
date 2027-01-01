@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-xr-runtime-probe="idle">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>TrillionAI XR Runtime Qualification</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:1000px;margin:32px auto;padding:0 20px;background:#06111e;color:#f7fbff;line-height:1.5}
+    canvas{width:100%;height:420px;border:1px solid #24415c;border-radius:14px;background:#06111e}
+    button{font:inherit;font-weight:700;padding:12px 18px;border-radius:10px;border:0;cursor:pointer;margin:14px 0}
+    pre{white-space:pre-wrap;word-break:break-word;padding:16px;border:1px solid #24415c;border-radius:10px;background:#091827}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TrillionAI XR Runtime Qualification</h1>
+    <p>This protected diagnostic must enter a genuine immersive WebXR session. In the headset, use a controller to select the <strong>Evidence</strong> station. PASS requires that selection to propagate through the TrillionScene tutor bridge.</p>
+    <canvas id="xr-probe-canvas" width="1200" height="700"></canvas>
+    <button id="xr-probe-start" type="button">Enter VR qualification</button>
+    <p id="xr-probe-status" aria-live="polite">Ready.</p>
+    <pre id="xr-probe-output">{"passed":false,"status":"idle"}</pre>
+  </main>
+  <script type="module">
+    import { runXRProbeIntoDocument } from './xr-runtime-probe.js';
+    document.getElementById('xr-probe-start').addEventListener('click',()=>{
+      document.documentElement.dataset.xrRuntimeProbe='running';
+      runXRProbeIntoDocument().catch(error=>{
+        document.documentElement.dataset.xrRuntimeProbe='fail';
+        document.getElementById('xr-probe-status').textContent=`FAIL — ${error?.message||error}`;
+      });
+    });
+  </script>
+</body>
+</html>

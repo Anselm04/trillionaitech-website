@@ -1,0 +1,89 @@
+{
+  "courseId": "ai-business-starter",
+  "title": "AI Business Starter Kit — Full Build-It-for-Real Course",
+  "version": "18 October 2026",
+  "generatedFrom": ["courses/starter-course.js", "courses/depth/starter-depth.js"],
+  "chunks": [
+    {
+      "id": "starter-course-scope",
+      "module": null,
+      "title": "Course promise, output and limitations",
+      "text": "Turn a vague business idea into a researched, priced, legally-aware, testable first offer with a working sales-and-delivery path and a 30-day market-validation plan. Finish with a documented target customer and problem, evidence log, competitor map, defined offer, unit economics, price test, business-setup action list, working sales page/checkout/delivery test, launch measurement plan and 30-day execution schedule. The course teaches a controllable implementation process; customers, revenue, profit, market response, third-party services, legal requirements and platform behaviour remain external dependencies.",
+      "sourceType": "course-front-matter",
+      "sourceLabel": "AI Business Starter Kit — course scope and limitations",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-1",
+      "module": 0,
+      "title": "Define the problem and first customer",
+      "text": "Objective: choose one specific customer and one meaningful problem without hiding behind a product idea. A problem is the undesirable current situation; an outcome is the improved state. Narrow targeting creates testing clarity. Define the first customer by role, context and buying trigger; describe the last real situation in which the problem occurs; state the cost in time, money, risk, frustration or missed opportunity; write the desired outcome without naming the product; list at least 20 realistic places or people where that customer can be reached. Verification: remove the proposed product name. If the customer, problem and desired outcome are still clear, the statement passes.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 1 — Define the problem and first customer",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-2",
+      "module": 1,
+      "title": "Collect real demand evidence",
+      "text": "Replace assumptions with direct, behavioural and commercial evidence. Evidence strength rises from assumption to indirect, direct, behavioural and commercial evidence. Past behaviour is more informative than hypothetical intent. Recruit relevant target customers, ask about the last time the problem occurred, ask what they did and what it cost, avoid pitching during discovery, and record exact phrases separately from interpretation. Maintain an evidence table and distinguish observations from assumptions. Likes, compliments and hypothetical purchase answers are weak evidence. Verification: if the proposed idea disappeared, the evidence should still demonstrate that the customer problem exists.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 2 — Collect real demand evidence",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-3",
+      "module": 2,
+      "title": "Research competitors and build the smallest useful offer",
+      "text": "Research direct and substitute alternatives including manual work, spreadsheets, agencies, free tools and doing nothing. Record the target customer, promise, pricing model, strengths, complaints and limitations with sources. Build the smallest useful offer that delivers one meaningful outcome without unnecessary scope. State the customer, outcome and mechanism clearly. List inclusions, exclusions, delivery method, delivery time and support boundary. Show the offer to target customers and record confusion or objections. Do not copy competitor wording or make claims beyond what can actually be delivered.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 3 — Research competitors and build the smallest useful offer",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-4",
+      "module": 3,
+      "title": "Calculate costs, contribution and a testable price",
+      "text": "Set a price using economics, value and market evidence rather than guessing. Contribution per sale equals selling price minus variable cost per sale. Break-even units equal fixed costs divided by contribution per sale. These calculations describe economics and do not predict sales volume. List variable and fixed costs, estimate delivery and support effort, calculate contribution at several candidate prices, calculate break-even scenarios, compare relevant alternatives, choose a test price and define what evidence would cause the price or packaging to change.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 4 — Calculate costs, contribution and a testable price",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-5",
+      "module": 4,
+      "title": "Set up the business responsibly in New Zealand",
+      "text": "Identify the business structure, tax, consumer, privacy and marketing obligations relevant to the planned offer. Use current official sources such as Business.govt.nz, Companies Office, IRD, Consumer Protection NZ and the Office of the Privacy Commissioner. Record the structure being used or considered, verify GST obligations against current IRD guidance, use ONECheck before committing to a name, audit sales claims for accuracy, map personal information collection and access, and document consent and unsubscribe handling for commercial electronic marketing where relevant. Escalate unresolved legal, tax or regulated-industry questions to an appropriate professional or regulator. AI is not the final authority for these rules.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 5 — Set up the business responsibly in New Zealand",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-6",
+      "module": 5,
+      "title": "Build the sales page, checkout and delivery path",
+      "text": "Create a working path from interested visitor to paid customer to promised delivery. The website explains the offer, a secure third-party payment provider handles card data, and fulfilment delivers the purchased result. The controllable success criterion is a verified test transaction followed by correct delivery, not a future conversion-rate promise. The sales page should make the buyer, problem, outcome, inclusions, exclusions, price, limitations and support route clear. Test the complete visitor-to-checkout-to-delivery path before relying on it commercially.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 6 — Build the sales page, checkout and delivery path",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-7",
+      "module": 6,
+      "title": "Launch and measure real behaviour",
+      "text": "Treat launch as another validation stage. Measure behaviour that helps make decisions rather than collecting vanity metrics. Useful signals include qualified visits, meaningful calls to action, checkout starts, purchases, refunds, support questions and repeated objections. If people arrive but do not click, investigate clarity and relevance. If they click but do not purchase, investigate price, trust, checkout friction and product-market fit rather than assuming a single cause. Record objections and repeated friction so the next version is based on evidence.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 7 — Launch and measure real behaviour",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    },
+    {
+      "id": "starter-module-8",
+      "module": 7,
+      "title": "Run the 30-day execution plan",
+      "text": "Turn the launch into a repeatable sequence of actions, measurements and decisions. Use a weekly rhythm to execute customer contact, offer tests, sales-path checks and measurement. Compare evidence with the original hypothesis, update assumptions when the market contradicts them, and make a go, revise or stop decision based on observed behaviour. The strongest final proof of learning is a completed real project that passes the course acceptance test, not merely reading every page or receiving a certificate.",
+      "sourceType": "course-module",
+      "sourceLabel": "Module 8 — Run the 30-day execution plan",
+      "sourceUrl": "/downloads/r/7f9c2a4e8b61-starter.html"
+    }
+  ]
+}

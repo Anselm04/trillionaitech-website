@@ -3,7 +3,36 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:starter-knowledge": "node scripts/build-starter-knowledge.mjs",
+    "build:ai-runtime": "bash scripts/build-self-hosted-webllm.sh",
+    "build:qualification-runtimes": "node scripts/build-qualification-runtimes.mjs",
+    "check:qualification-build-machine": "node scripts/build-qualification-runtimes.mjs --check",
     "deploy:commercial-gate": "npx wrangler deploy --config wrangler.commercial.jsonc",
-    "test:commercial-gate": "node --test tests/commercial-gate.test.mjs"
+    "test:commercial-gate": "node --test tests/commercial-gate.test.mjs",
+    "deploy:ai-runtime": "node scripts/deploy-self-hosted-webllm.mjs",
+    "verify:ai-runtime-browser": "node scripts/verify-ai-runtime-browser.mjs",
+    "build:voice-runtime": "bash scripts/build-local-voice-runtime.sh",
+    "deploy:voice-runtime": "node scripts/deploy-local-voice-runtime.mjs",
+    "verify:voice-device": "node scripts/verify-voice-device-evidence.mjs",
+    "verify:xr-device": "node scripts/verify-xr-device-evidence.mjs",
+    "verify:video-runtime": "node scripts/verify-video-runtime.mjs",
+    "verify:video-runtime-browser": "node scripts/verify-video-runtime-browser.mjs",
+    "verify:qualification-isolation": "node scripts/verify-qualification-isolation.mjs",
+    "deploy:platform-assets": "node scripts/deploy-platform-assets.mjs",
+    "deploy:qualification-staging": "node scripts/deploy-qualification-staging.mjs",
+    "prepare:kv-binary": "node scripts/prepare-kv-binary-chunks.mjs",
+    "upload:kv-binary": "node scripts/upload-kv-binary-chunks.mjs",
+    "render:videos": "node scripts/render-course-videos.mjs",
+    "package:videos": "node scripts/package-course-videos.mjs",
+    "deploy:videos": "node scripts/deploy-course-videos.mjs",
+    "qualify": "node scripts/qualify-trillion-platform.mjs",
+    "qualify:runtime": "node scripts/qualify-trillion-platform.mjs --runtime",
+    "release:verify": "node scripts/release-qualified-platform.mjs",
+    "release:deploy": "node scripts/release-qualified-platform.mjs --deploy",
+    "verify:deployed": "node scripts/verify-deployed-platform.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@mlc-ai/web-llm": "0.2.86"
   }
 }

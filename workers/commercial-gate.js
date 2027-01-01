@@ -1,4 +1,4 @@
-import { STARTER_PAGE, grantsForPaymentLink, productCookieName, productForPaidPath, isProductLandingPage } from './course-products.js';
+import { COURSE_PRODUCTS, STARTER_PAGE, grantsForPaymentLink, productCookieName, productForPaidPath, isProductLandingPage } from './course-products.js';
 
 const ACCESS_SECONDS=60*60*24*180;
 const ENTITLEMENT_V2_PREFIX='entitlement:v2:';

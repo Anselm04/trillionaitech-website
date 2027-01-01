@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/gold-standard-starter-course]
+    branches: [feature/gold-standard-starter-course, feature/ai-tutor-foundation, feature/xr-learning-foundation, feature/video-generation-foundation]
 
 permissions:
   contents: read
@@ -22,13 +22,67 @@ jobs:
         shell: bash
         run: |
           set +e
-          node --check courses/gold-standard-starter.js
-          s1=$?
-          node --check workers/course-gate.js
-          s2=$?
-          node --test tests/gold-standard-starter.test.mjs tests/course-gate.test.mjs 2>&1 | tee gold-test-output.txt
-          s3=${PIPESTATUS[0]}
-          status=$(( s1 || s2 || s3 ))
+          files=(
+            courses/gold-standard-starter.js
+            courses/xr/ai-business-starter-scene.js
+            courses/video/ai-business-starter-video-projects.js
+            workers/course-products.js
+            workers/course-gate.js
+            workers/platform-gate.js
+            workers/progress-api.js
+            workers/root-gate.js
+            platform/capabilities.js
+            platform/progress/progress-sync.js
+            platform/tutor/tutor-ui.js
+            platform/tutor/tutor-controller.js
+            platform/tutor/webllm-provider.js
+            platform/voice/voice-provider.js
+            platform/voice/microphone.js
+            platform/voice/local-stt-provider.js
+            platform/voice/vad-provider.js
+            platform/voice/local-tts-provider.js
+            platform/voice/speech-queue.js
+            platform/voice/voice-session-controller.js
+            platform/voice/voice-ui.js
+            platform/voice/web-audio-output.js
+            platform/voice/pcm-capture.js
+            platform/voice/pcm-capture-worklet.js
+            platform/voice/sherpa-local-runtime.js
+            platform/voice/sherpa-asr-worker.js
+            platform/voice/sherpa-tts-worker.js
+            platform/voice/voice-runtime-bootstrap.js
+            platform/xr/scene-schema.js
+            platform/xr/xr-capabilities.js
+            platform/xr/tutor-scene-bridge.js
+            platform/xr/native-webgl-renderer.js
+            platform/xr/webxr-session.js
+            platform/xr/xr-runtime.js
+            platform/xr/xr-ui.js
+            platform/video/media-schema.js
+            platform/video/storyboard.js
+            platform/video/svg-frame-renderer.js
+            platform/video/captions.js
+            platform/video/ffmpeg-encoder.js
+            platform/video/video-ui.js
+            scripts/prepare-kv-binary-chunks.mjs
+            scripts/upload-kv-binary-chunks.mjs
+            scripts/deploy-local-voice-runtime.mjs
+            scripts/deploy-self-hosted-webllm.mjs
+            scripts/deploy-platform-assets.mjs
+            scripts/render-course-videos.mjs
+            scripts/deploy-course-videos.mjs
+            scripts/package-course-videos.mjs
+            scripts/qualify-trillion-platform.mjs
+            scripts/release-qualified-platform.mjs
+            scripts/verify-deployed-platform.mjs
+          )
+          status=0
+          for file in "${files[@]}"; do
+            node --check "$file" || status=1
+          done
+          node --test tests/*.test.mjs 2>&1 | tee gold-test-output.txt
+          tests_status=${PIPESTATUS[0]}
+          status=$(( status || tests_status ))
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
       - name: Upload test evidence
