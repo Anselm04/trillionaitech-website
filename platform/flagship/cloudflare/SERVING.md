@@ -1,0 +1,122 @@
+# Cloudflare serving adapter
+
+`handler.mjs` is the Worker-compatible request handler for the flagship
+release. It wraps the existing live Worker handler — passed in unchanged — and
+answers only the selected apex routes of the flagship. `assemble.mjs` builds
+the Worker module from the repository sources.
+
+Nothing here deploys, registers a route, changes DNS or activates a binding.
+
+## Interface
+
+```js
+import { createFlagshipHandler } from './handler.mjs';
+
+export default createFlagshipHandler({ legacy, manifest, catalogue, subjects, consult });
+```
+
+| Option | Shape | Notes |
+|---|---|---|
+| `legacy` | `{ fetch(request, env, ctx) }` | The existing live handler. Called with the exact `Request`, `env` and `ctx` it would have received. |
+| `manifest` | release manifest object | `domain` must be `trillionaitech.com`; `routes.files` is the allowlist; `routes.reserved` must include `/index.html`; `routes.modules` must be the two browser modules. |
+| `catalogue` | the nine catalogue rows | Validated: nine unique slugs, known stage, non-empty name and tagline. |
+| `subjects` | `enquiry-subjects.json` (or its `subjects` array) | Validated: every catalogue slug present, `not-sure` present. |
+| `consult` | `({ message, locale, context }) => { reply, context, action }` | The real `consult()` from `server/consultant.ts`, injected by the assembly step. |
+
+The factory throws at construction when any of these is missing or invalid, so
+a bad release fails at startup rather than at the first request.
+
+## Routing
+
+The decision is `planRoutes()` from `../browser/domain-plan.mjs`, called with
+`pages: ['/']` and `files: manifest.routes.files`.
+
+| Request | Result |
+|---|---|
+| any host other than `trillionaitech.com` (including `www`) | existing handler |
+| `GET`/`HEAD` on a published page (`/about`, `/products/appforge`, `/services/marketing`, …) | `302` to `/#/about`, query preserved |
+| `GET`/`HEAD` `/` | `/flagship-home.html` from `FLAGSHIP_ASSETS` |
+| `GET`/`HEAD` an allowlisted file or one of the two browser modules | that file from `FLAGSHIP_ASSETS` |
+| `/api/v1/catalogue` | the nine products, `checkout: false`, `acceptingEnquiries: false`, ETag + 304 |
+| `/api/v1/consultation/chat` `POST` | same-origin bounded JSON, answered by the injected `consult()` |
+| `/api/v1/enquiries` `POST` | `503 intake_closed` |
+| `/api/v1/consultation/slots`, `/api/v1/consultation/book` | `503 calendar_closed` |
+| any other `/api/v1/...` | `404 not_found` — never forwarded to the shop |
+| `/index.html`, `/api/stripe-webhook`, `/courses`, `/downloads`, `/learn`, `/free`, `/.well-known`, `/sitemap.xml`, `/robots.txt`, policy pages, unlisted paths | existing handler |
+
+Every response the adapter produces carries `cache-control: no-store` (or
+`private, no-cache` for assets), `x-content-type-options: nosniff` and
+`x-robots-tag: noindex, nofollow`.
+
+### Chat
+
+`POST /api/v1/consultation/chat` requires `Origin` equal to the request origin,
+`content-type: application/json`, a body of at most 12288 bytes with only
+`message` (≤ 800 characters), `locale` (`en` or `es`) and an optional
+`context` (`[a-z0-9_-]{0,64}`). Duplicate JSON keys are refused. The reply is
+checked against `{ reply: string, context: string, action: 'book'|'none'|'human' }`
+before it is returned; anything else is `503 unconfirmed`. Rate limit: 40
+messages per client per minute, 8 in flight, 4096 tracked clients.
+
+## Assembly
+
+```bash
+node platform/flagship/cloudflare/assemble.mjs \
+  --manifest <path to the release manifest> \
+  --out <fresh directory outside the repository>
+```
+
+The output is deterministic — the same inputs produce byte-identical files:
+
+```
+<out>/cloudflare/worker.mjs        Worker entry, default export
+<out>/cloudflare/handler.mjs       copy of handler.mjs
+<out>/cloudflare/consultant.mjs    server/consultant.ts, types stripped,
+                                   catalogue inlined (no fs, no readFileSync)
+<out>/cloudflare/legacy.mjs        copy of workers/course-gate.js
+<out>/browser/domain-plan.mjs      the routing plan the handler imports
+<out>/release-manifest.json        the manifest that was injected
+<out>/assembly-manifest.json       path, size and SHA-256 of each file
+```
+
+The consultant module is produced with `node:module` `stripTypeScriptTypes`
+and the two filesystem anchors are replaced exactly once each; the script
+fails if either anchor is missing or duplicated, or if the stripped module
+still mentions `node:fs` or `readFileSync`. The live handler is copied at
+assembly time and is never committed here, so no guard, binding or secret is
+duplicated in Git.
+
+The destination must be a fresh directory outside the repository.
+
+## Bindings
+
+The assembled Worker needs one binding:
+
+- `FLAGSHIP_ASSETS` — the static assets of the release package, with
+  `html_handling: "none"` and no SPA fallback. The compiled Flutter web output
+  is mounted at the root with `index.html` renamed to `flagship-home.html`,
+  and `domain-plan.mjs` and `storefront-entry.mjs` sit at the root.
+
+When `FLAGSHIP_ASSETS` is absent or its `fetch` fails, `/` and the allowlisted
+files answer `503 assets_unavailable` (or `503 unavailable` when the binding
+throws). The catalogue and the closed API routes keep working, and nothing
+falls through to the shop's `/index.html`.
+
+## Tests
+
+```bash
+node --test tests/flagship-cloudflare-serving.test.mjs
+```
+
+Covers the homepage, the allowlist, the legacy hand-off (same `Request`, `env`
+and `ctx`), the published-page redirects, unknown API rejection, the catalogue
+and its ETag, the closed intake/slots/booking routes, chat validation and
+limits, missing and failing bindings, invalid construction input, and the
+assembly of a Worker module from the real consultant source.
+
+## Not done here
+
+No deployment, no Worker route, no DNS change, no binding activation and no
+wrangler configuration change. The existing handler stays the default for every
+path not listed above, so a cutover is reversible by removing the flagship
+route.
