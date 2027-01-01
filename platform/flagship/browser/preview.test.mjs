@@ -174,6 +174,11 @@ test("every product and service can be enquired about", () => {
     "an enquiry about these products would be refused",
   );
   assert.ok(subjects.includes("not-sure"), "a visitor cannot say they are not sure yet");
+  const serviceIds = appServiceSlugs.map((slug) =>
+    catalogueSlugs.includes(slug) ? "service-" + slug : slug);
+  const intents = [...catalogueSlugs, ...serviceIds, "not-sure"];
+  assert.equal(new Set(intents).size, intents.length, "two choices use one enquiry subject");
+  assert.deepEqual([...subjects].sort(), intents.sort(), "enquiry subjects do not match route choices");
   assert.equal(new Set(subjects).size, subjects.length, "duplicate enquiry subject");
   for (const slug of subjects) assert.match(slug, /^[a-z][a-z0-9-]+$/);
 });

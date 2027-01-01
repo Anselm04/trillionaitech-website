@@ -6,6 +6,7 @@ import 'i18n/locale_scope.dart';
 import 'i18n/strings.dart';
 import 'package:http/http.dart' as http;
 import 'appearance.dart';
+import 'catalogue_validation.dart';
 import 'contact_email.dart';
 import 'content.dart' show publicEmail;
 import 'hero.dart';
@@ -24,14 +25,7 @@ Future<Map<String, dynamic>> loadCatalogue() async {
   final result =
       await http.get(endpoint('catalogue')).timeout(const Duration(seconds: 8));
   if (result.statusCode != 200) throw Exception('Catalogue unavailable');
-  final data = jsonDecode(utf8.decode(result.bodyBytes)) as Map<String, dynamic>;
-  if (data['version'] != 1 ||
-      data['products'] is! List ||
-      data['products'].length != 9 ||
-      data['checkout'] != false) {
-    throw const FormatException('Unexpected catalogue');
-  }
-  return data;
+  return validateCatalogue(jsonDecode(utf8.decode(result.bodyBytes)));
 }
 
 class FlagshipApp extends StatefulWidget {
@@ -51,6 +45,7 @@ class _FlagshipAppState extends State<FlagshipApp> {
     _locale.restore();
     _appearance.load();
     _appearance.addListener(_onAppearanceChanged);
+    _router.addListener(_cancelPendingEnquiry);
   }
 
   void _onAppearanceChanged() => setState(() {});
@@ -65,7 +60,7 @@ class _FlagshipAppState extends State<FlagshipApp> {
   late final FlagshipRouterDelegate _router = FlagshipRouterDelegate(
     navigatorKey: _navigator,
     homeBuilder: (BuildContext context, ValueChanged<String> go) =>
-        Flagship(go: go, onThemeToggle: _toggleTheme),
+        Flagship(go: go, onThemeToggle: _toggleTheme, enquire: _enquire),
     enquire: _enquire,
     onThemeToggle: _toggleTheme,
   );
@@ -82,20 +77,38 @@ class _FlagshipAppState extends State<FlagshipApp> {
     super.dispose();
   }
 
+  // Reject repeated taps while awaiting the availability check or dialog.
+  Object? _pendingEnquiry;
+
+  void _cancelPendingEnquiry() => _pendingEnquiry = null;
+
   /// Open the enquiry form for a product or service.
   ///
   /// The gate is the catalogue's own `acceptingEnquiries` flag. If it is not
   /// true, nothing is collected and the visitor is told so plainly.
   Future<void> _enquire(String slug, String name) async {
+    if (_pendingEnquiry != null) return;
+    final request = Object();
+    _pendingEnquiry = request;
+    try {
+      await _showEnquiry(slug, name, request);
+    } finally {
+      if (_pendingEnquiry == request) _pendingEnquiry = null;
+    }
+  }
+
+  Future<void> _showEnquiry(String slug, String name, Object request) async {
     Map<String, dynamic>? data;
     try {
       data = await loadCatalogue();
     } catch (_) {
       /* Unreadable catalogue is treated as closed. */
     }
+    if (!mounted || _pendingEnquiry != request) return;
     final BuildContext? context = _navigator.currentState?.overlay?.context;
     if (context == null) return;
-    if (data?['acceptingEnquiries'] == true) {
+    if (data != null && data['acceptingEnquiries'] == true &&
+        (data['enquirySubjects'] as List).contains(slug)) {
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -175,7 +188,9 @@ class Flagship extends StatefulWidget {
   /// Navigate to a route. A hero tile opens the product page it names.
   final ValueChanged<String> go;
 
-  const Flagship({super.key, this.onThemeToggle, this.go = _noopGo});
+  final SiteEnquire? enquire;
+
+  const Flagship({super.key, this.onThemeToggle, this.enquire, this.go = _noopGo});
   @override
   State<Flagship> createState() => _FlagshipState();
 }
@@ -220,15 +235,33 @@ class _FlagshipState extends State<Flagship> {
                 FutureBuilder<Map<String, dynamic>>(
                     future: response,
                     builder: (context, snapshot) {
-                      if (snapshot.hasError) {
-                        return OutlinedButton(
-                            onPressed: () => setState(() {
-                                  response = load();
-                                }),
-                            child: Text(LocaleScope.stringsOf(context).isTranslated ? 'Volver a cargar productos' : 'Retry loading products'));
-                      }
-                      if (!snapshot.hasData) {
+                      if (snapshot.connectionState != ConnectionState.done) {
                         return const LinearProgressIndicator();
+                      }
+                      if (snapshot.hasError || !snapshot.hasData) {
+                        final es = LocaleScope.stringsOf(context).isTranslated;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(es
+                                  ? 'No se pudo comprobar la disponibilidad. Puede consultar las descripciones de los productos.'
+                                  : 'We could not check availability. You can still read about the products.'),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 12, runSpacing: 8, children: [
+                              OutlinedButton(
+                                onPressed: () => setState(() { response = load(); }),
+                                child: Text(es ? 'Volver a cargar productos' : 'Retry loading products'),
+                              ),
+                              TextButton(
+                                onPressed: () => widget.go('/products'),
+                                child: Text(es ? 'Ver productos' : 'Browse products'),
+                              ),
+                            ]),
+                          ],
+                        );
                       }
                       final data = snapshot.requireData;
                       return LayoutBuilder(builder: (context, box) {
@@ -246,12 +279,8 @@ class _FlagshipState extends State<Flagship> {
                                   tagline: item['tagline'],
                                   stage: item['stage'],
                                   onView: () => widget.go('/products/${item["slug"]}'),
-                                  onInterest: data['acceptingEnquiries'] == true
-                                      ? () => showDialog<void>(
-                                            context: context,
-                                            barrierDismissible: false,
-                                            builder: (_) => Enquiry(item['slug'], item['name']),
-                                          )
+                                  onInterest: data['acceptingEnquiries'] == true && widget.enquire != null
+                                      ? () => widget.enquire!(item['slug'], item['name'])
                                       : null,
                                 )),
                         ]);

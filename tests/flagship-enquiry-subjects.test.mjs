@@ -15,8 +15,8 @@ const catalogue = JSON.parse(await readFile(catalogueUrl, 'utf8'));
 const contract = JSON.parse(await readFile(subjectsUrl, 'utf8'));
 const subjects = contract.subjects;
 
-async function start(t) {
-  const s = website(async () => receipt, origin);
+async function start(t, store = async () => receipt) {
+  const s = website(store, origin);
   s.listen(0, '127.0.0.1');
   await once(s, 'listening');
   t.after(() => s.close());
@@ -59,9 +59,28 @@ test('every service the site can commission is an accepted enquiry subject', asy
   assert.ok(start > 0, 'services list not found in content.dart');
   const serviceSlugs = [...source.slice(start).matchAll(/^\s*slug: '([a-z0-9-]+)'/gm)].map((m) => m[1]);
   assert.ok(serviceSlugs.length >= 8, 'expected the eight commissionable services');
-  for (const slug of serviceSlugs) {
-    assert.ok(subjects.includes(slug), 'service slug missing from enquiry subjects: ' + slug);
+  const productIds = catalogue.map(([slug]) => slug);
+  const serviceIds = serviceSlugs.map(slug => productIds.includes(slug) ? 'service-' + slug : slug);
+  for (const id of serviceIds) {
+    assert.ok(subjects.includes(id), 'service missing from enquiry subjects: ' + id);
   }
+  const intents = [...productIds, ...serviceIds, 'not-sure'];
+  assert.equal(new Set(intents).size, intents.length);
+  assert.deepEqual([...subjects].sort(), intents.sort());
+});
+
+test('the API preserves separate marketing interests without granting marketing consent', async (t) => {
+  const stored = [];
+  const { post } = await start(t, async lead => {
+    stored.push([lead.product, lead.marketing]);
+    return randomUUID();
+  });
+  for (const product of ['marketing', 'service-marketing']) {
+    const response = await post({ product });
+    assert.equal(response.status, 202, product);
+    assert.equal((await response.json()).status, 'recorded');
+  }
+  assert.deepEqual(stored, [['marketing', false], ['service-marketing', false]]);
 });
 
 test('a service enquiry is recorded instead of rejected as an unknown product', async (t) => {
