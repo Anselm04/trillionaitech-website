@@ -690,11 +690,29 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
         child: LayoutBuilder(builder: (context, box) {
           final columns = box.maxWidth - 32 >= 480 &&
               MediaQuery.textScalerOf(context).scale(16) <= 20 ? 2 : 1;
-          // Build only visible rows, including their native flag elements.
+          // Keep the first two choices attached to the search form even
+          // with a tall text scale in landscape. Virtualise the remaining rows.
+          Widget languageRow(int first) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < columns; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(child: first + i < matches.length
+                          ? _choice(context, matches[first + i], controller)
+                          : const SizedBox.shrink()),
+                    ],
+                  ],
+                ),
+              );
+          }
+          final initial = matches.length < 2 ? matches.length : 2;
           return ListView.builder(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            itemCount: 1 + (matches.length + columns - 1) ~/ columns,
+            itemCount: 1 + (matches.length - initial + columns - 1) ~/ columns,
             itemBuilder: (context, index) {
               if (index == 0) {
                 return Column(
@@ -731,24 +749,11 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
                       const SizedBox(height: 12),
                       if (matches.isEmpty)
                         Text(s.a11y('noLanguage', 'No matching language.')),
+                      for (var i = 0; i < initial; i += columns) languageRow(i),
                   ],
                 );
               }
-              final first = (index - 1) * columns;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < columns; i++) ...[
-                      if (i > 0) const SizedBox(width: 12),
-                      Expanded(child: first + i < matches.length
-                          ? _choice(context, matches[first + i], controller)
-                          : const SizedBox.shrink()),
-                    ],
-                  ],
-                ),
-              );
+              return languageRow(initial + (index - 1) * columns);
             },
           );
         }),
