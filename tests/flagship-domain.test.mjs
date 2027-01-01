@@ -1,0 +1,63 @@
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { domain, planRoutes, previousBookmark } from '../platform/flagship/browser/domain-plan.mjs';
+
+const owner = planRoutes({pages:['/contact','/privacy'], files:['/assets/assets/cards/manager.jpg']});
+const choose = (target, opts) => owner({host:domain, method:'GET', target, candidate:true, ...opts});
+
+test('the domain defaults to the existing site and rollback covers every request', () => {
+  for (const target of ['/', '/contact', '/api/v1/enquiries', '/api/v1/catalogue']) {
+    assert.equal(owner({host:domain,method:'GET',target}), 'existing');
+    for (const candidate of [false, null, 'true', 'false', '0', 1]) {
+      for (const method of ['GET', 'POST']) {
+        assert.equal(choose(target,{candidate,method}), 'existing');
+      }
+    }
+    assert.equal(choose(target,{host:'unrelated.invalid'}), 'existing');
+    assert.equal(choose(target,{host:'www.' + domain}), 'existing');
+  }
+  assert.equal(choose('/?utm_source=check'), 'candidate');
+  assert.equal(choose('/contact',{method:'HEAD'}), 'candidate');
+  assert.equal(choose('/privacy'), 'candidate');
+  assert.equal(choose('/contact',{method:'POST'}), 'existing');
+  assert.equal(choose('/api/v1/enquiries',{method:'POST'}), 'candidate');
+  assert.equal(choose('/api/v1/missing'), 'reject');
+});
+
+test('the published sitemap and customer routes stay with the existing handler', async () => {
+  const sitemap = await readFile(new URL('../sitemap.xml',import.meta.url),'utf8');
+  const urls = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), m => new URL(m[1]));
+  assert.ok(urls.length >= 56);
+  assert.equal(urls.filter(u=>u.pathname==='/').length,1);
+  for (const url of urls) {
+    assert.equal(url.hostname,domain);
+    assert.equal(choose(url.pathname),url.pathname==='/' ? 'candidate' : 'existing',url.pathname);
+  }
+  for (const path of ['/index.html','/privacy.html','/terms.html','/refunds.html','/affiliate-disclosure.html',
+    '/assets/mark.svg','/assets/course-starter/lesson.css','/courses/example','/downloads/example',
+    '/ai-business-starter-kit.html','/sitemap.xml','/robots.txt','/api/stripe-webhook','/learn/article','/free/checklist']) {
+    for (const method of ['GET','HEAD','POST']) {
+      assert.equal(choose(path+'?ref=check',{method}), 'existing',path);
+    }
+    assert.throws(()=>planRoutes({pages:[],files:[path]}), /reserved/);
+  }
+});
+
+test('old storefront anchors can be preserved without treating new hash routes as store links', () => {
+  for (const hash of ['#shop','#free','#learn','#about','#what','#how','#top','#main']) {
+    assert.equal(previousBookmark('/',hash),'/index.html'+hash);
+    assert.equal(previousBookmark('/',hash,'?ref=one%20two'),'/index.html?ref=one%20two'+hash);
+  }
+  for (const hash of ['#/products/appforge','#/about','#/contact','#unknown','']) {
+    assert.equal(previousBookmark('/',hash),null);
+  }
+  assert.equal(previousBookmark('/index.html','#shop'),null);
+});
+
+test('the packaged file list cannot register extra API handlers or the shop itself', () => {
+  for (const path of ['/api','/api/v1/extra','/api/v1/catalogue','/api/v1/enquiries','/index.html']) {
+    assert.throws(()=>planRoutes({pages:[],files:[path]}), /reserved/);
+    assert.throws(()=>planRoutes({pages:[path],files:[]}), /reserved/);
+  }
+});
