@@ -201,8 +201,12 @@ async function qualifyViewport(browser, origin, viewport) {
     }
 
     await step(`${viewport.name}: product cards open details with intake closed`, async () => {
+      await waitForText(page, 'Explore the Ecosystem');
+      await clickName(page, 'Explore the Ecosystem');
       await waitForText(page, 'View AppForge');
-      await clickName(page, 'View AppForge');
+      const card = page.getByRole('button', {name: 'View AppForge', exact: true});
+      await card.waitFor({state: 'visible', timeout: 5000});
+      await card.click({timeout: 5000});
       await waitForHash(page, '#/products/appforge');
       await waitForText(page, 'Register interest');
     }, seen);
