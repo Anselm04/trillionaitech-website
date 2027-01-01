@@ -104,10 +104,19 @@ class _ConsultationState extends State<Consultation> {
       child: Text(es ? 'Empezar de nuevo' : 'Start again'),
     );
     if (!_started) {
-      return OutlinedButton(
-        key: const ValueKey('consult-start'),
-        onPressed: () => setState(() => _started = true),
-        child: Text(es ? 'Preparar un plan' : 'Plan my project'),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(es
+              ? 'Elija un servicio y una etapa para ver tres pasos sugeridos. El plan usa una guía escrita y no reserva citas.'
+              : 'Choose a service and stage for three suggested steps. This guide uses written examples and does not book a consultation.'),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: const ValueKey('consult-start'),
+            onPressed: () => setState(() => _started = true),
+            child: Text(es ? 'Preparar un plan' : 'Plan my project'),
+          ),
+        ],
       );
     }
 

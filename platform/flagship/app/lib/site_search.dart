@@ -171,6 +171,29 @@ List<_SearchEntry> _entriesFor(SiteStrings s) {
       .toList(growable: false);
 }
 
+/// Use the same localized, public-only content for browser and search results.
+/// Never expose the raw hash, query string or visitor's project brief.
+({String title, String description}) pageMetadata(String path, SiteStrings s) {
+  for (final entry in _entriesFor(s)) {
+    if (entry.path != path) continue;
+    var description = entry.description;
+    if (entry.kind == _Kind.product) {
+      final product = products.firstWhere((item) => item.path == path);
+      final status = s.status(
+          product.stage == 'planned' ? 'planned' : 'inDevelopment',
+          product.stageLabel);
+      description = '$status. $description';
+    }
+    return (title: '${entry.title} — TrillionAI Tech', description: description);
+  }
+  return (
+    title: _t(s.isSpanish, 'Page not found', 'Página no encontrada') +
+        ' — TrillionAI Tech',
+    description: _t(s.isSpanish, 'Return to the home page to explore the site.',
+        'Vuelva al inicio para explorar el sitio.'),
+  );
+}
+
 /// Filter and order the entries for [query].
 ///
 /// Every word in the query has to appear somewhere in the entry. Title matches

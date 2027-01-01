@@ -163,18 +163,18 @@ Widget screenFor(String path, ValueChanged<String> go, EnquireCallback enquire,
   if (route.startsWith('/products/')) {
     final Product? product =
         productBySlug(route.substring('/products/'.length));
-    if (product == null) return const NotFoundScreen();
+    if (product == null) return NotFoundScreen(go: go);
     return ProductScreen(product: product, go: go, enquire: enquire);
   }
 
   if (route.startsWith('/services/')) {
     final Service? service =
         serviceBySlug(route.substring('/services/'.length));
-    if (service == null) return const NotFoundScreen();
+    if (service == null) return NotFoundScreen(go: go);
     return ServiceScreen(service: service, go: go, enquire: enquire);
   }
 
-  return const NotFoundScreen();
+  return NotFoundScreen(go: go);
 }
 
 // --------------------------------------------------------------- header
@@ -483,6 +483,25 @@ class Eyebrow extends StatelessWidget {
   }
 }
 
+class _PageHeading extends StatelessWidget {
+  const _PageHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        header: true,
+        child: Text(
+          text,
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
+}
+
 class SectionHeading extends StatelessWidget {
   const SectionHeading(this.text, {super.key});
 
@@ -492,12 +511,16 @@ class SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 26, bottom: 12),
-      child: Text(
-        text,
-        style: Theme.of(context)
-            .textTheme
-            .headlineSmall
-            ?.copyWith(fontWeight: FontWeight.w700),
+      child: Semantics(
+        container: true,
+        header: true,
+        child: Text(
+          text,
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
@@ -683,12 +706,8 @@ class EcosystemScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(es ? 'Ecosistema' : 'Ecosystem'),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           es ? 'Un ecosistema, nueve productos' : 'One ecosystem, nine products',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(es ? 'TrillionAI Tech desarrolla herramientas para crear, probar, lanzar, promocionar, gestionar y proteger su negocio. Podrá usarlas juntas o por separado.' :
@@ -751,19 +770,24 @@ class EcosystemScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
                           p.name,
                           style: Theme.of(context)
                               .textTheme
                               .titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      ),
-                      StageBadge(copy.status(p.stage == 'planned' ? 'planned' : 'inDevelopment', p.stageLabel)),
-                    ],
+                        StageBadge(copy.status(p.stage == 'planned' ? 'planned' : 'inDevelopment', p.stageLabel)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -791,12 +815,8 @@ class ProductsScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(copy.nav('products', 'Products')),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           copy.isTranslated ? 'Nueve productos y su disponibilidad' : 'Nine products and their availability',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(copy.isTranslated
@@ -890,12 +910,8 @@ class ProductScreen extends StatelessWidget {
         const SizedBox(height: 8),
         StageBadge(s.status(product.stage == 'planned' ? 'planned' : 'inDevelopment', product.stageLabel)),
         const SizedBox(height: 12),
-        Text(
+        _PageHeading(
           product.name,
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Text(
@@ -913,7 +929,7 @@ class ProductScreen extends StatelessWidget {
         BodyText(copy?.useCase ?? product.useCase),
         SectionHeading(s.heading('availability', 'Availability')),
         BodyText(
-          s.isTranslated ? 'Este producto aún no está a la venta y no tiene fecha de lanzamiento.' : '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
+          s.isTranslated ? 'Este producto aún no está a la venta y no tiene fecha de lanzamiento. Para registrar su interés, escriba a $publicEmail.' : '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
           'and no release date has been set. To register interest, email $publicEmail.',
         ),
         const SizedBox(height: 20),
@@ -948,12 +964,8 @@ class ServicesScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(copy.nav('services', 'Services')),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           copy.isTranslated ? 'Servicios para su negocio' : 'What you can commission today',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(copy.isTranslated
@@ -1024,12 +1036,8 @@ class ServiceScreen extends StatelessWidget {
           label: Text(LocaleScope.stringsOf(context).action('allServices', 'All services')),
         ),
         const SizedBox(height: 8),
-        Text(
+        _PageHeading(
           copy?.title ?? service.name,
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(copy?.summary ?? service.summary),
@@ -1078,12 +1086,8 @@ class SolutionsScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(copy.nav('solutions', 'Solutions')),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           copy.isTranslated ? 'Soluciones para su negocio' : 'How the ecosystem fits a real business',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         ServiceFinder(go: go),
@@ -1163,12 +1167,8 @@ class IndustriesScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(copy.nav('industries', 'Industries')),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           copy.isTranslated ? 'Cualquier negocio. Toda ambición.' : 'Any business. Every ambition.',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(copy.isTranslated
@@ -1199,12 +1199,8 @@ class PortfolioScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(copy.nav('portfolio', 'Portfolio')),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           copy.heading('portfolio', 'Design concepts'),
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(copy.isTranslated ? 'Estos diseños son ejemplos de lo que podemos crear. No representan trabajos entregados a clientes.' :
@@ -1262,12 +1258,8 @@ class AboutScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(es ? 'Nosotros' : 'About'),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           es ? 'Un pequeño estudio que crea software práctico' : 'A small studio, building practical software',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         for (final String paragraph in (es ? esAbout : aboutParagraphs)) BodyText(paragraph),
@@ -1304,12 +1296,8 @@ class FaqScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(copy.nav('faq', 'FAQ')),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           copy.pageTitle('faq', 'Questions, answered honestly'),
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 18),
         for (final (index, faq) in faqs.indexed)
@@ -1359,12 +1347,8 @@ class ContactScreen extends StatelessWidget {
       children: <Widget>[
         Eyebrow(es ? 'Contacto' : 'Contact'),
         const SizedBox(height: 10),
-        Text(
+        _PageHeading(
           es ? 'Cuéntenos qué le frena' : 'Tell us what slows you down',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
         BodyText(es ? '¿Qué quiere crear o mejorar? Describa su idea en unas frases.' :
@@ -1372,8 +1356,9 @@ class ContactScreen extends StatelessWidget {
           'that takes too long. A short, plain description is more useful than a '
           'specification.',
         ),
-        BodyText(es ? 'La cita solo queda reservada cuando se la confirmemos.' :
-          'No time is reserved until it has been confirmed with you directly.',
+        BodyText(es
+            ? 'Para solicitar una consulta real, escríbanos directamente. La cita solo queda reservada cuando se la confirmemos. El formulario de prueba solo admite datos ficticios y no envía correos.'
+            : 'Email us directly to request a consultation. No time is reserved until we confirm it with you. The test form is for fictional details only and sends no email.',
         ),
         const SizedBox(height: 16),
         PrimaryButton(
@@ -1403,68 +1388,71 @@ class LegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<Section> sections =
-        isPrivacy ? privacySections : termsSections;
-
     final es = LocaleScope.stringsOf(context).isTranslated;
+    final sections = isPrivacy
+        ? (es ? esPrivacySections : privacySections)
+        : termsSections;
     return PageBody(
       maxWidth: 820,
       children: <Widget>[
         Eyebrow(es ? (isPrivacy ? 'Privacidad' : 'Términos') : (isPrivacy ? 'Privacy' : 'Terms')),
         const SizedBox(height: 10),
-        Text(
-          isPrivacy ? 'Privacy policy' : 'Terms of use',
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
+        _PageHeading(
+          isPrivacy ? (es ? 'Política de privacidad' : 'Privacy policy') : 'Terms of use',
         ),
         const SizedBox(height: 14),
-        if (es) const BodyText('Este borrador en inglés requiere revisión antes de publicarse.'),
-        const BodyText(
-          'Draft. This page describes only what the website currently does and '
-          'must be reviewed by the business owner before publication.',
-        ),
+        if (es && !isPrivacy)
+          const BodyText('Este borrador en inglés requiere revisión antes de publicarse.'),
+        BodyText(es && isPrivacy
+            ? 'Borrador. El titular de la empresa debe revisar este aviso antes de su publicación.'
+            : 'Draft. This page describes only what the website currently does and '
+              'must be reviewed by the business owner before publication.'),
         for (final Section section in sections) ...<Widget>[
           SectionHeading(section.title),
           BodyText(section.body),
         ],
-        const SectionHeading('Contact'),
-        SelectableText(
-          publicEmail,
-          style: TextStyle(
-            color: goldOn(context),
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        SectionHeading(es ? 'Contacto' : 'Contact'),
+        const ContactEmail(email: publicEmail),
       ],
     );
   }
 }
 
 class NotFoundScreen extends StatelessWidget {
-  const NotFoundScreen({super.key});
+  const NotFoundScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
 
   @override
   Widget build(BuildContext context) {
-    final es = LocaleScope.stringsOf(context).isTranslated;
+    final copy = LocaleScope.stringsOf(context);
+    final es = copy.isTranslated;
     return PageBody(
       maxWidth: 720,
       children: <Widget>[
-        Eyebrow(LocaleScope.stringsOf(context).heading('notFound', 'Not found')),
+        Eyebrow(copy.heading('notFound', 'Not found')),
         const SizedBox(height: 10),
-        Text(
-          LocaleScope.stringsOf(context).heading('notFoundTitle', 'That page is not here'),
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontWeight: FontWeight.w700),
+        _PageHeading(
+          copy.heading('notFoundTitle', 'That page is not here'),
         ),
         const SizedBox(height: 14),
         BodyText(es ? 'Es posible que el enlace haya cambiado. Consulte las páginas de productos y servicios para continuar.' :
           'The address may have changed, or the link may be out of date. The '
           'products and services pages are the best place to start again.',
+        ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            PrimaryButton(
+              label: copy.action('allProducts', 'All products'),
+              onPressed: () => go('/products'),
+            ),
+            OutlineButton(
+              label: copy.action('allServices', 'All services'),
+              onPressed: () => go('/services'),
+            ),
+          ],
         ),
       ],
     );

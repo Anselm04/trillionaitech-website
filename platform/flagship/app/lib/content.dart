@@ -717,44 +717,43 @@ class Section {
 /// Draft privacy sections. Describes only what this website actually does.
 const List<Section> privacySections = <Section>[
   Section(
-    'What this site collects',
-    'The enquiry form asks for an email address, a short message, and the '
-        'product or service you are asking about. It will not submit until you '
-        'confirm we may reply about that enquiry, so that permission is always '
-        'recorded with it, and it sends a request identifier so a repeated '
-        'submission is not recorded twice. No name, phone number, business name '
-        'or industry is requested, and there is no marketing checkbox.',
+    'Enquiries in this preview',
+    'Use fictional details only. The test form is normally closed. When '
+        'enabled for local testing, it records your email address, chosen '
+        'subject, message and consent choices in a local test database. '
+        'For a real enquiry, email $publicEmail directly.',
   ),
   Section(
-    'Test mode',
-    'While this site is a preview, the enquiry form runs in isolated test mode. '
-        'Visitors are asked to use fictional details, submissions are recorded '
-        'for testing only, and nothing is delivered to an external system or '
-        'sent as an email. No real enquiry reaches a person from this preview.',
+    'Reply and marketing choices',
+    'The form requires permission to reply about the enquiry. The separate '
+        'marketing checkbox is optional and starts unchecked. You can leave it '
+        'unchecked and still submit. The test form sends no email and adds '
+        'nobody to a mailing list.',
   ),
   Section(
-    'Why we hold it',
-    'We use fictional submissions to check that the form works. The form does not collect marketing consent or add anyone to a mailing list.',
+    'Your project brief',
+    'The planner keeps your draft on this page. Copying it puts the text on '
+        'your device’s clipboard. Reviewing it opens a form if testing is '
+        'enabled. Only submitting that form sends the draft to the test server.',
   ),
   Section(
-    'What we do not do',
-    'We do not sell your details, and we do not add you to a mailing list '
-        'because you asked a question.',
+    'Browser preferences',
+    'The site can save your language and light or dark appearance in your '
+        'browser’s local storage. Clear the site’s data in your browser to '
+        'remove those preferences.',
   ),
   Section(
-    'How long we keep it',
-    'Enquiry records are kept only as long as needed to deal with the enquiry '
-        'and any work that follows. You can ask for yours to be deleted.',
+    'Test records',
+    'We use test records to check submissions and retries. The server stores '
+        'a request identifier, receipt and submission time. After a network '
+        'interruption, retrying unchanged details in the same form reuses the '
+        'request identifier. Records remain '
+        'until the test operator removes them or clears the test database.',
   ),
   Section(
     'Your choices',
-    'You can ask what we hold about you, ask for it to be corrected, or ask for '
-        'it to be deleted, by emailing $publicEmail.',
-  ),
-  Section(
-    'Draft status',
-    'This is a draft written against what the website currently does. It must '
-        'be reviewed by the business owner before the site is published.',
+    'We do not sell your details. To ask what we hold about you or request '
+        'a correction or deletion, email $publicEmail.',
   ),
 ];
 

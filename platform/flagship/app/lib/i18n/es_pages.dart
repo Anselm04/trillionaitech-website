@@ -1,4 +1,49 @@
-import '../content.dart' show LifecycleStage;
+import '../content.dart' show LifecycleStage, Section, publicEmail;
+
+/// Spanish draft of the same preview notice as privacySections.
+const esPrivacySections = <Section>[
+  Section(
+    'Consultas en esta vista previa',
+    'Use solo datos ficticios. El formulario de prueba suele estar cerrado. '
+        'Cuando se habilita para pruebas locales, registra en una base de datos '
+        'local su dirección de correo, el asunto elegido, el mensaje y sus '
+        'opciones de consentimiento. Para una consulta real, escriba '
+        'directamente a $publicEmail.',
+  ),
+  Section(
+    'Respuestas y novedades',
+    'Para enviar la consulta debe autorizar una respuesta sobre ese asunto. '
+        'La casilla de novedades es independiente, opcional y está desmarcada '
+        'por defecto. Puede enviar la consulta sin marcarla. El formulario de '
+        'prueba no envía correos ni añade a nadie a una lista de distribución.',
+  ),
+  Section(
+    'Su plan de proyecto',
+    'El borrador permanece en esta página. Si lo copia, el texto pasa al '
+        'portapapeles de su dispositivo. Al revisarlo se abre el formulario si '
+        'las pruebas están habilitadas. El borrador solo llega al servidor de '
+        'prueba cuando envía ese formulario.',
+  ),
+  Section(
+    'Preferencias del navegador',
+    'El sitio puede guardar su idioma y su preferencia de apariencia clara u '
+        'oscura en el almacenamiento local del navegador. Puede eliminarlas '
+        'borrando los datos del sitio en su navegador.',
+  ),
+  Section(
+    'Registros de prueba',
+    'Usamos los registros para comprobar los envíos y reintentos. El servidor '
+        'guarda un identificador de solicitud, una referencia y la fecha y hora '
+        'del envío. Tras un corte de conexión, al reintentar sin cambios en el mismo formulario se '
+        'reutiliza el identificador. Los registros se conservan hasta que el '
+        'responsable de la prueba los elimine o borre la base de datos.',
+  ),
+  Section(
+    'Sus opciones',
+    'No vendemos sus datos. Para saber qué información tenemos sobre usted '
+        'o solicitar su corrección o eliminación, escriba a $publicEmail.',
+  ),
+];
 
 const esStages = [
   LifecycleStage('01', 'Crear', 'Defina qué necesita hacer su empresa.'),

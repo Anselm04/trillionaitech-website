@@ -1,5 +1,11 @@
 name: Flagship local qualification
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'platform/flagship/**'
+      - 'tests/flagship*.mjs'
+      - '.github/workflows/flagship-qualification.yml'
   pull_request:
     branches: [main]
     paths:
@@ -113,6 +119,31 @@ jobs:
               AND e.brief='Automated local enquiry qualification'
               AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
           echo 'PASS: one consented test enquiry, one pending outbox item, no delivery attempts'
+          # Repeat as a distinct service visitor. Restart only the loopback API
+          # to give that visitor a fresh request allowance, retaining the DB.
+          kill "$api_pid"
+          wait "$api_pid"
+          node server/main.ts &
+          api_pid=$!
+          curl -fsS --retry-connrefused --retry 5 --retry-delay 1 "$FLAGSHIP_ORIGIN/api/v1/catalogue" | grep -q '"acceptingEnquiries":true'
+          node browser/enquiry.mjs --service | tee "$RUNNER_TEMP/enquiry-service.log"
+          service_receipt=$(sql -c "SELECT receipt FROM flagship.enquiries WHERE product='service-marketing'")
+          service_request=$(sql -c "SELECT request_id FROM flagship.enquiries WHERE product='service-marketing'")
+          test -n "$service_receipt" && test -n "$service_request"
+          test "$receipt" != "$service_receipt"
+          grep -Fxq "Recorded receipt $service_receipt" "$RUNNER_TEMP/enquiry-service.log"
+          grep -Fxq "Recorded request $service_request" "$RUNNER_TEMP/enquiry-service.log"
+          test "$(sql -c 'SELECT count(*) FROM flagship.enquiries')" = 2
+          test "$(sql -c 'SELECT count(*) FROM flagship.outbox')" = 2
+          test "$(sql -c "SELECT count(*) FROM flagship.enquiries e JOIN flagship.outbox o USING(receipt)
+            WHERE e.email='service@example.invalid' AND e.product='service-marketing'
+              AND e.brief='Automated local marketing service qualification'
+              AND e.reply_consent AND e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
+          test "$(sql -c "SELECT count(*) FROM flagship.enquiries e JOIN flagship.outbox o USING(receipt)
+            WHERE e.email='qa@example.invalid' AND e.product='appforge'
+              AND e.brief='Automated local enquiry qualification'
+              AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
+          echo 'PASS: distinct service receipt, both consent choices preserved, zero delivery attempts'
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

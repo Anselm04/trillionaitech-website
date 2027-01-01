@@ -44,7 +44,7 @@ const Map<String, String> esPageIntros = <String, String>{
   'products':
       'Lo que cada producto pretende hacer, con su estado real y una forma de registrar su interés.',
   'services':
-      'Trabajo que puede encargar hoy, con una explicación honesta de lo que cambia el coste.',
+      'Explore los servicios y los factores que influyen en el alcance de un proyecto.',
   'solutions':
       'Cómo encajan las piezas para un negocio concreto, desde la primera consulta hasta el seguimiento.',
   'industries':
@@ -54,9 +54,8 @@ const Map<String, String> esPageIntros = <String, String>{
   'about':
       'Un estudio pequeño en Palmerston North, Nueva Zelanda, construyendo software práctico.',
   'faq': 'Respuestas directas, incluidas las incómodas.',
-  'contact':
-      'Cuéntenos qué le frena. Respondemos por correo, normalmente en dos días hábiles.',
-  'privacy': 'Qué datos recoge este sitio, por qué y durante cuánto tiempo.',
+  'contact': 'Prepare su proyecto y consulte cómo escribirnos directamente.',
+  'privacy': 'Cómo se tratan las consultas de prueba y las preferencias del navegador.',
   'terms': 'Las condiciones en las que se ofrece este sitio.',
 };
 
@@ -71,6 +70,8 @@ const Map<String, String> esHeadings = <String, String>{
   'about': 'Un estudio pequeño, software práctico',
   'faq': 'Preguntas frecuentes',
   'contact': 'Hablemos de su negocio',
+  'notFound': 'Enlace no válido',
+  'notFoundTitle': 'Página no encontrada',
   'lifecycle': 'Ciclo de vida del ecosistema',
   'availability': 'Disponibilidad',
   'capabilities': 'Funciones previstas',
@@ -115,7 +116,7 @@ const Map<String, String> esStatus = <String, String>{
   'plannedNote':
       'Planificado. El trabajo aún no ha comenzado, y no se ha fijado una fecha de lanzamiento.',
   'notForSale': 'Nada de esto está a la venta.',
-  'interestRecorded': 'Registramos su interés y le escribiremos cuando haya novedades.',
+  'interestRecorded': 'Registro de prueba. No se ha enviado ningún correo.',
   'previewOnly': 'Vista previa: las consultas no se envían desde esta compilación.',
   'enquiriesClosed': 'Las consultas no están disponibles en esta vista previa.',
 };
@@ -134,7 +135,7 @@ const Map<String, String> esEnquiry = <String, String>{
   'messageHint': 'Una o dos frases bastan.',
   'consent': 'Autorizo una respuesta únicamente sobre esta consulta.',
   'marketing': 'Envíenme novedades de TrillionAI Tech (opcional).',
-  'privacy': 'Al enviar esto, acepta nuestra política de privacidad.',
+  'privacy': 'Consulte el borrador de privacidad de esta vista previa.',
   'required': 'Obligatorio',
   'optional': 'Opcional',
   'err409': 'Esta referencia pertenece a otra consulta. Revise los datos y vuelva a enviarlos para obtener una referencia nueva.',

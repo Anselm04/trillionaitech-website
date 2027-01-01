@@ -13,6 +13,9 @@ void main() {
     expect(privacy, contains('fictional'));
     expect(privacy, isNot(contains('optional phone number')));
     expect(privacy, isNot(contains('ticked the separate marketing box')));
+    expect(privacy, contains('separate marketing checkbox is optional and starts unchecked'));
+    expect(privacy, isNot(contains('there is no marketing checkbox')));
+    expect(privacy, contains('adds nobody to a mailing list'));
     expect(terms, contains('planned'));
     expect(terms, contains('in development'));
     expect(terms, isNot(contains('every product listed is in development')));

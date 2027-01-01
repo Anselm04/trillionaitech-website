@@ -52,6 +52,11 @@ class HeroPanel extends StatelessWidget {
           style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)),
           child:Text(s.hero('secondaryCta', 'Explore the Ecosystem'))),
       ]),
+      const SizedBox(height:12),
+      Text(s.isSpanish
+          ? 'Vista previa del proyecto. Prepare un plan en su dispositivo. No hay chat con IA ni se inicia una construcción.'
+          : 'Project preview. Plan your project on this device. No live AI chat or automatic build starts here.',
+        style:const TextStyle(color:Color(0xffe3e7ed),fontSize:14,height:1.4)),
     ],
   );
 

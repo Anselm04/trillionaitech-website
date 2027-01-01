@@ -36,7 +36,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Software a medida y plataformas SaaS',
     ],
     useCase:
-        'Un instalador escribe presupuestos de vallas por la noche y los copia en una hoja de cálculo para no perderlos. AppForge convierte ese hábito en una herramienta: presupuestos, estados y una lista de trabajos en el teléfono.',
+        'Un instalador prepara presupuestos de vallas por la noche. AppForge podría convertir su proceso en una herramienta para consultar los presupuestos, sus estados y los trabajos pendientes desde el teléfono.',
     benefit:
         'Una sola versión de la verdad en lugar de tres bandejas de entrada y una hoja de cálculo.',
   ),
@@ -50,7 +50,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Automatización de marketing',
     ],
     useCase:
-        'Un café recibe reservas por mensaje, correo y teléfono. Marketing reúne esos contactos en un solo lugar y muestra qué campaña trajo a cada persona.',
+        'Una cafetería recibe reservas por mensaje, correo y teléfono. TrillionAI Marketing podría reunirlas y mostrar qué campaña generó cada reserva.',
     benefit: 'Deja de adivinar qué funcionó y empiece a repetirlo.',
   ),
   'manager': EsProductCopy(
@@ -63,7 +63,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Finanzas, compras, inventario y logística (previsto)',
     ],
     useCase:
-        'Un taller de carpintería pregunta por teléfono dónde está cada pedido. Manager muestra cada trabajo en una columna — en cola, en curso, listo — y el equipo deja de caminar hasta la nave para comprobarlo.',
+        'Un taller de carpintería necesita localizar cada pedido. TrillionAI Manager podría mostrar qué trabajos están pendientes, cuáles están en curso y cuáles están listos.',
     benefit: 'Menos idas y venidas, más trabajo terminado.',
   ),
   'testlab': EsProductCopy(
@@ -76,7 +76,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Evidencia estructurada para la revisión',
     ],
     useCase:
-        'Antes de lanzar una nueva versión de una aplicación de reservas, TestLab recorre el flujo de reserva en un teléfono, una tableta y un portátil, y guarda qué se comprobó y qué falló.',
+        'Antes de publicar una aplicación de reservas, TrillionAI TestLab podría comprobar el proceso en un teléfono, una tableta y un portátil, y registrar los resultados.',
     benefit: 'Encuentre los problemas antes que sus clientes.',
   ),
   'trillionengine': EsProductCopy(
@@ -89,7 +89,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Compilaciones para distintas plataformas (previsto)',
     ],
     useCase:
-        'Un estudio independiente quiere probar una idea de juego en una semana. TrillionEngine ofrece un lugar para construir el bucle principal antes de comprometer meses de trabajo.',
+        'Un estudio quiere evaluar una idea de juego antes de dedicarle meses de trabajo. TrillionEngine podría ayudarle a crear un prototipo jugable para ponerla a prueba.',
     benefit: 'Pruebe la idea antes de invertir en ella.',
   ),
   'audit': EsProductCopy(
@@ -102,7 +102,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Apoyo al cumplimiento y al análisis de riesgos',
     ],
     useCase:
-        'Un operador de atención médica necesita demostrar quién accedió a un registro y cuándo. Audit conserva esa secuencia de forma que pueda revisarse más adelante.',
+        'Un centro médico necesita saber quién consultó un registro y cuándo. TrillionAI Audit podría reunir esa información para facilitar su revisión.',
     benefit: 'Respuestas listas cuando llega la pregunta.',
   ),
   'observability': EsProductCopy(
@@ -115,7 +115,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Rendimiento e inteligencia operativa',
     ],
     useCase:
-        'Un sitio de comercio electrónico se ralentiza los viernes por la noche. Observability muestra qué cambió y cuándo, en lugar de obligar a alguien a revisar registros a mano.',
+        'Una tienda en línea funciona con lentitud los viernes por la noche. TrillionAI Observability podría ayudar al equipo a identificar qué cambió y cuándo.',
     benefit: 'Descubra los problemas mientras ocurren, no después.',
   ),
   'education': EsProductCopy(
@@ -128,7 +128,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Desarrollo profesional para equipos',
     ],
     useCase:
-        'Un miembro del equipo administrativo quiere dejar de pedir ayuda para cada cambio pequeño en la hoja de cálculo. Education le enseña las partes que realmente necesita.',
+        'Una persona del equipo administrativo quiere hacer pequeños cambios en una hoja de cálculo sin pedir ayuda. TrillionAI Education podría ofrecerle ejercicios centrados en esas tareas.',
     benefit: 'Las habilidades se quedan en su negocio.',
   ),
   'trillionos-security': EsProductCopy(
@@ -141,7 +141,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
       'Orientación sobre acceso y autenticación',
     ],
     useCase:
-        'Una empresa pequeña descubre que las credenciales de su panel de administración se compartieron por correo. TrillionOS-Security ayuda a cerrar el acceso y a establecer una forma más segura de trabajar.',
+        'Una empresa pequeña necesita revisar quién tiene acceso a los datos de sus clientes. TrillionOS-Security podría ayudarle a identificar los permisos que conviene revisar primero.',
     benefit: 'Menos sorpresas, y las que lleguen, gestionadas.',
   ),
 };
