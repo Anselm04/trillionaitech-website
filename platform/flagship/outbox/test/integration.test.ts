@@ -276,6 +276,56 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
 
   /* --------------------------------------------------------------- retries */
 
+  it("delivers a fictional intake receipt with a restricted worker role", async () => {
+    await reset(client);
+    await client.query("BEGIN");
+    try {
+      // The role and the fixture exist only in this rolled-back transaction.
+      await client.query("CREATE ROLE flagship_fixture_worker NOLOGIN");
+      await client.query("GRANT USAGE ON SCHEMA flagship TO flagship_fixture_worker");
+      await client.query("GRANT SELECT (receipt,request_id,product,email,brief,reply_consent,marketing_consent,received_at) ON flagship.enquiries TO flagship_fixture_worker");
+      await client.query("GRANT SELECT (receipt,state,attempts,available_at), UPDATE (state,attempts,available_at) ON flagship.outbox TO flagship_fixture_worker");
+      const created = await client.query<{receipt:string}>(
+        "SELECT flagship.accept_lead($1,$2,$3,$4,$5,$6) AS receipt",
+        [randomUUID(), "appforge", FICTIONAL_EMAIL, FICTIONAL_BRIEF, true, false],
+      );
+      const receipt = created.rows[0]!.receipt;
+      await client.query("SET LOCAL ROLE flagship_fixture_worker");
+      const rights = await client.query<{allowed:boolean}>(`
+        SELECT has_table_privilege('flagship.enquiries','INSERT,UPDATE,DELETE')
+          OR has_table_privilege('flagship.outbox','INSERT,DELETE')
+          OR has_column_privilege('flagship.outbox','receipt','UPDATE')
+          OR has_function_privilege('flagship.accept_lead(uuid,text,text,text,boolean,boolean)','EXECUTE') AS allowed
+      `);
+      assert.equal(rights.rows[0]!.allowed, false);
+      const h = harness(client);
+      const options = {store:h.store, crm:h.crm, log:h.log, now:Date.now};
+      assert.equal((await runOutboxBatch(options)).sent, 1);
+      assert.equal((await runOutboxBatch(options)).claimed, 0);
+      assert.equal(h.crm.contacts.size, 1);
+      assert.equal(h.crm.contacts.get(receipt)?.replyConsent, true);
+      assert.equal(h.crm.contacts.get(receipt)?.marketingConsent, false);
+      assert.equal((await rowState(client, receipt))?.state, "sent");
+    } finally {
+      await client.query("ROLLBACK");
+    }
+  });
+
+  it("does not mark an unacknowledged contact sent at the attempt limit", async () => {
+    await reset(client);
+    const [receipt] = await seed(client, 1);
+    const h = harness(client);
+    const result = await runOutboxBatch({
+      store: h.store, now: Date.now, log: h.log, maxAttempts: 1,
+      crm: { upsertContact: async () => ({contactId: "  "}) },
+    });
+    assert.equal(result.sent, 0);
+    assert.equal(result.failed, 1);
+    const row = await rowState(client, receipt!);
+    assert.equal(row?.state, "failed");
+    assert.equal(row?.attempts, 1);
+  });
+
   it("reschedules a failed delivery and succeeds on the next pass", async () => {
     await reset(client);
     const [receipt] = await seed(client, 1);
