@@ -4,7 +4,7 @@
  *
  * Runs against a real, locally started intake server (platform/flagship/server/
  * main.ts on 127.0.0.1:8787 with local intake enabled) and the real compiled
- * Flutter web build that server serves. Nothing here is stubbed: the browser
+ * Flutter web build that server serves. The first real response is dropped after commit. The browser
  * drives the actual enquiry dialog through Flutter's semantics tree, and the
  * two replays below are real same-origin POSTs to the real endpoint.
  *
@@ -14,7 +14,7 @@
  *      fields, the consent control and "Record enquiry";
  *   3. the consent gate holds — "Record enquiry" is disabled and sends nothing
  *      until the reply-only box is ticked;
- *   4. one submission is recorded with a 202, a UUID receipt, and the exact
+ *   4. retry after a lost 202 recovers the same UUID receipt and the exact
  *      payload the form promised (product appforge, reply true, marketing false);
  *   5. the visitor is told the receipt, and only after the server confirmed it;
  *   6. replaying the identical payload returns the same receipt (idempotent);
@@ -569,7 +569,27 @@ async function main() {
     let receipt = '';
     let payload = null;
 
-    await step('one submission is recorded with a 202 and a UUID receipt', async () => {
+    let committed;
+    await step('a lost response after commit leaves the form open without claiming success', async () => {
+      // Forward exactly one POST to the real loopback server. Drop only the
+      // reply after it has committed the enquiry and its outbox entry.
+      await page.route(ENDPOINT, async (route) => {
+        const response = await route.fetch({maxRedirects: 0});
+        committed = {status: response.status(), data: await response.json()};
+        await route.abort('connectionreset');
+      }, {times: 1});
+      await clickName(page, SUBMIT);
+      await waitForText(page, 'Connection interrupted');
+      assertEqual(posts.length, 1, 'no automatic duplicate submission');
+      assertEqual(committed.status, 202, 'first response');
+      assertEqual(committed.data.status, 'recorded', 'first commit');
+      assertTrue(UUID.test(committed.data.receipt), 'first receipt must be a UUID');
+      assertTrue(!(await semanticsText(page)).includes('Enquiry recorded.'), 'no false confirmation');
+      const state = await controlDisabled(page, SUBMIT);
+      assertTrue(state.found && state.disabled === false, 'manual retry remains available');
+    });
+
+    await step('retrying the form recovers the committed 202 and original UUID receipt', async () => {
       const settled = page.waitForResponse(
         (response) => response.url() === ENDPOINT && response.request().method() === 'POST',
         { timeout: STEP_BUDGET },
@@ -590,7 +610,9 @@ async function main() {
       receipt = String(body.receipt);
       payload = response.request().postDataJSON();
 
-      assertEqual(posts.length, 1, 'POSTs sent by one submission');
+      assertEqual(posts.length, 2, 'one POST per manual attempt');
+      assertEqual(payload.requestId, posts[0].body.requestId, 'unchanged request ID');
+      assertEqual(receipt, committed.data.receipt, 'receipt after a lost response');
     });
 
     await step('the submission carries the promised payload', async () => {
