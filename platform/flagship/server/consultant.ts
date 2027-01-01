@@ -158,6 +158,16 @@ function bookingProject(text:string):string|undefined {
   return 'custom-software';
 }
 
+// A call can describe the requested software itself. Match a noun phrase
+// as a unit, leaving earlier invitations to meet about it intact.
+function communicationFeature(text:string):string|undefined {
+  const match=/\b(?:calls?|calling|meetings?|chat|consultation) (?:(?:handling|room|management|centre|center|mobile|web|video|scheduling) )?(?:app|application|system|tool|platform|software|website|site|portal)\b|\b(?:app|aplicacion|sistema|herramienta|plataforma|software|sitio|pagina|web|portal) (?:de|para) (?:hacer )?(?:llamadas?|reuniones?|videollamadas?)\b/.exec(text);
+  if (!match || /\b(call|meeting|appointment|consultation|book|schedule|llamada|reunion|consulta|reservar|agendar)\b/.test(text.slice(0,match.index))) return;
+  if (/\b(app|application|aplicacion)\b/.test(match[0])) return 'mobile-apps';
+  if (/\b(website|site|sitio|pagina|web)\b/.test(match[0])) return 'website-development';
+  return 'custom-software';
+}
+
 export function bookingFeature(message:string):string|undefined {
   return bookingProject(normalise(message.slice(0,1000)));
 }
@@ -239,13 +249,14 @@ export function consult({message,locale,context}:Question):Answer {
   }
   // Remove named features only for software enquiries. An independent
   // request to speak to a person still takes priority over the feature.
-  const channel=project ?? (/\b(app|aplicacion|android|ios|iphone)\b/.test(text) ? 'mobile-apps'
+  const communication=communicationFeature(text);
+  const channel=project ?? communication ?? (/\b(app|aplicacion|android|ios|iphone)\b/.test(text) ? 'mobile-apps'
     : /\b(portal|software|system|sistema)\b/.test(text) ? 'custom-software'
     : /\b(website|site|web|pagina|sitio)\b/.test(text) ? 'website-development' : undefined);
   const contactText=channel ? text.replace(
     /\b(?:contact forms?|formularios? de contacto|email (?:reminders?|notifications?|confirmations?)|(?:reminders?|notifications?|confirmations?) (?:by|via) email|(?:recordatorios?|notificacion(?:es)?|confirmacion(?:es)?) por correo(?: electronico)?)\b/g,' ') : text;
   const feature=contactText!==text ? channel : undefined;
-  if (formHelp || (!feature && intent==='human') ||
+  if (formHelp || (!feature && !communication && intent==='human') ||
       /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(contactText) ||
       (feature && /\b(contact|contacto|speak (?:to|with)|talk (?:to|with)|hablar con|someone|alguien)\b/.test(contactText))) {
     return answer('human','Email '+email+' to speak with the team. For support, describe the issue without passwords or payment details. This chat sends no email.',
@@ -259,7 +270,7 @@ export function consult({message,locale,context}:Question):Answer {
   const unrelated=/\b(hotel|flight|table|restaurant|tickets?|buy|libro|vuelo|mesas?|restaurante|comprar)\b/.test(text);
   const pricing=intent==='price' || /\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/.test(text);
   const discussPrice=scheduling && /\b(about pricing|to discuss|for a quote|para hablar|para pedir un presupuesto)\b/.test(text);
-  if (!negative && !unrelated && !project && (!pricing || discussPrice) &&
+  if (!negative && !unrelated && !project && !communication && (!pricing || discussPrice) &&
       (intent==='book' || scheduling || timeQuestion || (availability && (appointment || followUp)))) {
     return answer('book','To request a consultation, email '+email+' with your goal, time zone and preferred times. If shown, the slot picker is for testing only. No time is reserved until the team confirms it directly.',
       'Para solicitar una consulta, escribe a '+email+' con tu objetivo, zona horaria y horarios preferidos. Si aparece el selector de horarios, es solo para pruebas. La cita requiere confirmación directa del equipo.', 'book');
@@ -267,7 +278,7 @@ export function consult({message,locale,context}:Question):Answer {
   // A new named service takes precedence over the previous catalogue topic.
   const topic=pricing ? predict(text.replace(/^no (?:thanks|thank you|gracias) /,'')
     .replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
-  const service=project ?? feature ?? (Object.hasOwn(services,topic) ? topic : undefined);
+  const service=project ?? communication ?? feature ?? (Object.hasOwn(services,topic) ? topic : undefined);
   const useProductContext=!service && !appointment;
   if (pricing && !product && useProductContext && context==='products') {
     return answer('products','None of the nine products is for sale. No product prices are published. Email '+email+' to register interest.',

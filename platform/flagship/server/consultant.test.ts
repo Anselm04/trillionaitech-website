@@ -417,3 +417,23 @@ test('direct calls, existing calls, refusals and calling software follow separat
     ['Necesito una aplicación de llamadas','es'],['I want to build a calling app','en'],
   ] as const) assert.equal(ask(text,locale).context,'mobile-apps',text);
 });
+
+test('the object of a call invitation cannot be a software deliverable',()=>{
+  for(const [message,context] of [
+    ['Can we have a call app built?','mobile-apps'],
+    ['Can we have a meeting room application?','mobile-apps'],
+    ['I need a call app for my team','mobile-apps'],
+    ['Can you build a call handling app?','mobile-apps'],
+    ['Can we have a call management system?','custom-software'],
+    ['Necesito una plataforma de llamadas','custom-software'],
+    ['I want a video call website','website-development'],
+  ]){
+    const result=ask(message,'en','book');
+    assert.equal(result.action,'none',message);
+    assert.equal(result.context,context,message);
+  }
+  for(const message of ['Can we have a call with you?', 'Can we have a call about my calling app?',
+    'Book a meeting to discuss our call handling app','Can we schedule a meeting about a meeting room application?']){
+    assert.equal(ask(message).action,'book',message);
+  }
+});
