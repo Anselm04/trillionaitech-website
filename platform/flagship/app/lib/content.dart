@@ -629,7 +629,8 @@ const List<Faq> faqs = <Faq>[
   Faq(
     'Can I book a consultation?',
     'Yes. Send an enquiry and we will reply with times. No time is reserved '
-        'until it has been confirmed with you directly.',
+        'until it has been confirmed with you directly. While this site is a '
+        'preview, the form runs in test mode, so nothing is delivered yet.',
   ),
   Faq(
     'Can you work with software we already use?',
@@ -645,7 +646,8 @@ const List<Faq> faqs = <Faq>[
   Faq(
     'How do I register interest in a product?',
     'Open the product page and choose Register interest. That opens the '
-        'enquiry form with the product already selected.',
+        'enquiry form with the product already selected. If enquiries are '
+        'closed, it says so instead and collects nothing.',
   ),
 ];
 
@@ -709,16 +711,25 @@ class Section {
 const List<Section> privacySections = <Section>[
   Section(
     'What this site collects',
-    'If you send the enquiry form, we receive the name, email address, '
-        'optional phone number, business name, industry, the service or product '
-        'you selected, and the message you wrote. Nothing else is collected by '
-        'the form.',
+    'The enquiry form asks for an email address, a short message, and the '
+        'product or service you are asking about. It will not submit until you '
+        'confirm we may reply about that enquiry, so that permission is always '
+        'recorded with it, and it sends a request identifier so a repeated '
+        'submission is not recorded twice. No name, phone number, business name '
+        'or industry is requested, and there is no marketing checkbox.',
+  ),
+  Section(
+    'Test mode',
+    'While this site is a preview, the enquiry form runs in isolated test mode. '
+        'Visitors are asked to use fictional details, submissions are recorded '
+        'for testing only, and nothing is delivered to an external system or '
+        'sent as an email. No real enquiry reaches a person from this preview.',
   ),
   Section(
     'Why we hold it',
-    'To reply to your enquiry and to keep a record of what was discussed. If '
-        'you ticked the separate marketing box, we may also contact you about '
-        'related work. Leaving that box unticked does not affect your enquiry.',
+    'To reply to your enquiry and to keep a record of what was discussed. '
+        'Marketing consent is not collected, so sending the form never adds you '
+        'to a mailing list.',
   ),
   Section(
     'What we do not do',
@@ -747,19 +758,21 @@ const List<Section> termsSections = <Section>[
   Section(
     'What this site is',
     'This website describes services that can be commissioned and products '
-        'that are in development. It is not an offer to sell any product.',
+        'that are in development or planned. It is not an offer to sell any '
+        'product.',
   ),
   Section(
     'Product availability',
-    'Every product listed is in development. No product is available for '
-        'purchase, and no release date is promised. Registering interest does '
-        'not create a contract or reserve anything.',
+    'Seven of the nine products listed are in development and two are planned. '
+        'No product is available for purchase, and no release date is promised. '
+        'Registering interest does not create a contract or reserve anything.',
   ),
   Section(
     'Enquiries and quotes',
     'Sending an enquiry starts a conversation. It does not create an '
         'agreement. Any work is covered by a separate written scope and cost, '
-        'agreed before work begins.',
+        'agreed before work begins. While this site is a preview, the form runs '
+        'in isolated test mode and no enquiry is delivered.',
   ),
   Section(
     'No guaranteed outcomes',
