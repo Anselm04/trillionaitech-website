@@ -179,8 +179,20 @@ class _GoalChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final Color gold = goldOn(context);
+    // One node, not two. `TextButton` is already a semantics boundary, so a
+    // bare `Semantics(selected: ...)` wrapper left the selected flag on an
+    // ancestor while the label and the tap action stayed on the button: a
+    // screen reader met a nameless "selected" node and a separate button.
+    // Mirroring the header's `_NavButton`, the wrapper owns the whole node and
+    // the button inside is excluded from the semantics tree. The TextButton
+    // still takes keyboard focus and still answers Enter and Space.
     return Semantics(
+      container: true,
+      button: true,
       selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
