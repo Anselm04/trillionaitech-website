@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
 /// Opens the enquiry form for a product or service.
@@ -659,6 +660,7 @@ class EcosystemScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
     return PageBody(
       children: <Widget>[
         const Eyebrow('Ecosystem'),
@@ -741,12 +743,12 @@ class EcosystemScreen extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      StageBadge(p.stageLabel),
+                      StageBadge(copy.status(p.stage == 'planned' ? 'planned' : 'inDevelopment', p.stageLabel)),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    p.tagline,
+                    copy.product(p.slug)?.tagline ?? p.tagline,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -765,20 +767,22 @@ class ProductsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
     return PageBody(
       children: <Widget>[
-        const Eyebrow('Products'),
+        Eyebrow(copy.nav('products', 'Products')),
         const SizedBox(height: 10),
         Text(
-          'Nine products and their availability',
+          copy.isTranslated ? 'Nueve productos y su disponibilidad' : 'Nine products and their availability',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
-          'Every product listed here is being built. None is for sale, certified '
+        BodyText(copy.isTranslated
+            ? 'Siete productos están en desarrollo y dos están planificados. No están a la venta ni tienen fecha de lanzamiento.'
+            : 'Seven products are in development and two are planned. None is for sale, certified '
           'or released, and no release date has been set. Open any product to '
           'read what it is intended to do.',
         ),
@@ -804,7 +808,7 @@ class ProductsScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          StageBadge(p.stageLabel),
+                          StageBadge(copy.status(p.stage == 'planned' ? 'planned' : 'inDevelopment', p.stageLabel)),
                           const SizedBox(height: 10),
                           Text(
                             p.name,
@@ -815,12 +819,12 @@ class ProductsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            p.tagline,
+                            copy.product(p.slug)?.tagline ?? p.tagline,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Read more',
+                            copy.action('readMore', 'Read more'),
                             style: TextStyle(
                               color: goldOn(context),
                               fontWeight: FontWeight.w600,
@@ -920,21 +924,22 @@ class ServicesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
     return PageBody(
       children: <Widget>[
-        const Eyebrow('Services'),
+        Eyebrow(copy.nav('services', 'Services')),
         const SizedBox(height: 10),
         Text(
-          'What you can commission today',
+          copy.isTranslated ? 'Servicios para su negocio' : 'What you can commission today',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
-          'These are the services available now. The products described '
-          'elsewhere on this site are still in development.',
+        BodyText(copy.isTranslated
+            ? 'Explore los servicios y consulte qué incluye cada proyecto. Los productos aún no están a la venta.'
+            : 'Explore the services and see what each project includes. The products are still in development or planned.',
         ),
         const SizedBox(height: 12),
         for (final Service s in services)
@@ -946,7 +951,7 @@ class ServicesScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    s.name,
+                    copy.service(s.slug)?.title ?? s.name,
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
@@ -954,12 +959,12 @@ class ServicesScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    s.summary,
+                    copy.service(s.slug)?.summary ?? s.summary,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Read more',
+                    copy.action('readMore', 'Read more'),
                     style: TextStyle(
                       color: goldOn(context),
                       fontWeight: FontWeight.w600,
@@ -1047,18 +1052,21 @@ class SolutionsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
     return PageBody(
       children: <Widget>[
-        const Eyebrow('Solutions'),
+        Eyebrow(copy.nav('solutions', 'Solutions')),
         const SizedBox(height: 10),
         Text(
-          'How the ecosystem fits a real business',
+          copy.isTranslated ? 'Soluciones para su negocio' : 'How the ecosystem fits a real business',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
+        ServiceFinder(go: go),
+        const SizedBox(height: 24),
         const BodyText(
           'One job, followed from the first enquiry to the follow-up. This is an '
           'illustration of the intended flow, not a live product.',
