@@ -59,6 +59,7 @@ function ifNoneMatch(header:string|string[]|undefined,etag:string):boolean {
  * request is answered in full, exactly as before.
  */
 export async function serve(root:string,url:string,res:ServerResponse,headers?:IncomingHttpHeaders) {
+  res.setHeader('X-Robots-Tag','noindex, nofollow');
   try {
     const raw=decodeURIComponent(url.split('?')[0]??'');
     if(!raw.startsWith('/') || raw.includes('\\') || raw.split('/').some(p=>p.startsWith('.')))throw Error();
@@ -69,7 +70,6 @@ export async function serve(root:string,url:string,res:ServerResponse,headers?:I
     if(!info.isFile())throw Error();
     const type=mime[extname(file).toLowerCase()]??'application/octet-stream';
     res.setHeader('Content-Type',type);
-    res.setHeader('X-Robots-Tag','noindex, nofollow');
     if(isShell(name)){
       res.setHeader('Cache-Control','no-store');
     }else{
@@ -82,6 +82,8 @@ export async function serve(root:string,url:string,res:ServerResponse,headers?:I
         return;
       }
     }
+    // HEAD uses the same checks and validators, without opening the file.
+    if(res.req.method==='HEAD'){res.end();return;}
     await pipeline(createReadStream(file),res);
   }catch{
     if(!res.headersSent){res.writeHead(404);res.end();}

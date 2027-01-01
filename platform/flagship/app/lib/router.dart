@@ -17,7 +17,9 @@ import 'i18n/locale_scope.dart';
 import 'i18n/locales.dart';
 import 'i18n/strings.dart';
 import 'screens.dart';
-import 'site_search.dart' show showSiteSearch;
+import 'site_search.dart' show pageMetadata, showSiteSearch;
+import 'document_stub.dart'
+    if (dart.library.js_interop) 'document_web.dart';
 
 /// Builds the home page, given a way to navigate.
 ///
@@ -159,10 +161,24 @@ class SiteShell extends StatefulWidget {
 class _SiteShellState extends State<SiteShell> {
   final ScrollController _scroll = ScrollController();
 
+  void _updateMetadata() {
+    final meta = pageMetadata(widget.current, LocaleScope.stringsOf(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) updatePageMetadata(meta.title, meta.description);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateMetadata();
+  }
+
   @override
   void didUpdateWidget(SiteShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.current == widget.current) return;
+    _updateMetadata();
 
     // A deep link can arrive before the first layout sets the scroll extents.
     final String route = widget.current;

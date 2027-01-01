@@ -9,13 +9,14 @@
  * two replays below are real same-origin POSTs to the real endpoint.
  *
  * What it proves, in order:
- *   1. a deep link to a product page lands on the product route;
- *   2. the enquiry dialog opens from "Register interest" and exposes two text
- *      fields, the consent control and "Record enquiry";
+ *   1. a product deep link or a service chosen from the directory opens the
+ *      correct detail page;
+ *   2. the enquiry dialog exposes two text fields and separate, unchecked
+ *      reply and marketing permissions;
  *   3. the consent gate holds — "Record enquiry" is disabled and sends nothing
  *      until the reply-only box is ticked;
- *   4. retry after a lost 202 recovers the same UUID receipt and the exact
- *      payload the form promised (product appforge, reply true, marketing false);
+ *   4. a repeated activation makes only one request and retry after a lost
+ *      202 recovers the same UUID receipt and the exact original payload;
  *   5. the visitor is told the receipt, and only after the server confirmed it;
  *   6. replaying the identical payload returns the same receipt (idempotent);
  *   7. reusing that request id with a different brief is refused with 409.
@@ -30,11 +31,13 @@
  * taken in document order, and the server-side payload assertion below is what
  * actually proves the right value reached the right field.
  *
- * Everything is fictional: qa@example.invalid, a fixed brief, no CRM, no email,
- * no external request. The server is started by the supervisor, not here, so
- * this script never opens a port of its own and never touches a database.
+ * Default: AppForge with optional updates declined. --service: marketing
+ * service with updates accepted. Each invocation uses fictional data and its
+ * own local server process so the real five-request limit stays in force.
+ * The supervisor checks the reported request and receipt in disposable SQL.
  */
 
+import { deepStrictEqual } from 'node:assert/strict';
 import {
   launchBrowser,
   enableSemantics,
@@ -53,14 +56,17 @@ import {
 const ORIGIN = 'http://127.0.0.1:8787';
 const ENDPOINT = `${ORIGIN}/api/v1/enquiries`;
 
-const PRODUCT = 'appforge';
-const EMAIL = 'qa@example.invalid';
-const BRIEF = 'Automated local enquiry qualification';
+const SERVICE = process.argv[2] === '--service';
+const SUBJECT = SERVICE ? 'service-marketing' : 'appforge';
+const EMAIL = SERVICE ? 'service@example.invalid' : 'qa@example.invalid';
+const BRIEF = SERVICE
+  ? 'Automated local marketing service qualification'
+  : 'Automated local enquiry qualification';
 const SUBMIT = 'Record enquiry';
-const OPEN_FORM = 'Register interest';
+const OPEN_FORM = SERVICE ? 'Discuss this service' : 'Register interest';
 
 /** Native fields Flutter nests inside its semantics tree. */
-const NATIVE_FIELDS = 'flt-semantics input, flt-semantics textarea';
+const NATIVE_FIELDS = 'flt-semantics input:not([type="checkbox"]), flt-semantics textarea';
 /** The semantics node that owns a text field. */
 const TEXTBOX_NODES = 'flt-semantics[role="textbox"]';
 /** Anything Flutter exposes as a consent control. */
@@ -370,71 +376,58 @@ async function waitForForm(page, timeout = 20_000) {
     const submit = await controlPresent(page, SUBMIT);
     const consent = await page.locator(CONSENT_CONTROLS).count();
 
-    if (fields >= 2 && submit && consent >= 1) return;
+    if (fields >= 2 && submit && consent >= 2) return;
 
     seen = `${fields} text field(s), ${consent} consent control(s), submit ${submit ? 'present' : 'absent'}`;
     await page.waitForTimeout(200);
   }
 
   throw new Error(
-    `the enquiry form never exposed two text fields, a consent control and ${JSON.stringify(SUBMIT)} (${seen}); ` +
+    `the enquiry form never exposed two text fields, both consent controls and ${JSON.stringify(SUBMIT)} (${seen}); ` +
       `field metadata: ${JSON.stringify(await fieldMetadata(page))}; ` +
       `semantics held: ${excerpt(await semanticsText(page)) || '(nothing)'}`,
   );
 }
 
 /**
- * Tick the reply-only consent box through its checkbox role.
- *
- * The tile's label is often painted rather than exposed, so the control is found
- * by role, preferred by name where a name exists, and then confirmed by
- * `aria-checked` where the build provides it.
+ * Flutter may nest a native input in its semantics checkbox. Count each
+ * control once, using the visible order only when names are not exposed.
  */
-async function tickConsent(page) {
-  const boxes = page.locator(CONSENT_CONTROLS);
-  const count = await boxes.count();
-
-  if (count === 0) {
-    throw new Error(
-      `no consent control is exposed; semantics held: ${excerpt(await semanticsText(page)) || '(nothing)'}`,
-    );
-  }
-
-  let target = boxes.first();
-  for (let index = 0; index < count; index += 1) {
-    const node = boxes.nth(index);
-    const label = normalise(
-      await node.evaluate((element) => {
-        const host = element.closest('flt-semantics') ?? element;
-        return [
-          element.getAttribute('aria-label') ?? '',
-          host.getAttribute('aria-label') ?? '',
-          element.textContent ?? '',
-          host.textContent ?? '',
-        ].join(' ');
-      }),
-    );
-    if (label.includes('reply') || label.includes('enquiry')) {
-      target = node;
-      break;
+async function consents(page, toggle = null) {
+  return page.locator(CONSENT_CONTROLS).evaluateAll((nodes, action) => {
+    const controls = [...new Set(nodes.map((node) =>
+      node.closest('flt-semantics[role="checkbox"], flt-semantics[role="switch"]') ??
+      node.closest('flt-semantics') ?? node,
+    ))];
+    if (controls.length !== 2) throw new Error(`expected two consent controls, found ${controls.length}`);
+    const label = (node) => [node.getAttribute('aria-label'), node.textContent,
+      node.querySelector('input')?.getAttribute('aria-label')].join(' ').toLowerCase();
+    const marketing = controls.find((node) => label(node).includes('updates')) ?? controls[1];
+    const reply = controls.find((node) => label(node).includes('reply')) ?? controls[0];
+    if (reply === marketing) throw new Error('reply and marketing must be distinct controls');
+    if (action) {
+      (action === 'marketing' ? marketing : reply).click();
+      return;
     }
-  }
+    const checked = (node) => {
+      const input = node.querySelector('input[type="checkbox"]');
+      const aria = node.getAttribute('aria-checked') ?? input?.getAttribute('aria-checked');
+      return aria ?? String(input?.checked);
+    };
+    return { reply: checked(reply), marketing: checked(marketing) };
+  }, toggle);
+}
 
-  await target.evaluate((element) => {
-    const host = element.closest('flt-semantics') ?? element;
-    host.click();
-  });
-  await page.waitForTimeout(400);
-
-  const checked = await target.evaluate((element) => {
-    const host = element.closest('flt-semantics') ?? element;
-    return host.getAttribute('aria-checked') ?? element.getAttribute('aria-checked');
-  });
-  if (checked !== null && checked !== 'true') {
-    throw new Error(
-      `the consent control did not become checked (aria-checked=${JSON.stringify(checked)})`,
-    );
-  }
+async function expectConsents(page, reply, marketing) {
+  const deadline = Date.now() + 4000;
+  let actual;
+  do {
+    actual = await consents(page);
+    if (actual.reply === String(reply) && actual.marketing === String(marketing)) return;
+    await page.waitForTimeout(100);
+  } while (Date.now() < deadline);
+  assertEqual(actual.reply, String(reply), 'reply permission');
+  assertEqual(actual.marketing, String(marketing), 'marketing permission');
 }
 
 /** POST a payload from the page, so the browser supplies the same-origin Origin. */
@@ -458,7 +451,8 @@ async function post(page, payload) {
 }
 
 async function main() {
-  console.log(`Enquiry journey qualification against ${ORIGIN}`);
+  assertEqual(process.argv.length, SERVICE ? 3 : 2, 'usage: node enquiry.mjs [--service]');
+  console.log(`Enquiry journey for ${SUBJECT} against ${ORIGIN}`);
 
   await step('preflight: the intake server is accepting enquiries', async () => {
     const response = await fetch(`${ORIGIN}/api/v1/catalogue`, {
@@ -473,9 +467,10 @@ async function main() {
     assertEqual(listing.checkout, false, 'checkout');
     assertEqual(Array.isArray(listing.products) ? listing.products.length : -1, 9, 'product count');
     assertTrue(
-      listing.products.some((product) => product.slug === PRODUCT),
-      `catalogue does not list ${PRODUCT}`,
+      listing.products.some((product) => product.slug === (SERVICE ? 'marketing' : SUBJECT)),
+      'expected product missing from catalogue',
     );
+    assertTrue(listing.enquirySubjects.includes(SUBJECT), `catalogue cannot accept ${SUBJECT}`);
   });
 
   const browser = await launchBrowser();
@@ -519,22 +514,32 @@ async function main() {
       posts.push({ url: request.url(), body });
     });
 
-    await step('a deep link to a product page lands on the product route', async () => {
-      const response = await page.goto(`${ORIGIN}/products/${PRODUCT}`, {
+    const entry = SERVICE ? '/services' : `/products/${SUBJECT}`;
+    await step(`a deep link to ${entry} lands on its Flutter route`, async () => {
+      const response = await page.goto(`${ORIGIN}${entry}`, {
         waitUntil: 'domcontentloaded',
       });
       assertTrue(response !== null, 'no navigation response');
-      await waitForHash(page, `#/products/${PRODUCT}`);
+      await waitForHash(page, `#${entry}`);
+      await enableSemantics(page);
     });
 
-    await step('the product page exposes Register interest', async () => {
-      await enableSemantics(page);
+    if (SERVICE) {
+      await step('choose the marketing service from the directory', async () => {
+        await page.getByRole('button', { name: /View Marketing and customer acquisition/i })
+          .click({ timeout: 10_000 });
+        await waitForHash(page, '#/services/marketing');
+      });
+    }
+
+    await step(`the detail page exposes ${OPEN_FORM}`, async () => {
       await waitForText(page, OPEN_FORM);
     });
 
-    await step('Register interest opens the enquiry form', async () => {
+    await step(`${OPEN_FORM} opens the enquiry form`, async () => {
       await clickName(page, OPEN_FORM);
       await waitForForm(page);
+      await expectConsents(page, false, false);
     });
 
     await step('consent gate: Record enquiry is disabled before consent', async () => {
@@ -557,9 +562,21 @@ async function main() {
       await typeInto(page, 'What would you like to build?', BRIEF, 1);
     });
 
-    await step('ticking reply-only consent enables Record enquiry', async () => {
-      await tickConsent(page);
-      await page.waitForTimeout(400);
+    await step('optional updates alone cannot authorise a reply', async () => {
+      await consents(page, 'marketing');
+      await expectConsents(page, false, true);
+      assertEqual((await controlDisabled(page, SUBMIT)).disabled, true, 'marketing alone');
+      await clickName(page, SUBMIT);
+      assertEqual(posts.length, 0, 'POSTs without reply consent');
+      if (!SERVICE) {
+        await consents(page, 'marketing');
+        await expectConsents(page, false, false);
+      }
+    });
+
+    await step('reply consent enables submission without changing optional updates', async () => {
+      await consents(page, 'reply');
+      await expectConsents(page, true, SERVICE);
 
       const state = await controlDisabled(page, SUBMIT);
       assertTrue(state.found, 'Record enquiry disappeared after consent');
@@ -571,16 +588,27 @@ async function main() {
 
     let committed;
     await step('a lost response after commit leaves the form open without claiming success', async () => {
-      // Forward exactly one POST to the real loopback server. Drop only the
-      // reply after it has committed the enquiry and its outbox entry.
+      // Hold the real response so a second click cannot race the network.
+      // Only drop it after the server has committed the enquiry and outbox.
+      const release = Promise.withResolvers();
       await page.route(ENDPOINT, async (route) => {
         const response = await route.fetch({maxRedirects: 0});
         committed = {status: response.status(), data: await response.json()};
+        await release.promise;
         await route.abort('connectionreset');
       }, {times: 1});
-      await clickName(page, SUBMIT);
+      try {
+        await clickName(page, SUBMIT);
+        await waitForText(page, 'Recording…', 5000);
+        assertEqual((await controlDisabled(page, 'Recording…')).disabled, true, 'busy submit');
+        await clickName(page, 'Recording…');
+        assertTrue(!(await semanticsText(page)).includes('Enquiry recorded.'), 'no early receipt');
+      } finally {
+        release.resolve();
+      }
       await waitForText(page, 'Connection interrupted');
-      assertEqual(posts.length, 1, 'no automatic duplicate submission');
+      assertEqual(posts.length, 1, 'one POST despite repeated activation and lost response');
+      await expectConsents(page, true, SERVICE);
       assertEqual(committed.status, 202, 'first response');
       assertEqual(committed.data.status, 'recorded', 'first commit');
       assertTrue(UUID.test(committed.data.receipt), 'first receipt must be a UUID');
@@ -612,14 +640,15 @@ async function main() {
 
       assertEqual(posts.length, 2, 'one POST per manual attempt');
       assertEqual(payload.requestId, posts[0].body.requestId, 'unchanged request ID');
+      deepStrictEqual(payload, posts[0].body, 'unchanged payload after interrupted response');
       assertEqual(receipt, committed.data.receipt, 'receipt after a lost response');
     });
 
     await step('the submission carries the promised payload', async () => {
       assertTrue(payload !== null, 'no payload captured');
-      assertEqual(payload.product, PRODUCT, 'product');
+      assertEqual(payload.product, SUBJECT, 'enquiry subject');
       assertEqual(payload.reply, true, 'reply');
-      assertEqual(payload.marketing, false, 'marketing');
+      assertEqual(payload.marketing, SERVICE, 'marketing');
       assertEqual(payload.email, EMAIL, 'email');
       assertEqual(payload.brief, BRIEF, 'brief');
       assertTrue(
@@ -645,6 +674,15 @@ async function main() {
       assertEqual(conflict.body?.error, 'idempotency_conflict', 'conflict error');
     });
 
+    if (SERVICE) {
+      await step('replaying a receipt cannot silently change marketing consent', async () => {
+        const conflict = await post(page, { ...payload, marketing: false });
+        assertEqual(conflict.status, 409, 'changed marketing permission status');
+        assertEqual(conflict.body?.error, 'idempotency_conflict', 'changed marketing permission error');
+      });
+    }
+    assertEqual(posts.length, SERVICE ? 5 : 4, 'total POSTs including explicit replays');
+
     await step('the run made no external request', async () => {
       const external = blocked;
       assertEqual(external.length, 0, `external requests: ${external.join(' | ')}`);
@@ -655,6 +693,7 @@ async function main() {
     });
 
     console.log(`\nRecorded receipt ${receipt}`);
+    console.log(`Recorded request ${payload.requestId}`);
     console.log(`${passed} checks passed`);
   } finally {
     await context.close().catch(() => {});

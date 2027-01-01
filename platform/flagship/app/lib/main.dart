@@ -347,7 +347,7 @@ class Enquiry extends StatefulWidget {
 class _EnquiryState extends State<Enquiry> {
   final email = TextEditingController();
   late final brief = TextEditingController(text: widget.initialBrief);
-  bool reply = false, busy = false;
+  bool reply = false, marketing = false, busy = false;
   String? status, previous, id;
   @override
   void dispose() {
@@ -373,7 +373,7 @@ class _EnquiryState extends State<Enquiry> {
       'brief': brief.text.trim(),
       'product': widget.slug,
       'reply': true,
-      'marketing': false
+      'marketing': marketing
     };
     final payload = jsonEncode(values);
     if (payload != previous) {
@@ -449,6 +449,7 @@ class _EnquiryState extends State<Enquiry> {
                   labelText: LocaleScope.stringsOf(context).enquiry(
                       'message', 'What would you like to build?'))),
           CheckboxListTile(
+              key: const ValueKey('reply-consent'),
               value: reply,
               onChanged: busy
                   ? null
@@ -456,6 +457,14 @@ class _EnquiryState extends State<Enquiry> {
                         reply = v ?? false;
                       }),
               title: Text(LocaleScope.stringsOf(context).enquiry('consent', 'You may reply about this enquiry only.'))),
+          CheckboxListTile(
+              key: const ValueKey('marketing-consent'),
+              value: marketing,
+              onChanged: busy
+                  ? null
+                  : (v) => setState(() => marketing = v ?? false),
+              title: Text(LocaleScope.stringsOf(context).enquiry(
+                  'marketing', 'Send me occasional TrillionAI Tech updates (optional).'))),
           if (status != null)
             Semantics(liveRegion: true, child: Text(status!)),
         ])),

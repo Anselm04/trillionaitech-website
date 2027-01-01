@@ -32,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'visitor@example.invalid');
     await tester.enterText(find.byType(TextField).last, 'Fictional website brief');
-    await tester.tap(find.byType(Checkbox));
+    await tester.tap(find.byKey(const ValueKey('reply-consent')));
     await tester.pumpAndSettle();
     for (var i = 0; i < 4; i++) {
       await tester.tap(find.text('Record enquiry'));

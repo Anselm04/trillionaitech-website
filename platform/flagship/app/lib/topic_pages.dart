@@ -40,6 +40,7 @@ class _TopicPage extends StatelessWidget {
             : s.nav('services', 'Services')),
         const SizedBox(height: 10),
         Semantics(
+          container: true,
           header: true,
           child: Text(
             (es ? topicTitlesEs : topicTitles)[path]!,
@@ -92,7 +93,7 @@ class _TopicPage extends StatelessWidget {
                   ? 'Use solo datos ficticios en el formulario de prueba. La vista previa no envía consultas reales al equipo. Deje fuera las contraseñas y los datos de clientes.'
                   : 'Use fictional details only in the test form. The preview does not deliver real enquiries to the team. Leave out passwords and customer records.'),
               ..._serviceLinks(s, 'security-review', '/privacy',
-                  es ? 'Leer el borrador de privacidad en inglés' : 'Read the draft privacy notice'),
+                  es ? 'Leer el borrador de privacidad' : 'Read the draft privacy notice'),
             ],
           '/roadmap' => _roadmap(s),
           _ => throw StateError('Missing topic content for $path'),
@@ -154,7 +155,11 @@ class _TopicPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(header: true, child: StageBadge('$label (${group.length})')),
+          Semantics(
+            container: true,
+            header: true,
+            child: StageBadge('$label (${group.length})'),
+          ),
           const SizedBox(height: 14),
           Wrap(
             spacing: 8,

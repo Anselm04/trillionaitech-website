@@ -73,19 +73,28 @@ export function website(store?:Store, origin?:string, webRoot?:string) {
     res.setHeader('Content-Type','application/json; charset=utf-8');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Cache-Control','no-store');
+    // This host is an unpublished preview. Keep the rule on redirects, API
+    // responses, errors and conditional responses as well as on the HTML.
+    res.setHeader('X-Robots-Tag','noindex, nofollow');
     const send=(status:number,body:object)=>{res.writeHead(status);res.end(JSON.stringify(body));};
-    if(req.url==='/api/v1/catalogue' && req.method==='GET'){
+    const read = req.method === 'GET' || req.method === 'HEAD';
+    if(read && req.url?.split('?', 1)[0] === '/robots.txt'){
+      res.setHeader('Content-Type','text/plain; charset=utf-8');
+      res.end('User-agent: *\nDisallow: /\n');
+      return;
+    }
+    if(req.url==='/api/v1/catalogue' && read){
       res.setHeader('ETag',etag);
       res.setHeader('Cache-Control','private, no-cache');
       if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return;}
       res.end(listing);return;
     }
-    if(webRoot && req.method==="GET" && req.url && !req.url.startsWith("/api/")) {
+    if(webRoot && read && req.url && !req.url.startsWith("/api/")) {
       const index = req.url.indexOf('?');
       const path = (index < 0 ? req.url : req.url.slice(0, index)).replace(/\/$/, '');
       if (publicPages.has(path)) {
         const query = index < 0 ? '' : req.url.slice(index).replaceAll('#', '%23');
-        res.writeHead(302, { Location: '/' + query + '#' + path, 'X-Robots-Tag': 'noindex, nofollow' });
+        res.writeHead(302, { Location: '/' + query + '#' + path });
         res.end();
         return;
       }

@@ -125,7 +125,10 @@ void main() {
     final fields = find.byType(TextField);
     expect(tester.widget<TextField>(fields.first).controller!.text, isEmpty);
     expect(tester.widget<TextField>(fields.last).controller!.text, draft);
-    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    for (final box in tester.widgetList<Checkbox>(find.byType(Checkbox))) {
+      expect(box.value, isFalse);
+    }
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     await tester.enterText(fields.last, 'An edited draft');
     expect(tester.widget<TextField>(fields.last).controller!.text, 'An edited draft');
