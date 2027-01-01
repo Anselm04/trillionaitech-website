@@ -1,0 +1,23 @@
+[
+  {
+    "name": "hero.jpg",
+    "sha256": "ae2522e67bef2528b6bdf8efcfd04a9c2125ab4e582d8b1a1ae83541d733d464",
+    "gitBlob": "89bf12d0936d911277e1ed22af843a322d0826d5",
+    "bytes": 671630,
+    "source": "Existing Studio homepage hero image, recovered JPEG bytes"
+  },
+  {
+    "name": "monogram.svg",
+    "sha256": "158563efbf1e72221c4ba894204887a1a20aa630377987118942ac0d5d521055",
+    "gitBlob": "d3f7cb75f039e143814f6e832925ce6a47beaf9c",
+    "bytes": 2102,
+    "source": "Existing Studio rendered gold monogram SVG"
+  },
+  {
+    "name": "monogram.png",
+    "sha256": "074bf6d99b08349e44ceb02436668f5960d0c9cb30ac420dc05e2b8412930e52",
+    "gitBlob": "59d1939391df1e7bbd3c41bb3cf7c61d17467156",
+    "bytes": 32992,
+    "source": "Inkscape rasterization of included monogram.svg at 304×288"
+  }
+]

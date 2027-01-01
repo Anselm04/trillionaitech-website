@@ -2,15 +2,31 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'hero.dart';
 
-void main() => runApp(MaterialApp(
-  debugShowCheckedModeBanner: false,
-  theme: ThemeData.dark().copyWith(
-    colorScheme: const ColorScheme.dark(primary: Color(0xffedbc57)),
-    scaffoldBackgroundColor: const Color(0xff061121),
-  ),
-  home: const Flagship(),
-));
+void main() => runApp(const FlagshipApp());
+
+class FlagshipApp extends StatefulWidget {
+  const FlagshipApp({super.key});
+  @override
+  State<FlagshipApp> createState() => _FlagshipAppState();
+}
+class _FlagshipAppState extends State<FlagshipApp> {
+  bool dark = true;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.light().copyWith(
+      colorScheme: const ColorScheme.light(primary: Color(0xff72500f)),
+      scaffoldBackgroundColor: const Color(0xfff7f4ed)),
+    darkTheme: ThemeData.dark().copyWith(
+      colorScheme: const ColorScheme.dark(primary: Color(0xffedbc57)),
+      scaffoldBackgroundColor: const Color(0xff061121)),
+    themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+    home: Flagship(onThemeToggle: () => setState(() => dark = !dark)),
+  );
+}
+
 
 String freshId() {
   final random = Random.secure();
@@ -25,7 +41,8 @@ String freshId() {
 Uri endpoint(String path) => Uri.base.resolve('/api/v1/$path');
 
 class Flagship extends StatefulWidget {
-  const Flagship({super.key});
+  final VoidCallback? onThemeToggle;
+  const Flagship({super.key, this.onThemeToggle});
   @override
   State<Flagship> createState() => _FlagshipState();
 }
@@ -43,6 +60,28 @@ class _FlagshipState extends State<Flagship> {
   }
   late Future<Map<String,dynamic>> response = load();
   final catalogue = GlobalKey();
+  final productKeys = {for (final slug in productSlugs) slug: GlobalKey()};
+  void explore([String? slug]) {
+    final target = productKeys[slug]?.currentContext ?? catalogue.currentContext;
+    if (target != null) Scrollable.ensureVisible(target,
+      duration: const Duration(milliseconds:300));
+  }
+  Future<void> buildBusiness() async {
+    Map<String,dynamic>? data;
+    try { data = await response; } catch (_) { /* Closed when unconfirmed. */ }
+    if (!mounted) return;
+    if (data?['acceptingEnquiries'] == true) {
+      await showDialog<void>(context:context, barrierDismissible:false,
+        builder: (_) => const Enquiry('appforge','AppForge'));
+    } else {
+      await showDialog<void>(context:context,builder: (dialog) => AlertDialog(
+        title: const Text('Build My Business'),
+        content: const Text('Enquiries are not available on this preview. No information will be collected. Explore the products to learn what is in development.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog),
+          child: const Text('Close'))],
+      ));
+    }
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: SingleChildScrollView(child: Center(child: ConstrainedBox(
@@ -50,18 +89,9 @@ class _FlagshipState extends State<Flagship> {
       child: Padding(padding: const EdgeInsets.all(24),child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children:[
-          const BrandBar(),
-          const SizedBox(height:56),
-          Text('You describe your dream business. Our AI builds it, runs it and grows it.',
-            style: TextStyle(fontSize:MediaQuery.sizeOf(context).width<700?35:58,
-              fontWeight:FontWeight.w700,height:1.08)),
-          const SizedBox(height:20),
-          const Text('Any business. Every ambition. One intelligent ecosystem.'),
+          BrandBar(onThemeToggle:widget.onThemeToggle),
           const SizedBox(height:24),
-          FilledButton(onPressed:(){
-            final target = catalogue.currentContext;
-            if(target!=null) Scrollable.ensureVisible(target,duration:const Duration(milliseconds:300));
-          },child:const Text('Explore the Ecosystem')),
+          HeroPanel(onExplore:explore,onProduct:explore,onBuild:buildBusiness),
           const SizedBox(height:58),
           Text('Products in development',key:catalogue,style:Theme.of(context).textTheme.headlineSmall),
           const Text('Purchases are closed. No launch dates have been set.'),
@@ -76,7 +106,7 @@ class _FlagshipState extends State<Flagship> {
               final width=(box.maxWidth-16*(columns-1))/columns;
               return Wrap(spacing:16,runSpacing:16,children:[
                 for(final item in data['products'] as List)
-                  SizedBox(width:width,child:Card(color:const Color(0xff102239),margin:EdgeInsets.zero,
+                  SizedBox(key:productKeys[item['slug']],width:width,child:Card(color:Theme.of(context).brightness==Brightness.dark?const Color(0xff102239):Colors.white,margin:EdgeInsets.zero,
                     child:Padding(padding:const EdgeInsets.all(20),child:Column(
                       crossAxisAlignment:CrossAxisAlignment.start,children:[
                         ClipRRect(borderRadius:BorderRadius.circular(10),child:AspectRatio(
@@ -107,14 +137,21 @@ class _FlagshipState extends State<Flagship> {
 }
 
 class BrandBar extends StatelessWidget {
-  const BrandBar({super.key});
+  final VoidCallback? onThemeToggle;
+  const BrandBar({super.key,this.onThemeToggle});
   @override
   Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
     final wide=box.maxWidth>=976 && MediaQuery.textScalerOf(context).scale(16)<=20;
     return Wrap(alignment:WrapAlignment.spaceBetween,spacing:16,runSpacing:12,children:[
-      const Text('TRILLIONAI TECH / NEW ZEALAND',
-        style:TextStyle(letterSpacing:1.8,color:Color(0xffedbc57),fontWeight:FontWeight.w700)),
+      Row(mainAxisSize:MainAxisSize.min,children:[
+        Image.asset('assets/brand/monogram.png',width:44,height:42,excludeFromSemantics:true),
+        const SizedBox(width:10),
+        Flexible(child:Text('TRILLIONAI TECH / NEW ZEALAND',
+          style:TextStyle(letterSpacing:1.8,color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700))),
+      ]),
       if(wide) const Text('Create. Build. Manage. Automate. Market. Protect. Grow.'),
+      if(onThemeToggle!=null) IconButton(onPressed:onThemeToggle,tooltip:'Switch between light and dark appearance',
+        icon:Icon(Theme.of(context).brightness==Brightness.dark?Icons.light_mode:Icons.dark_mode)),
     ]);
   });
 }
