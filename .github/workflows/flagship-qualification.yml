@@ -32,6 +32,18 @@ jobs:
           flutter test
           flutter build web --no-web-resources-cdn
           test -s build/web/index.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check the compiled flagship in Chrome on loopback
+        working-directory: platform/flagship/browser
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          export CHROME_PATH="$(command -v google-chrome)"
+          test -x "$CHROME_PATH"
+          node qualify.mjs
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
