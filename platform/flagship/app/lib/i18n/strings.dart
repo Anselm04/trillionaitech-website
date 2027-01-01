@@ -12,6 +12,7 @@
 //   * a missing key degrades to English rather than to a blank or a key name;
 //   * the call site stays readable, so a reviewer can see both languages at once.
 
+import '../topic_content.dart';
 import 'es_content.dart';
 import 'es_strings.dart';
 import 'locales.dart';
@@ -51,9 +52,11 @@ class SiteStrings {
 
   String nav(String key, String english) => _pick(esNavLabels, key, english);
 
-  String pageTitle(String key, String english) => _pick(esPageTitles, key, english);
+  String pageTitle(String key, String english) => _pick(
+      topicTitlesEs, '/$key', _pick(esPageTitles, key, english));
 
-  String pageIntro(String key, String english) => _pick(esPageIntros, key, english);
+  String pageIntro(String key, String english) => _pick(
+      topicIntrosEs, '/$key', _pick(esPageIntros, key, english));
 
   String heading(String key, String english) => _pick(esHeadings, key, english);
 

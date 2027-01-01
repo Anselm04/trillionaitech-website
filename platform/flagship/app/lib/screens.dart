@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'consultation.dart';
 import 'content.dart';
+import 'topic_pages.dart' show topicPage;
 import 'i18n/es_pages.dart';
 import 'contact_email.dart';
 import 'industry_directory.dart';
@@ -138,7 +140,8 @@ class _FlagshipShellState extends State<FlagshipShell> {
 ///
 /// `/` is handled by the shell, so it is not routed here. An unknown product or
 /// service slug returns the not-found screen rather than a blank page.
-Widget screenFor(String path, ValueChanged<String> go, EnquireCallback enquire) {
+Widget screenFor(String path, ValueChanged<String> go, EnquireCallback enquire,
+    {ReviewBrief? reviewBrief}) {
   final String route = normalisePath(path);
 
   if (route == '/ecosystem') return EcosystemScreen(go: go);
@@ -149,7 +152,11 @@ Widget screenFor(String path, ValueChanged<String> go, EnquireCallback enquire) 
   if (route == '/portfolio') return PortfolioScreen(go: go);
   if (route == '/about') return AboutScreen(go: go);
   if (route == '/faq') return const FaqScreen();
-  if (route == '/contact') return ContactScreen(enquire: enquire);
+  if (route == '/contact') {
+    return ContactScreen(enquire: enquire, reviewBrief: reviewBrief);
+  }
+  final topic = topicPage(route, go);
+  if (topic != null) return topic;
   if (route == '/privacy') return const LegalScreen.privacy();
   if (route == '/terms') return const LegalScreen.terms();
 
@@ -1338,7 +1345,9 @@ class FaqScreen extends StatelessWidget {
 }
 
 class ContactScreen extends StatelessWidget {
-  const ContactScreen({super.key, required this.enquire});
+  const ContactScreen({super.key, required this.enquire, this.reviewBrief});
+
+  final ReviewBrief? reviewBrief;
 
   final EnquireCallback enquire;
 
@@ -1371,6 +1380,14 @@ class ContactScreen extends StatelessWidget {
           label: es ? 'Enviar una consulta' : 'Send an enquiry',
           onPressed: () => enquire('not-sure', es ? 'Consulta general' : 'Not sure yet'),
         ),
+        if (reviewBrief != null) ...[
+          SectionHeading(es ? 'Prepare su proyecto' : 'Make a project brief'),
+          BodyText(es
+              ? 'Elija un servicio y la etapa de su proyecto para ver tres pasos prácticos.'
+              : 'Choose a service and your starting point to get three practical next steps.'),
+          const SizedBox(height: 12),
+          Consultation(review: reviewBrief!),
+        ],
         SectionHeading(es ? '¿Prefiere escribirnos directamente?' : 'Prefer to email us directly?'),
         const ContactEmail(email: publicEmail),
       ],

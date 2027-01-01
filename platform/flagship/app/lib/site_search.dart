@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'content.dart';
+import 'topic_content.dart' show topicTitles, topicIntros;
 import 'i18n/es_content.dart';
 import 'i18n/locale_scope.dart';
 import 'i18n/strings.dart';
@@ -31,6 +32,7 @@ Future<void> showSiteSearch(BuildContext context, ValueChanged<String> go) {
 
 /// English titles for the static routes. Spanish comes from [SiteStrings].
 const Map<String, String> _pageTitles = <String, String>{
+  ...topicTitles,
   '/': 'Home',
   '/ecosystem': 'Ecosystem',
   '/products': 'Products',
@@ -49,6 +51,7 @@ const Map<String, String> _pageTitles = <String, String>{
 /// [SiteStrings.pageIntro]; the home page has no Spanish intro entry, so its
 /// translation lives here.
 const Map<String, String> _pageIntros = <String, String>{
+  ...topicIntros,
   '/': 'Any business. Every ambition. One intelligent ecosystem.',
   '/ecosystem': 'One ecosystem, nine products, and the ten stages of the business lifecycle.',
   '/products':

@@ -57,6 +57,7 @@ async function parse(req:IncomingMessage):Promise<Lead|null> {
 const publicPages = new Set([
   '/ecosystem', '/products', '/services', '/solutions', '/industries',
   '/portfolio', '/about', '/faq', '/contact', '/privacy', '/terms',
+  '/ai-and-automation', '/custom-development', '/security-and-trust', '/roadmap',
   ...products.map(p => '/products/' + p.slug),
   ...['website-development', 'website-redesign', 'mobile-apps', 'custom-software',
       'game-development', 'business-automation', 'marketing', 'security-review']

@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'consultation.dart' show ReviewBrief;
 import 'content.dart';
 import 'i18n/locale_scope.dart';
 import 'i18n/locales.dart';
@@ -58,6 +59,7 @@ class FlagshipRouterDelegate extends RouterDelegate<String>
     required this.navigatorKey,
     required this.homeBuilder,
     required this.enquire,
+    this.reviewBrief,
     required this.onThemeToggle,
   });
 
@@ -69,6 +71,7 @@ class FlagshipRouterDelegate extends RouterDelegate<String>
 
   final SiteHomeBuilder homeBuilder;
   final SiteEnquire enquire;
+  final ReviewBrief? reviewBrief;
   final VoidCallback onThemeToggle;
 
   String _path = '/';
@@ -109,6 +112,7 @@ class FlagshipRouterDelegate extends RouterDelegate<String>
               go: go,
               homeBuilder: homeBuilder,
               enquire: enquire,
+              reviewBrief: reviewBrief,
               onThemeToggle: onThemeToggle,
             ),
           ),
@@ -137,6 +141,7 @@ class SiteShell extends StatefulWidget {
     required this.go,
     required this.homeBuilder,
     required this.enquire,
+    this.reviewBrief,
     required this.onThemeToggle,
   });
 
@@ -144,6 +149,7 @@ class SiteShell extends StatefulWidget {
   final ValueChanged<String> go;
   final SiteHomeBuilder homeBuilder;
   final SiteEnquire enquire;
+  final ReviewBrief? reviewBrief;
   final VoidCallback onThemeToggle;
 
   @override
@@ -209,7 +215,8 @@ class _SiteShellState extends State<SiteShell> {
                     if (widget.current == '/')
                       widget.homeBuilder(context, widget.go)
                     else
-                      screenFor(widget.current, widget.go, widget.enquire),
+                      screenFor(widget.current, widget.go, widget.enquire,
+                          reviewBrief: widget.reviewBrief),
                     SiteFooter(go: widget.go),
                   ],
                 ),
