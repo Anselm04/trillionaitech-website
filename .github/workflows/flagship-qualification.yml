@@ -204,6 +204,21 @@ jobs:
           bash prepare-planner.sh
           npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund @huggingface/transformers@3.8.1
           node --test ../browser/consultation.test.mjs
+      - name: Assemble the Cloudflare release package
+        working-directory: platform/flagship
+        run: |
+          OUT="$RUNNER_TEMP/flagship-cloudflare-release"
+          rm -rf "$OUT"
+          node browser/cloudflare-package.mjs "$OUT"
+          node browser/cloudflare-package.mjs --verify "$OUT"
+
+      - name: Upload the Cloudflare release package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: flagship-cloudflare-release
+          path: ${{ runner.temp }}/flagship-cloudflare-release
+          retention-days: 1
+          if-no-files-found: error
 
   postgres:
     runs-on: ubuntu-24.04
