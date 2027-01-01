@@ -61,3 +61,18 @@ test('the packaged file list cannot register extra API handlers or the shop itse
     assert.throws(()=>planRoutes({pages:[path],files:[]}), /reserved/);
   }
 });
+
+test('the candidate chooses one entry point before loading Flutter and recognises real storefront sections', async () => {
+  const { withStorefrontBookmarks } = await import('../platform/flagship/browser/domain-plan.mjs');
+  const shop = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../platform/flagship/app/web/index.html', import.meta.url), 'utf8');
+  const modified = withStorefrontBookmarks(html);
+  assert.doesNotMatch(modified, /flutter_bootstrap\.js/);
+  assert.equal(modified.match(/src="\/storefront-entry\.mjs"/g)?.length, 1);
+  assert.match(modified, /noindex,nofollow/);
+  assert.throws(() => withStorefrontBookmarks(modified), /single Flutter bootstrap/);
+  assert.throws(() => withStorefrontBookmarks(html + html), /single Flutter bootstrap/);
+  for (const id of ['main','top','shop','free','learn','about','how','what']) {
+    assert.equal(shop.split('id="' + id + '"').length, 2, id);
+  }
+});

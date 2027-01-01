@@ -117,3 +117,97 @@ test('rehearse the apex host against the packaged Flutter site using loopback on
     assert.equal(response.headers.location,'/?ref=local#'+path);
   }
 });
+
+test('a shop bookmark reaches its original section before Flutter loads', async t => {
+  const { createServer } = await import('node:http');
+  const { withStorefrontBookmarks } = await import('./domain-plan.mjs');
+  const { launchBrowser, enableSemantics, waitForText, isLoopback } = await import('./support.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'flagship-bookmarks-'));
+  t.after(() => rm(root, {recursive:true,force:true}));
+  const dest = join(root, 'preview');
+  execFileSync(process.execPath, [join(import.meta.dirname,'package-preview.mjs'),dest], {cwd:root,stdio:'pipe'});
+  const web = join(dest,'app/build/web');
+  const { website } = await import(pathToFileURL(join(dest,'server/api.ts')).href);
+  const app = website(undefined, undefined, web);
+  const candidate = withStorefrontBookmarks(await readFile(join(web, 'index.html'), 'utf8'));
+  const modules = new Map();
+  for (const name of ['domain-plan.mjs','storefront-entry.mjs']) {
+    modules.set('/' + name, await readFile(new URL(name, import.meta.url), 'utf8'));
+  }
+  // Only the repository's actual static markup is needed for :target.
+  // Remove resource hints and disable all legacy scripts, forms and downloads.
+  const shop = (await readFile(new URL('../../../index.html',import.meta.url),'utf8'))
+    .replace(/<link\b[^>]*>/gi,'');
+  const server = createServer((req,res) => {
+    const path = req.url.split('?')[0];
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('X-Robots-Tag','noindex, nofollow');
+    if (req.method !== 'GET') return res.writeHead(405).end();
+    if (modules.has(path)) {
+      res.setHeader('Content-Type','text/javascript');
+      return res.end(modules.get(path));
+    }
+    if (path === '/' || path === '/index.html') {
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      if (path === '/index.html') {
+        res.setHeader('Content-Security-Policy',"default-src 'none'; form-action 'none'; base-uri 'none'");
+        return res.end(shop);
+      }
+      return res.end(candidate);
+    }
+    app.emit('request', req, res);
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await browser.newContext({serviceWorkers:'block',acceptDownloads:false});
+  const blocked = [];
+  await context.route('**/*', route => {
+    const request = route.request();
+    if (request.method() === 'GET' && isLoopback(request.url(), origin)) return route.continue();
+    blocked.push(request.method() + ' ' + new URL(request.url()).origin);
+    return route.abort();
+  });
+
+  const query = '?ref=saved%20link&item=a%23b';
+  for (const id of ['shop','free','learn','about','how','what','top','main']) {
+    const page = await context.newPage();
+    const requests = [];
+    page.on('request', request => requests.push(new URL(request.url()).pathname));
+    const before = origin + '/index.html?from=before#about';
+    await page.goto(before);
+    await page.goto(origin + '/' + query + '#' + id, {waitUntil:'commit'});
+    const target = origin + '/index.html' + query + '#' + id;
+    await page.waitForURL(url => url.href === target, {timeout:8000});
+    assert.equal(await page.locator(':target').getAttribute('id'), id);
+    assert.equal(requests.filter(path => path === '/index.html').length, 2);
+    assert.ok(requests.includes('/storefront-entry.mjs'));
+    assert.ok(!requests.includes('/flutter_bootstrap.js') && !requests.includes('/main.dart.js'));
+    await page.goBack();
+    assert.equal(page.url(), before);
+    assert.equal(await page.locator(':target').getAttribute('id'), 'about');
+    await page.close();
+  }
+
+  // The similar-looking Flutter route #/about must still boot the real app.
+  for (const hash of ['', '#/about', '#/products/appforge', '#/not-a-page']) {
+    const page = await context.newPage();
+    const requests = [];
+    page.on('request', request => requests.push(new URL(request.url()).pathname));
+    await page.goto(origin + '/' + hash);
+    await enableSemantics(page);
+    if (!hash) await waitForText(page, 'Explore the Ecosystem');
+    if (hash === '#/about') await waitForText(page, 'A small studio, building practical software');
+    if (hash === '#/products/appforge') await waitForText(page, 'Register interest');
+    if (hash === '#/not-a-page') await waitForText(page, 'That page is not here');
+    assert.equal(new URL(page.url()).pathname, '/');
+    if (hash) assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(requests.filter(path => path === '/flutter_bootstrap.js').length, 1);
+    assert.ok(requests.includes('/main.dart.js') && !requests.includes('/index.html'));
+    await page.close();
+  }
+  assert.deepEqual(blocked, []);
+});

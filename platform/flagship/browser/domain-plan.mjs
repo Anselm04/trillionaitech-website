@@ -46,3 +46,14 @@ export function planRoutes({ pages, files }) {
     return destinations.has(raw) ? 'candidate' : 'existing';
   };
 }
+
+// For an explicitly selected candidate only. A normal preview has no separate
+// /index.html storefront, so it must keep its original Flutter bootstrap.
+export function withStorefrontBookmarks(html) {
+  const bootstrap = '<script src="flutter_bootstrap.js" async></script>';
+  const parts = html.split(bootstrap);
+  if (parts.length !== 2 || parts.some(part => part.includes('flutter_bootstrap.js'))) {
+    throw new Error('Expected a single Flutter bootstrap before installing storefront routing');
+  }
+  return parts.join('<script type="module" src="/storefront-entry.mjs"></script>');
+}
