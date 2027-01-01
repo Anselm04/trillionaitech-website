@@ -17,8 +17,6 @@ void main() {
   });
 
   testWidgets('each product card names and opens its own destination', (tester) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     final locale = LocaleController(initialCode: 'en', save: (_) async => true);
     addTearDown(locale.dispose);
     final visited = <String>[];
