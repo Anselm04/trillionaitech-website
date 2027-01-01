@@ -2,7 +2,7 @@
 
 `handler.mjs` is the Worker-compatible request handler for the flagship
 release. It wraps the existing live Worker handler — passed in unchanged — and
-answers only the selected apex routes of the flagship. `assemble.mjs` builds
+serves the flagship on the apex and www hosts. `assemble.mjs` builds
 the Worker module from the repository sources and the privately supplied live
 guard.
 
@@ -34,20 +34,27 @@ The decision is `planRoutes()` from `../browser/domain-plan.mjs`, called with
 
 | Request | Result |
 |---|---|
-| any host other than `trillionaitech.com` (including `www`) | existing handler |
+| Any other host | 404 |
 | `GET`/`HEAD` on a published page (`/about`, `/products/appforge`, `/services/marketing`, …) | `302` to `/#/about`, query preserved |
 | `GET`/`HEAD` `/` | `/flagship-home.html` from `FLAGSHIP_ASSETS` |
-| `GET`/`HEAD` an allowlisted file or one of the two browser modules | that file from `FLAGSHIP_ASSETS` |
+| `GET`/`HEAD` an allowlisted application file | that file from `FLAGSHIP_ASSETS` |
 | `/api/v1/catalogue` | the nine products, `checkout: false`, `acceptingEnquiries: false`, ETag + 304 |
 | `/api/v1/consultation/chat` `POST` | same-origin bounded JSON, answered by the injected `consult()` |
 | `/api/v1/enquiries` `POST` | `503 intake_closed` |
 | `/api/v1/consultation/slots`, `/api/v1/consultation/book` | `503 calendar_closed` |
 | any other `/api/v1/...` | `404 not_found` — never forwarded to the shop |
-| `/index.html`, `/api/stripe-webhook`, `/courses`, `/downloads`, `/learn`, `/free`, `/.well-known`, `/sitemap.xml`, `/robots.txt`, policy pages, unlisted paths | existing handler |
+| Old store, index, learn, free offers, sales assets and domain-plan module | 410 Gone, no Location |
+| Policy files and dependencies, customer downloads, courses, verified callback and domain verification | Guard with unchanged request, bindings and context |
+| Other paths | 404 |
 
-Every response the adapter produces carries `cache-control: no-store` (or
-`private, no-cache` for assets), `x-content-type-options: nosniff` and
-`x-robots-tag: noindex, nofollow`.
+The production Worker replaces the release archive’s historical bookmark loader with
+a direct Flutter bootstrap, a loading indicator and a timed retry and contact fallback.
+Only the public shell is indexable. The new sitemap lists the canonical homepage.
+The old module URL loads Flutter for cached documents without navigating.
+The offline rehearsal fixture is never used as a public fallback.
+
+For rollback preserve this routing boundary and revert only the affected application
+assets. Do not restore the retired storefront or its redirect rules.
 
 ### Chat
 
@@ -133,11 +140,8 @@ starter-only `workers/course-gate.js`.
 
 ## Rollback
 
-The existing handler stays the default for every path not listed above, so a
-cutover is reversible without touching routes: restore the previous Worker
-version (Cloudflare deployments → rollback). Do not remove the route — removing
-it would send apex traffic back to the old shop homepage instead of the
-previous Worker version.
+Reassemble the previous verified Flutter package with the current serving adapter
+and unchanged buyer guard. Repeat the retirement and buyer checks before switching.
 
 ## Not done here
 
