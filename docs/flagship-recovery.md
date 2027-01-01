@@ -24,3 +24,7 @@ Flutter and PostgreSQL were unavailable for this local run. Private Actions cost
 ## Storefront regression check
 
 The two legacy test harnesses unconditionally assigned globalThis.crypto, which fails on Node 24 before any tests run. Preserve the runtime implementation and initialise only when absent. All 20 tests across four files then passed on Node 24.24.0. Payment callbacks use fixtures. No provider was connected or charged. No production storefront logic changed.
+
+## Recovered catalogue artwork
+
+All nine existing Studio product graphics were downloaded from the corresponding public catalogue cards, without regeneration. The delivered files are JPEG, 1376 × 768 each, despite the source URLs ending in .png. The files and provenance checksums are stored in app/assets/cards and app/artwork.json. Flutter uses the bundled card artwork, with a neutral fallback if an asset fails to load. Run `node --test tests/flagship-artwork.test.mjs`. Flutter rendering and overall visual parity still require SDK and browser qualification. The artwork does not imply any product is available for sale.

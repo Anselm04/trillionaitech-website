@@ -79,6 +79,12 @@ class _FlagshipState extends State<Flagship> {
                   SizedBox(width:width,child:Card(color:const Color(0xff102239),margin:EdgeInsets.zero,
                     child:Padding(padding:const EdgeInsets.all(20),child:Column(
                       crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        ClipRRect(borderRadius:BorderRadius.circular(10),child:AspectRatio(
+                          aspectRatio:1376/768,
+                          child:Image.asset("assets/cards/${item['slug']}.jpg",
+                            fit:BoxFit.cover,excludeFromSemantics:true,
+                            errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xff061121))))),
+                        const SizedBox(height:16),
                         Text(item['name'],style:Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height:12),Text(item['tagline']),
                         const SizedBox(height:16),
