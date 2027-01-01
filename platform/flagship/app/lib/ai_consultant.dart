@@ -20,8 +20,9 @@ Future<void> showAIConsultant(BuildContext context, {http.Client? client}) =>
     );
 
 class AIConsultant extends StatefulWidget {
-  const AIConsultant({super.key, this.client});
+  const AIConsultant({super.key, this.client, this.emailOnly = false});
   final http.Client? client;
+  final bool emailOnly;
 
   @override
   State<AIConsultant> createState() => _AIConsultantState();
@@ -83,6 +84,9 @@ class _AIConsultantState extends State<AIConsultant> {
   String? _mode;
   bool _busy = false, _consent = false, _human = false;
   bool _es = false, _showCalendarText = false, _localConfirmation = false;
+  bool _consultationEmail = false;
+
+  bool get _emailOnly => widget.emailOnly || emailOnlyFor(Uri.base);
 
   String _t(String en, String es) => _es ? es : en;
 
@@ -167,9 +171,10 @@ class _AIConsultantState extends State<AIConsultant> {
         _turns.add((question: message, reply: reply));
         _context = token.isEmpty ? null : token;
         _human = action == 'human';
+        _consultationEmail = _emailOnly && action == 'book';
         _busy = false;
       });
-      if (action == 'book') {
+      if (action == 'book' && !_emailOnly) {
         await _loadSlots();
       } else {
         _position(bottom: true);
@@ -390,10 +395,22 @@ class _AIConsultantState extends State<AIConsultant> {
     Wrap(spacing: 8, runSpacing: 6, children: [
       FilledButton(onPressed: _busy ? null : _send,
           child: Text(_t('Send message', 'Enviar mensaje'))),
-      OutlinedButton(focusNode: _bookingFocus, onPressed: _busy ? null : _loadSlots,
-          child: Text(_t('Book consultation', 'Reservar consulta'))),
+      if (!_emailOnly)
+        OutlinedButton(focusNode: _bookingFocus, onPressed: _busy ? null : _loadSlots,
+            child: Text(_t('Book consultation', 'Reservar consulta'))),
+      if (_emailOnly && !_consultationEmail && _context != 'order-help')
+        OutlinedButton(
+          onPressed: _busy ? null : () {
+            setState(() => _consultationEmail = true);
+            _position(bottom: true);
+          },
+          child: Text(_t('Request a consultation by email', 'Solicitar una consulta por correo')),
+        ),
     ]),
-    if (_human) _status(_t('To speak with a person, email the team directly.',
+    if (_consultationEmail) _status(_t(
+        'Include your goal, time zone and preferred times. Your appointment is booked only after our team confirms it.',
+        'Incluya su objetivo, zona horaria y horarios preferidos. La cita requiere confirmación del equipo.')),
+    if (_human && !_consultationEmail) _status(_t('To speak with a person, email the team directly.',
         'Para hablar con una persona, escriba directamente al equipo.')),
   ];
 
@@ -573,7 +590,7 @@ class _AIConsultantState extends State<AIConsultant> {
                   child: Text(_t('Back to chat', 'Volver al chat')),
                 ),
               const Divider(height: 24),
-              ContactEmail(email: _view == _View.chat && _context == 'order-help'
+              ContactEmail(email: _view == _View.chat && !_consultationEmail && _context == 'order-help'
                   ? purchaseSupportEmail : publicEmail),
             ]),
           ),

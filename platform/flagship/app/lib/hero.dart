@@ -68,9 +68,13 @@ class _Palette {
 
   static const _Palette day = _Palette(
     canvas: Color(0xFFFBF6EC),
-    veil: Color(0x40FFF7EB),
-    washColors: <Color>[Color(0xFFFBF6EC), Color(0xE6FBF6EC), Color(0x00FBF6EC)],
-    washStops: <double>[0, 0.42, 0.82],
+    // A very light veil keeps the alpine scene bright and clear instead of
+    // washing it out, so the mountain and lake read behind the right half.
+    veil: Color(0x14FFF7EB),
+    // Solid ivory under the copy column, then a clean fade so the artwork is
+    // untouched across the right half of the hero.
+    washColors: <Color>[Color(0xFFFBF6EC), Color(0xFFFBF6EC), Color(0x00FBF6EC)],
+    washStops: <double>[0, 0.46, 0.70],
     scrim: Color(0xF7FBF6EC),
     ink: Color(0xFF0E1F33),
     body: Color(0xFF3C4A5C),
@@ -156,36 +160,42 @@ class HeroPanel extends StatelessWidget {
       Text('${s.hero('attention1', 'You describe your dream business.')}\n${s.hero('attention2', 'Our AI builds it, runs it and grows it.')}',
         style: TextStyle(color: p.gold, fontSize: compact ? 22 : 27,
           fontWeight: FontWeight.w700, height: 1.25)),
-      const SizedBox(height: 22),
+      SizedBox(height: compact ? 22 : 16),
       Semantics(header: true, child: Text('${s.hero('headline1', 'Any business.')}\n${s.hero('headline2', 'Every ambition.')}',
         style: TextStyle(color: p.ink, fontSize: compact ? 34 : 52,
           height: 1.06, fontWeight: FontWeight.w800))),
       Text(s.hero('headlineItalic', 'One intelligent ecosystem.'),
         style: TextStyle(color: p.ink, fontSize: compact ? 29 : 43,
           height: 1.12, fontFamily: 'serif', fontStyle: FontStyle.italic)),
-      const SizedBox(height: 22),
+      SizedBox(height: compact ? 22 : 16),
       Text(s.hero('supporting', 'We’re developing tools to help you turn a business idea into a website, reach customers and manage everyday tasks.'),
         style: TextStyle(color: p.body, fontSize: 17, height: 1.5)),
-      const SizedBox(height: 20),
+      SizedBox(height: compact ? 20 : 14),
       Text(s.hero('closing', 'From your first idea to a global enterprise.'),
         style: TextStyle(color: p.gold, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 20),
+      SizedBox(height: compact ? 20 : 14),
       Text(s.hero('preview', 'You can plan on this device or ask our AI about your project. No automatic build starts here.'),
         style: TextStyle(color: p.body, fontSize: 15, height: 1.4)),
       const SizedBox(height: 18),
       Wrap(spacing: 12, runSpacing: 12, children: [
         FilledButton(onPressed: onBuild,
           style: FilledButton.styleFrom(backgroundColor: p.goldFill, foregroundColor: p.onGoldFill,
-            minimumSize: const Size(0, 48)),
+            minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           child: Text(s.hero('primaryCta', 'Build My Business'))),
         OutlinedButton(onPressed: onExplore,
           style: OutlinedButton.styleFrom(foregroundColor: p.outlineText,
-            side: BorderSide(color: p.outline), minimumSize: const Size(0, 48)),
+            side: BorderSide(color: p.outline), minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           child: Text(s.hero('secondaryCta', 'Explore the Ecosystem'))),
         TextButton(
           key: const ValueKey('talk-to-ai'),
           onPressed: () => showAIConsultant(context),
-          style: TextButton.styleFrom(foregroundColor: p.gold, minimumSize: const Size(0, 48)),
+          style: TextButton.styleFrom(foregroundColor: p.gold, minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           child: Text(s.isSpanish ? 'Hablar con nuestra IA' : 'Talk to Our AI'),
         ),
       ]),
@@ -317,12 +327,21 @@ class HeroPanel extends StatelessWidget {
     ]);
   });
 
+  /// The full-bleed hero.
+  ///
+  /// On desktop the alpine artwork runs edge to edge with no boxed panel and
+  /// no rounded inset, about 740px tall at 1333px wide and capped so it never
+  /// becomes a wall on very large monitors. Phones and tablets keep a natural
+  /// height so nothing is clipped and enlarged text still fits.
   @override
   Widget build(BuildContext context) {
     final _Palette p = _Palette.of(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: Stack(children: [
+    return LayoutBuilder(builder: (context, outer) {
+      final double scale = MediaQuery.textScalerOf(context).scale(16);
+      final bool wide = outer.maxWidth >= 920 && scale <= 20;
+      final double minHeight =
+          wide ? (outer.maxWidth * 0.555).clamp(560.0, 900.0) : 0.0;
+      return Stack(children: [
         Positioned.fill(child: ColoredBox(color: p.canvas)),
         Positioned.fill(child: Image.asset('assets/brand/hero.jpg', fit: BoxFit.cover,
           alignment: Alignment.centerRight, excludeFromSemantics: true)),
@@ -330,38 +349,46 @@ class HeroPanel extends StatelessWidget {
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
           gradient: LinearGradient(colors: p.washColors, stops: p.washStops,
             begin: Alignment.centerLeft, end: Alignment.centerRight)))),
-        Padding(padding: const EdgeInsets.all(24), child: LayoutBuilder(builder: (context, box) {
-          final wide = box.maxWidth >= 920 && MediaQuery.textScalerOf(context).scale(16) <= 20;
-          if (wide) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                Expanded(flex: 5, child: _copy(context, false, p)),
-                const SizedBox(width: 48),
-                Expanded(flex: 4, child: _network(context, p)),
-              ]),
-            );
-          }
-          final Widget copy = _copy(context, true, p);
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (p.hasScrim)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: p.scrim,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: copy,
-              )
-            else
-              copy,
-            const SizedBox(height: 28),
-            _network(context, p),
-          ]);
-        })),
-      ]),
-    );
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+                horizontal: wide ? 31 : 20, vertical: wide ? 16 : 28),
+            child: wide
+              ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  Expanded(
+                    flex: 5,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 620),
+                        child: _copy(context, false, p),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 48),
+                  Expanded(flex: 4, child: _network(context, p)),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (p.hasScrim)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: p.scrim,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: _copy(context, true, p),
+                    )
+                  else
+                    _copy(context, true, p),
+                  const SizedBox(height: 28),
+                  _network(context, p),
+                ]),
+          ),
+        ),
+      ]);
+    });
   }
 }
 

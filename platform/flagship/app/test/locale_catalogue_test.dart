@@ -22,7 +22,7 @@ final SiteStrings es = SiteStrings.forLocale('es');
 
 /// English, and a locale this build has no copy for. Both must fall back.
 final SiteStrings en = SiteStrings.forLocale('en');
-final SiteStrings unsupported = SiteStrings.forLocale('fr');
+final SiteStrings unsupported = SiteStrings.forLocale('zz');
 
 /// Every string the Spanish content module holds, for the honesty sweeps.
 Iterable<String> _allSpanishStrings() sync* {

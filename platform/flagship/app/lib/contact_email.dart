@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'content.dart' show PublicMailbox;
+import 'content.dart' show PublicMailbox, publicEmail;
 import 'i18n/locale_scope.dart';
 import 'mail_link_stub.dart' if (dart.library.js_interop) 'mail_link_web.dart';
 
@@ -17,6 +17,60 @@ String _t(bool translated, String english, String spanish) =>
     translated ? spanish : english;
 
 enum _Outcome { idle, requested, copied, failed }
+
+/// Only loopback previews use the test form and calendar. Every hosted copy
+/// uses the same recipient-only handoff, including the www domain.
+bool emailOnlyFor(Uri origin) =>
+    (origin.scheme == 'https' || origin.scheme == 'http') &&
+    !const {'localhost', '127.0.0.1', '::1'}.contains(origin.host);
+
+/// A local review step. The subject and optional brief stay on the screen.
+/// Only an explicit visitor action opens the allowlisted recipient.
+class PublicEnquiry extends StatelessWidget {
+  const PublicEnquiry({super.key, this.topic, this.brief = ''});
+
+  final String? topic;
+  final String brief;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LocaleScope.stringsOf(context);
+    final es = strings.isSpanish;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(_t(es, 'Email our team', 'Escriba a nuestro equipo')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (topic != null) ...[
+            Text(_t(es, 'Suggested subject', 'Asunto sugerido')),
+            SelectableText(topic!, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+          ],
+          if (brief.trim().isNotEmpty) ...[
+            Text(_t(es,
+                'Your brief stays here. Select and copy only what you want to share.',
+                'Su plan se queda aquí. Seleccione y copie solo lo que quiera compartir.')),
+            const SizedBox(height: 8),
+            SelectableText(brief, key: const ValueKey('email-brief')),
+          ] else
+            Text(_t(es,
+                'Tell us what you want to achieve and what help you need.',
+                'Cuéntenos qué quiere lograr y qué ayuda necesita.')),
+          const SizedBox(height: 16),
+          const ContactEmail(email: publicEmail),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.action('close', 'Close')),
+        ),
+      ],
+    );
+  }
+}
 
 /// The public contact address, with a Copy email button.
 class ContactEmail extends StatefulWidget {
