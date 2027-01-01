@@ -402,3 +402,18 @@ test('finding our form differs from commissioning a form or meeting to discuss o
   assert.equal(ask('I need a customer portal with email reminders').context,'custom-software');
   assert.equal(ask('Necesito un portal con notificación por correo','es').context,'custom-software');
 });
+
+test('direct calls, existing calls, refusals and calling software follow separate paths',()=>{
+  for(const [text,locale] of [
+    ['Can we have a call?','en'],['Can we arrange a call?','en'],
+    ['Could we have a quick call?','en'],['¿Podemos tener una llamada?','es'],
+    ['¿Podría tener una reunión?','es'],['¿Podemos hacer una llamada?','es'],
+  ] as const) assert.equal(ask(text,locale).action,'book',text);
+  for(const [text,locale] of [
+    ['I do not want a call','en'],['Where is my scheduled call?','en'],
+    ['No quiero una llamada','es'],['¿Cuándo es mi llamada programada?','es'],
+  ] as const) assert.equal(ask(text,locale).action,'human',text);
+  for(const [text,locale] of [
+    ['Necesito una aplicación de llamadas','es'],['I want to build a calling app','en'],
+  ] as const) assert.equal(ask(text,locale).context,'mobile-apps',text);
+});

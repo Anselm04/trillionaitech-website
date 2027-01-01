@@ -227,7 +227,7 @@ export function consult({message,locale,context}:Question):Answer {
   const pastRequest=/\b(?:did (?:i|we) (?:book|schedule|reserve)|(?:i|we) (?:already )?(?:booked|scheduled|reserved|made a booking|made a reservation)|ya (?:reserve|agende))\b/.test(text);
   const held=/^(?:(?:i|we) (?:already )?(?:have|had)|ive (?:got|booked)|weve (?:got|booked)|(?:ya )?(?:tengo|tenemos|reserve|agende))\b/.test(text);
   const project=bookingProject(text);
-  const personal=/\b(?:(?:my|our|existing) (?:meeting|call|booking|reservation|appointment|consultation)|mi (?:cita|consulta|reserva|reunion|llamada))\b(?! (?:app|site|website|portal|system|software|tool)\b)/.test(text);
+  const personal=/\b(?:(?:my|our|existing) (?:scheduled |booked )?(?:meeting|call|booking|reservation|appointment|consultation)|mi (?:cita|consulta|reserva|reunion|llamada))\b(?! (?:app|site|website|portal|system|software|tool)\b)/.test(text);
   const requesting=/\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(text);
   // This chat cannot inspect or modify an existing booking. A second
   // booking prompt would be misleading for a status or cancellation request.
@@ -253,7 +253,8 @@ export function consult({message,locale,context}:Question):Answer {
   }
   const availability=/\b(available|availability|slots?|disponibles?|disponibilidad|horarios?|huecos?|libres?)\b/.test(text);
   const timeQuestion=!product && /\b(when are you free|are you available tomorrow|what times are available|horarios disponibles)\b/.test(text);
-  const scheduling=/\bbook me in\b/.test(text) ||
+  const callInvitation=/\b(?:(?:can|could) (?:we|i) have (?:a |an )?(?:quick |short )?(?:call|meeting|consultation)|(?:podemos|puedo|podria|podriamos) (?:tener|hacer) (?:una )?(?:llamada|reunion|consulta|cita))\b/.test(text);
+  const scheduling=callInvitation || /\bbook me in\b/.test(text) ||
     (appointment && (requesting || /\b(get|reservo|dar|can i have|would like a|id like a)\b/.test(text)));
   const unrelated=/\b(hotel|flight|table|restaurant|tickets?|buy|libro|vuelo|mesas?|restaurante|comprar)\b/.test(text);
   const pricing=intent==='price' || /\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/.test(text);
