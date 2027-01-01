@@ -116,10 +116,10 @@ const esWorkflow = [
 const esAbout = [
   'TrillionAI Tech es un estudio de software de Palmerston North, Nueva Zelanda. '
       'Creamos sitios web, aplicaciones y herramientas que facilitan el trabajo diario de las pequeñas empresas.',
-  'Imagine que tiene un taller. Un cliente podría pedir una reparación en su web y adjuntar una foto. '
-      'Usted revisa el trabajo y fija el precio. Cuando confirma la cita, el sistema envía un recordatorio.',
+  'Un cliente podría enviarle una foto y pedir una reparación a través de su web. '
+      'Usted revisa el trabajo y fija el precio. Cuando confirma la cita, su web envía un recordatorio al cliente.',
   'Ya puede pedirnos un sitio web, una aplicación o un programa a medida. '
-      'También estamos desarrollando nueve productos. Puede comparar sus planes, pero las suscripciones aún no están abiertas.',
+      'Estamos desarrollando siete productos y tenemos dos más en fase de planificación. Ya puede comparar precios, pero las suscripciones aún no están abiertas.',
   'Cuéntenos a qué se dedica y qué tarea le lleva demasiado tiempo. '
       'Le proponemos una solución y le damos un presupuesto por escrito antes de empezar.',
 ];

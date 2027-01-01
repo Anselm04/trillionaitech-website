@@ -90,6 +90,7 @@ void main() {
 
     expect(find.text(r'Free · From US$79/mo · Reference'), findsOneWidget);
     expect(find.text('View plans'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('View plans')).semanticsLabel, 'View plans for AppForge');
     expect(find.byKey(const ValueKey<String>('view-appforge')), findsOneWidget);
     expect(find.textContaining('Buy'), findsNothing);
     expect(find.textContaining('Subscribe'), findsNothing);
@@ -102,6 +103,8 @@ void main() {
     expect(find.byType(PlanComparisonDialog), findsOneWidget);
     expect(find.text('Choose plan'), findsNWidgets(5));
     final choose = find.byKey(const ValueKey('choose-appforge-Starter'));
+    final label = find.descendant(of: choose, matching: find.text('Choose plan'));
+    expect(tester.widget<Text>(label).semanticsLabel, r'Choose plan AppForge Starter, $79 USD per month');
     await tester.ensureVisible(choose);
     await tester.pumpAndSettle();
     await tester.tap(choose);
