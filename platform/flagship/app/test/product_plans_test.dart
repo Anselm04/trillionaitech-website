@@ -88,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(r'Free · From US$79/mo · Reference'), findsOneWidget);
-    expect(find.text('View plans →'), findsOneWidget);
+    expect(find.text('View plans'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('view-appforge')), findsOneWidget);
     expect(find.textContaining('Buy'), findsNothing);
     expect(find.textContaining('Subscribe'), findsNothing);
