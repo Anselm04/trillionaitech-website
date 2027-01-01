@@ -21,13 +21,14 @@
  *   7. reusing that request id with a different brief is refused with 409.
  *
  * Field discovery: Flutter web paints its labels onto the canvas, so the visible
- * "Email" and "What would you like to build?" strings are not in the semantics
- * text — only the counters and the buttons are. The accessible names live on the
+ * "Email" and "What would you like to build?" strings never reach the semantics
+ * text — only the counters and the buttons do. The accessible names live on the
  * native input/textarea elements Flutter nests inside each `role="textbox"`
- * semantics node, so fields are located by those names (aria-label, placeholder,
- * name) and filled with real keystrokes. Where a build exposes no name at all the
- * fields are taken in document order, and the server-side payload assertion below
- * is what actually proves the right value reached the right field.
+ * semantics node, and sometimes on that node itself, so every field is located
+ * by the union of those names (aria-label, placeholder, title, name) and filled
+ * with real keystrokes. Where a build exposes no name at all the fields are
+ * taken in document order, and the server-side payload assertion below is what
+ * actually proves the right value reached the right field.
  *
  * Everything is fictional: qa@example.invalid, a fixed brief, no CRM, no email,
  * no external request. The server is started by the supervisor, not here, so
@@ -57,6 +58,14 @@ const EMAIL = 'qa@example.invalid';
 const BRIEF = 'Automated local enquiry qualification';
 const SUBMIT = 'Record enquiry';
 const OPEN_FORM = 'Register interest';
+
+/** Native fields Flutter nests inside its semantics tree. */
+const NATIVE_FIELDS = 'flt-semantics input, flt-semantics textarea';
+/** The semantics node that owns a text field. */
+const TEXTBOX_NODES = 'flt-semantics[role="textbox"]';
+/** Anything Flutter exposes as a consent control. */
+const CONSENT_CONTROLS =
+  'flt-semantics[role="checkbox"], flt-semantics[role="switch"], flt-semantics input[type="checkbox"]';
 
 const STEP_BUDGET = 45_000;
 const RUN_BUDGET = 300_000;
@@ -124,16 +133,41 @@ async function controlDisabled(page, name) {
  */
 async function fieldMetadata(page) {
   return page
-    .locator('input, textarea, flt-semantics[role="textbox"]')
+    .locator(`${NATIVE_FIELDS}, ${TEXTBOX_NODES}`)
     .evaluateAll((nodes) =>
-      nodes.map((element) => ({
-        tag: element.tagName.toLowerCase(),
-        role: element.getAttribute('role') ?? '',
-        ariaLabel: element.getAttribute('aria-label') ?? '',
-        placeholder: element.getAttribute('placeholder') ?? '',
-        name: element.getAttribute('name') ?? '',
-        type: element.getAttribute('type') ?? '',
-      })),
+      nodes.map((element) => {
+        const host = element.closest('flt-semantics');
+        const inner = element.matches('input, textarea')
+          ? element
+          : element.querySelector('input, textarea');
+        const read = (el) =>
+          el
+            ? {
+                ariaLabel: el.getAttribute('aria-label') ?? '',
+                placeholder: el.getAttribute('placeholder') ?? '',
+                title: el.getAttribute('title') ?? '',
+                name: el.getAttribute('name') ?? '',
+                role: el.getAttribute('role') ?? '',
+              }
+            : { ariaLabel: '', placeholder: '', title: '', name: '', role: '' };
+
+        const self = read(element);
+        const owner = read(host);
+        const nested = read(inner);
+
+        return {
+          tag: element.tagName.toLowerCase(),
+          role: self.role || owner.role || nested.role,
+          ariaLabel: [self.ariaLabel, owner.ariaLabel, nested.ariaLabel]
+            .filter(Boolean)
+            .join(' '),
+          placeholder: [self.placeholder, owner.placeholder, nested.placeholder]
+            .filter(Boolean)
+            .join(' '),
+          title: [self.title, owner.title, nested.title].filter(Boolean).join(' '),
+          name: [self.name, owner.name, nested.name].filter(Boolean).join(' '),
+        };
+      }),
     );
 }
 
@@ -145,9 +179,9 @@ async function fieldMetadata(page) {
  * nodes themselves are the fallback for a build that has not created them yet.
  */
 async function textFields(page) {
-  const editable = page.locator('input, textarea');
+  const editable = page.locator(NATIVE_FIELDS);
   const editableCount = await editable.count();
-  const boxes = page.locator('flt-semantics[role="textbox"]');
+  const boxes = page.locator(TEXTBOX_NODES);
   const boxCount = await boxes.count();
 
   if (editableCount >= 2 || editableCount >= boxCount) {
@@ -159,7 +193,7 @@ async function textFields(page) {
 /** Every text value currently in the DOM, plus whatever has focus. */
 async function readFieldValues(page) {
   const values = await page
-    .locator('input, textarea')
+    .locator(NATIVE_FIELDS)
     .evaluateAll((nodes) => nodes.map((node) => String(node.value ?? '')));
 
   const active = await page
@@ -182,9 +216,10 @@ async function hasValue(page, text) {
 /**
  * Find the field carrying `label`.
  *
- * Matching walks the accessible names Flutter exposes on the native element. If
- * none matches, `fallbackIndex` takes the field at that position in document
- * order and says so in the log, because the payload assertion is the real proof.
+ * Matching walks the accessible names Flutter exposes — on the native element,
+ * on the semantics node that owns it, and on any input nested inside it. If none
+ * matches, `fallbackIndex` takes the field at that position in document order
+ * and says so in the log, because the payload assertion is the real proof.
  */
 async function locateField(page, label, fallbackIndex) {
   const fields = await textFields(page);
@@ -199,17 +234,46 @@ async function locateField(page, label, fallbackIndex) {
 
   for (let index = 0; index < fields.count; index += 1) {
     const node = fields.locator.nth(index);
-    const meta = await node.evaluate((element) => ({
-      tag: element.tagName.toLowerCase(),
-      role: element.getAttribute('role') ?? '',
-      ariaLabel: element.getAttribute('aria-label') ?? '',
-      placeholder: element.getAttribute('placeholder') ?? '',
-      name: element.getAttribute('name') ?? '',
-      type: element.getAttribute('type') ?? '',
-    }));
+    const meta = await node.evaluate((element) => {
+      const host = element.closest('flt-semantics');
+      const inner = element.matches('input, textarea')
+        ? element
+        : element.querySelector('input, textarea');
+      const read = (el) =>
+        el
+          ? {
+              ariaLabel: el.getAttribute('aria-label') ?? '',
+              placeholder: el.getAttribute('placeholder') ?? '',
+              title: el.getAttribute('title') ?? '',
+              name: el.getAttribute('name') ?? '',
+              role: el.getAttribute('role') ?? '',
+            }
+          : { ariaLabel: '', placeholder: '', title: '', name: '', role: '' };
+
+      const self = read(element);
+      const owner = read(host);
+      const nested = read(inner);
+
+      return {
+        tag: element.tagName.toLowerCase(),
+        role: self.role || owner.role || nested.role,
+        ariaLabel: [self.ariaLabel, owner.ariaLabel, nested.ariaLabel]
+          .filter(Boolean)
+          .join(' '),
+        placeholder: [self.placeholder, owner.placeholder, nested.placeholder]
+          .filter(Boolean)
+          .join(' '),
+        title: [self.title, owner.title, nested.title].filter(Boolean).join(' '),
+        name: [self.name, owner.name, nested.name].filter(Boolean).join(' '),
+      };
+    });
     metadata.push(meta);
 
-    const haystack = normalise([meta.ariaLabel, meta.placeholder, meta.name].filter(Boolean).join(' '));
+    const haystack = normalise(
+      [meta.ariaLabel, meta.placeholder, meta.title, meta.name]
+        .filter(Boolean)
+        .join(' '),
+    );
     if (haystack && haystack.includes(needle)) {
       return { locator: node, meta, matched: 'accessible name', kind: fields.kind };
     }
@@ -300,13 +364,11 @@ async function waitForForm(page, timeout = 20_000) {
   let seen = 'nothing yet';
 
   while (Date.now() < deadline) {
-    const editable = await page.locator('input, textarea').count();
-    const boxes = await page.locator('flt-semantics[role="textbox"]').count();
+    const editable = await page.locator(NATIVE_FIELDS).count();
+    const boxes = await page.locator(TEXTBOX_NODES).count();
     const fields = Math.max(editable, boxes);
     const submit = await controlPresent(page, SUBMIT);
-    const consent = await page
-      .locator('flt-semantics[role="checkbox"], flt-semantics[role="switch"]')
-      .count();
+    const consent = await page.locator(CONSENT_CONTROLS).count();
 
     if (fields >= 2 && submit && consent >= 1) return;
 
@@ -324,11 +386,12 @@ async function waitForForm(page, timeout = 20_000) {
 /**
  * Tick the reply-only consent box through its checkbox role.
  *
- * The tile's label is painted, not exposed, so the control is found by role and
- * then confirmed by `aria-checked` where the build provides it.
+ * The tile's label is often painted rather than exposed, so the control is found
+ * by role, preferred by name where a name exists, and then confirmed by
+ * `aria-checked` where the build provides it.
  */
 async function tickConsent(page) {
-  const boxes = page.locator('flt-semantics[role="checkbox"], flt-semantics[role="switch"]');
+  const boxes = page.locator(CONSENT_CONTROLS);
   const count = await boxes.count();
 
   if (count === 0) {
@@ -341,9 +404,15 @@ async function tickConsent(page) {
   for (let index = 0; index < count; index += 1) {
     const node = boxes.nth(index);
     const label = normalise(
-      await node.evaluate(
-        (element) => `${element.getAttribute('aria-label') ?? ''} ${element.textContent ?? ''}`,
-      ),
+      await node.evaluate((element) => {
+        const host = element.closest('flt-semantics') ?? element;
+        return [
+          element.getAttribute('aria-label') ?? '',
+          host.getAttribute('aria-label') ?? '',
+          element.textContent ?? '',
+          host.textContent ?? '',
+        ].join(' ');
+      }),
     );
     if (label.includes('reply') || label.includes('enquiry')) {
       target = node;
@@ -351,12 +420,20 @@ async function tickConsent(page) {
     }
   }
 
-  await target.evaluate((element) => element.click());
+  await target.evaluate((element) => {
+    const host = element.closest('flt-semantics') ?? element;
+    host.click();
+  });
   await page.waitForTimeout(400);
 
-  const checked = await target.evaluate((element) => element.getAttribute('aria-checked'));
+  const checked = await target.evaluate((element) => {
+    const host = element.closest('flt-semantics') ?? element;
+    return host.getAttribute('aria-checked') ?? element.getAttribute('aria-checked');
+  });
   if (checked !== null && checked !== 'true') {
-    throw new Error(`the consent control did not become checked (aria-checked=${JSON.stringify(checked)})`);
+    throw new Error(
+      `the consent control did not become checked (aria-checked=${JSON.stringify(checked)})`,
+    );
   }
 }
 
@@ -413,7 +490,8 @@ async function main() {
 
   try {
     /* Nothing leaves the machine: every non-loopback request is aborted before
-       it is dispatched, and the list is asserted empty at the end. */
+       it is dispatched, and the list is asserted empty at the end. There is no
+       exception for fonts or anything else. */
     await context.route('**/*', async (route) => {
       const url = route.request().url();
       if (isLoopback(url, ORIGIN)) {
