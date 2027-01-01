@@ -162,7 +162,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function nonBlank(value: unknown): value is string {
-  return typeof value === "string" && value.trim() !== "";
+  return typeof value === "string" && value.trim() !== "" && !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value);
 }
 
 function readExpected(
@@ -182,8 +182,10 @@ function readExpected(
     failures.push("expected_receipt_invalid");
   }
   if (!nonBlank(subject)) failures.push("expected_subject_invalid");
-  if (replyConsent !== true) failures.push("expected_reply_not_allowed");
-  if (typeof marketingConsent !== "boolean") failures.push("expected_marketing_invalid");
+  if (replyConsent !== true || "reply_consent" in expected) failures.push("expected_reply_not_allowed");
+  if (typeof marketingConsent !== "boolean" || "marketing_consent" in expected) {
+    failures.push("expected_marketing_invalid");
+  }
 
   if (failures.length > 0) return { ok: false, failures };
   if (
@@ -217,8 +219,10 @@ function checkRecord(
   if (idValue === null) failures.push(codes.id);
   if (value["receipt"] !== expected.receipt) failures.push(codes.receipt);
   if (value["subject"] !== expected.subject) failures.push(codes.subject);
-  if (value["replyConsent"] !== true) failures.push(codes.reply);
-  if (value["marketingConsent"] !== expected.marketingConsent) failures.push(codes.marketing);
+  if (value["replyConsent"] !== true || "reply_consent" in value) failures.push(codes.reply);
+  if (value["marketingConsent"] !== expected.marketingConsent || "marketing_consent" in value) {
+    failures.push(codes.marketing);
+  }
 
   return idValue;
 }

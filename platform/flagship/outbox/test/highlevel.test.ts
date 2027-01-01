@@ -54,6 +54,29 @@ function privateError(error: unknown): boolean {
   return true;
 }
 
+it("refuses ambiguous provider acknowledgements even if the last occurrence matches", async t => {
+  offline(t);
+  const input = { ...contact, brief: 'Example with "key": "value", a slash \\ and a colon: café.' };
+  const valid = JSON.stringify({ record: { id: "r001", properties: properties(input) } });
+  const make = (body: string) => createHighLevelGateway({
+    ...config, transport: async () => new Response(body, { headers: { "Content-Type": "application/json" } }),
+  });
+  assert.deepEqual(await make(valid).upsertContact(input), { recordId: "r001", receipt: input.receipt });
+  for (const [key, hidden] of [
+    ['"record":', '"record":null,'],
+    ['"properties":', '"properties":{"brief":"private-provider-detail"},'],
+    ['"id":', '"\\u0069d":"private-provider-detail",'],
+    ['"marketing_consent":', '"marketing_consent":"yes",'],
+    ['"reply_consent":', '"reply\\u005fconsent":"no",'],
+    ['"receipt":', '"receipt":"other",'],
+  ] as const) {
+    const ambiguous = valid.replace(key, hidden + key);
+    assert.notEqual(ambiguous, valid);
+    assert.deepEqual(JSON.parse(ambiguous), JSON.parse(valid));
+    await assert.rejects(make(ambiguous).upsertContact(input), privateError);
+  }
+});
+
 it("upserts every website subject with distinct reply and marketing consent", async t => {
   offline(t);
   const file = new URL("../../enquiry-subjects.json", import.meta.url);
@@ -130,6 +153,15 @@ it("requires a complete matching record and keeps transport and provider errors 
   const followed = Response.json({ record });
   Object.defineProperty(followed, "redirected", { value: true });
   const responses = [
+    Response.json({ record, success: false }),
+    Response.json({ record, error: "private-provider-detail" }),
+    Response.json({ record, errors: ["private-provider-detail"] }),
+    Response.json({ record, locationId: "otherlocation" }),
+    Response.json({ record, schemaKey: "custom_objects.other" }),
+    Response.json({ record: { ...record, properties: { ...fields, marketingConsent: true } } }),
+    Response.json({ record: { ...record, properties: { ...fields, replyConsent: false } } }),
+    Response.json({ record: { ...record, id: "\u0000" } }),
+    Response.json({ record: { ...record, id: "\uD800" } }),
     new Response(null, { status: 204 }),
     new Response(secret, { headers: { "Content-Type": "application/json" } }),
     new Response(JSON.stringify({ record }), { headers: { "Content-Type": "text/plain" } }),

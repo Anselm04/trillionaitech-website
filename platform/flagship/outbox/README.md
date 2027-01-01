@@ -143,6 +143,17 @@ inputs outside source control. The checker rejects malformed or oversized
 input, conflicting consent, missing observations and reused record IDs.
 It prints only a generic summary or fixed refusal codes.
 
+Both the gateway and the checker reject repeated JSON keys in any single
+object, including equivalent escape spellings. A later value could otherwise
+hide a refusal, a duplicate or an unexpected send. Use only the normalised
+boolean names in exports. Mixing them with the provider's consent fields
+is ambiguous. Control characters, formatting characters and unpaired
+surrogates cannot establish a record or message ID. The gateway also
+refuses a failure alongside an echoed record or a different destination
+in the response. If a check fails, retain
+the original evidence privately, inspect the exporting system and read
+the location and inbox again. Do not edit the export to make it pass.
+
 A zero exit confirms consistency of supplied data only. Verify the source,
 location, recipient, observation period and suppression settings independently
 before recording a provider pass. This command does not transmit anything.
