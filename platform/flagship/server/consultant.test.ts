@@ -437,3 +437,17 @@ test('the object of a call invitation cannot be a software deliverable',()=>{
     assert.equal(ask(message).action,'book',message);
   }
 });
+
+test('a person or a meeting can be requested about software whose name also contains call',()=>{
+  for(const context of [undefined,'book','order-help','mobile-apps']){
+    for(const message of ['I need to speak to someone about a call app',
+      'Could I speak to a person about a booking app?', 'I want to contact you about a calling app',
+      'Quiero hablar con alguien sobre una plataforma de llamadas']){
+      assert.equal(ask(message,'en',context).action,'human',message);
+    }
+    for(const message of ['Can we have a call about my call handling app?',
+      'Can we have a call about my meeting room application?']){
+      assert.equal(ask(message,'en',context).action,'book',message);
+    }
+  }
+});

@@ -160,8 +160,9 @@ function bookingProject(text:string):string|undefined {
 
 // A call can describe the requested software itself. Match a noun phrase
 // as a unit, leaving earlier invitations to meet about it intact.
+const communicationNoun=/\b(?:calls?|calling|meetings?|chat|consultation) (?:(?:handling|room|management|centre|center|mobile|web|video|scheduling) )?(?:app|application|system|tool|platform|software|website|site|portal)\b|\b(?:app|aplicacion|sistema|herramienta|plataforma|software|sitio|pagina|web|portal) (?:de|para) (?:hacer )?(?:llamadas?|reuniones?|videollamadas?)\b/;
 function communicationFeature(text:string):string|undefined {
-  const match=/\b(?:calls?|calling|meetings?|chat|consultation) (?:(?:handling|room|management|centre|center|mobile|web|video|scheduling) )?(?:app|application|system|tool|platform|software|website|site|portal)\b|\b(?:app|aplicacion|sistema|herramienta|plataforma|software|sitio|pagina|web|portal) (?:de|para) (?:hacer )?(?:llamadas?|reuniones?|videollamadas?)\b/.exec(text);
+  const match=communicationNoun.exec(text);
   if (!match || /\b(call|meeting|appointment|consultation|book|schedule|llamada|reunion|consulta|reservar|agendar)\b/.test(text.slice(0,match.index))) return;
   if (/\b(app|application|aplicacion)\b/.test(match[0])) return 'mobile-apps';
   if (/\b(website|site|sitio|pagina|web)\b/.test(match[0])) return 'website-development';
@@ -237,7 +238,7 @@ export function consult({message,locale,context}:Question):Answer {
   const pastRequest=/\b(?:did (?:i|we) (?:book|schedule|reserve)|(?:i|we) (?:already )?(?:booked|scheduled|reserved|made a booking|made a reservation)|ya (?:reserve|agende))\b/.test(text);
   const held=/^(?:(?:i|we) (?:already )?(?:have|had)|ive (?:got|booked)|weve (?:got|booked)|(?:ya )?(?:tengo|tenemos|reserve|agende))\b/.test(text);
   const project=bookingProject(text);
-  const personal=/\b(?:(?:my|our|existing) (?:scheduled |booked )?(?:meeting|call|booking|reservation|appointment|consultation)|mi (?:cita|consulta|reserva|reunion|llamada))\b(?! (?:app|site|website|portal|system|software|tool)\b)/.test(text);
+  const personal=/\b(?:(?:my|our|existing) (?:scheduled |booked )?(?:meeting|call|booking|reservation|appointment|consultation)|mi (?:cita|consulta|reserva|reunion|llamada))\b(?! (?:app|site|website|portal|system|software|tool)\b)/.test(text.replace(communicationNoun,' '));
   const requesting=/\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(text);
   // This chat cannot inspect or modify an existing booking. A second
   // booking prompt would be misleading for a status or cancellation request.
@@ -258,7 +259,7 @@ export function consult({message,locale,context}:Question):Answer {
   const feature=contactText!==text ? channel : undefined;
   if (formHelp || (!feature && !communication && intent==='human') ||
       /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(contactText) ||
-      (feature && /\b(contact|contacto|speak (?:to|with)|talk (?:to|with)|hablar con|someone|alguien)\b/.test(contactText))) {
+      /\b(?:speak (?:to|with)|talk (?:to|with)|contact (?:you|me|the team)|hablar con|someone|alguien)\b/.test(contactText)) {
     return answer('human','Email '+email+' to speak with the team. For support, describe the issue without passwords or payment details. This chat sends no email.',
       'Escribe a '+email+' para hablar con el equipo. Para soporte, describe el problema sin contraseñas ni datos de pago. Este chat no envía correos.', 'human');
   }
