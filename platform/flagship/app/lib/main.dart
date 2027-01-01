@@ -12,6 +12,7 @@ import 'content.dart' show publicEmail;
 import 'hero.dart';
 import 'enquiry_receipt.dart';
 import 'home_product_card.dart';
+import 'plan_examples.dart';
 import 'router.dart';
 
 void main() => runApp(const FlagshipApp());
@@ -286,6 +287,8 @@ class _FlagshipState extends State<Flagship> {
                         ]);
                       });
                     }),
+                const SizedBox(height: 40),
+                PlanExamples(go: widget.go),
               ],
             ),
           ),

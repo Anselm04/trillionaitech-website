@@ -6,13 +6,17 @@
 /// screen, so they are present on every route.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'content.dart';
 import 'i18n/locale_scope.dart';
 import 'i18n/locales.dart';
 import 'i18n/strings.dart';
 import 'screens.dart';
+import 'site_search.dart' show showSiteSearch;
 
 /// Builds the home page, given a way to navigate.
 ///
@@ -218,7 +222,7 @@ class _SiteShellState extends State<SiteShell> {
   }
 }
 
-/// The site header: brand, primary navigation, appearance and language.
+/// The site header: brand, primary navigation, search, appearance and language.
 class SiteHeader extends StatelessWidget {
   const SiteHeader({
     super.key,
@@ -255,9 +259,12 @@ class SiteHeader extends StatelessWidget {
                   child: Row(
                     children: <Widget>[
                       if (wide) ...<Widget>[
-                        SiteBrand(go: go),
-                        const Spacer(),
-                        Flexible(child: _NavRow(current: current, go: go)),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
+                          child: SiteBrand(go: go),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: _NavRow(current: current, go: go)),
                         const SizedBox(width: 8),
                       ] else
                         // On a phone the brand is the only thing that can give
@@ -271,6 +278,7 @@ class SiteHeader extends StatelessWidget {
                                 : 'TRILLIONAI TECH',
                           ),
                         ),
+                      _SearchButton(go: go),
                       SiteThemeButton(onPressed: onThemeToggle),
                       SiteLanguageButton(),
                       if (!wide) _MenuButton(current: current, go: go),
@@ -476,6 +484,66 @@ class _MenuButton extends StatelessWidget {
           ),
         ),
         icon: const Icon(Icons.menu),
+      );
+}
+
+/// Keep the shortcut available even before a visitor focuses the header.
+class _SearchButton extends StatefulWidget {
+  const _SearchButton({required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  State<_SearchButton> createState() => _SearchButtonState();
+}
+
+class _SearchButtonState extends State<_SearchButton> {
+  static const _shortcuts = [
+    SingleActivator(LogicalKeyboardKey.keyK, control: true, includeRepeats: false),
+    SingleActivator(LogicalKeyboardKey.keyK, meta: true, includeRepeats: false),
+  ];
+  bool _searchOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKey);
+    super.dispose();
+  }
+
+  bool _handleKey(KeyEvent event) {
+    if (!_shortcuts.any((key) => key.accepts(event, HardwareKeyboard.instance))) {
+      return false;
+    }
+    if (_searchOpen) return true;
+    // Leave the keyboard to the menu, language picker or enquiry form.
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    unawaited(_openSearch());
+    return true;
+  }
+
+  Future<void> _openSearch() async {
+    if (_searchOpen) return;
+    _searchOpen = true;
+    try {
+      await showSiteSearch(context, widget.go);
+    } finally {
+      _searchOpen = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: LocaleScope.stringsOf(context).isSpanish ? 'Buscar' : 'Search',
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        padding: EdgeInsets.zero,
+        onPressed: _openSearch,
+        icon: const Icon(Icons.search),
       );
 }
 
