@@ -222,15 +222,34 @@ async function qualifyViewport(browser, origin, viewport) {
         if (visited.has(product.slug)) throw new Error('duplicate product card');
         visited.add(product.slug);
         // Use Flutter's actual home navigation and button semantics for each card.
-        await page.goto(`${origin}/#/`, { waitUntil: 'commit' });
+        await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+        await enableSemantics(page);
         await waitForText(page, 'Explore the Ecosystem');
         await clickName(page, 'Explore the Ecosystem');
         const name = 'View ' + product.name;
         await waitForText(page, name);
         const card = page.getByRole('button', { name, exact: true });
         assertEqual(await card.count(), 1, name);
-        await clickName(page, name);
-        await waitForHash(page, '#/products/' + product.slug);
+        // Flutter scrolls a canvas. DOM click() on a semantics label can be
+        // ignored during the animated jump. Scroll the actual canvas and
+        // deliver a trusted pointer click on the accessible button.
+        await page.mouse.move(viewport.width / 2, viewport.height / 2);
+        const end = Date.now() + 5500;
+        let previousY;
+        while (Date.now() < end) {
+          const rect = await card.boundingBox();
+          if (rect) {
+            const y = rect.y + rect.height / 2;
+            if (previousY !== undefined && Math.abs(y - previousY) < 1) {
+              if (y > 110 && y < viewport.height - 50) break;
+              await page.mouse.wheel(0, y - viewport.height / 2);
+            }
+            previousY = y;
+          }
+          await page.waitForTimeout(120);
+        }
+        await card.click({timeout: 5000});
+        await waitForHash(page, '#/products/' + product.slug, 5000);
         await waitForText(page, 'Register interest');
         const stage = product.stage === 'planned' ? 'Planned' : 'In development';
         await waitForText(page, stage);
@@ -316,8 +335,10 @@ async function qualifyViewport(browser, origin, viewport) {
       await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
       await enableSemantics(page);
       await waitForText(page, 'Build My Business');
+      await waitForText(page, 'No live AI chat or automatic build starts here.');
       await clickName(page, 'Build My Business');
       await waitForHash(page, '#/contact');
+      await waitForText(page, 'does not book a consultation');
       await waitForText(page, 'Send an enquiry');
       await clickName(page, 'Send an enquiry');
       await waitForText(page, 'Not sure yet');
@@ -477,6 +498,8 @@ async function qualifyViewport(browser, origin, viewport) {
         await waitForText(page, 'Registrar interés');
         await waitForText(page, 'En desarrollo');
         assertEqual(await page.locator('html').getAttribute('lang'), 'es', 'Spanish document language');
+        const meta = page.locator('meta[name="description"]');
+        assertEqual((await meta.getAttribute('content')).startsWith('En desarrollo. '), true, 'Spanish metadata before reload');
         await page.reload({ waitUntil: 'domcontentloaded' });
         await enableSemantics(page);
         await waitForHash(page, '#/products/appforge');
@@ -491,6 +514,7 @@ async function qualifyViewport(browser, origin, viewport) {
         await waitForText(page, 'Register interest');
         await waitForAccessibleName(page, 'Language: English');
         assertEqual(await page.locator('html').getAttribute('lang'), 'en-NZ', 'NZ English document language');
+        assertEqual((await meta.getAttribute('content')).startsWith('In development. '), true, 'restored English metadata');
       },
       seen,
     );

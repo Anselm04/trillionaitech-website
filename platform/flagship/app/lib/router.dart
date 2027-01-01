@@ -126,8 +126,8 @@ class FlagshipRouterDelegate extends RouterDelegate<String>
   Future<bool> popRoute() async {
     final NavigatorState? navigator = navigatorKey.currentState;
     if (navigator != null && navigator.canPop()) {
-      navigator.pop();
-      return true;
+      // A pending receipt must survive system Back until the POST resolves.
+      return navigator.maybePop();
     }
     if (_path == '/') return false;
     go('/');

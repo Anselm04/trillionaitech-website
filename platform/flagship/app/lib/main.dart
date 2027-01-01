@@ -429,7 +429,9 @@ class _EnquiryState extends State<Enquiry> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => PopScope<void>(
+      canPop: !busy,
+      child: AlertDialog(
         title: Text(widget.name),
         content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -476,5 +478,6 @@ class _EnquiryState extends State<Enquiry> {
               onPressed: reply && !busy ? submit : null,
               child: Text(busy ? LocaleScope.stringsOf(context).action('recording', 'Recording…') : LocaleScope.stringsOf(context).action('record', 'Record enquiry'))),
         ],
-      );
+      ),
+    );
 }

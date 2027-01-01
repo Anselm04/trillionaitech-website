@@ -117,9 +117,35 @@ const result = await runOutboxBatch({
 
 Before enabling any persistent worker, verify a retry after a lost response
 upserts one record, then send a distinct fictional receipt with the same
-address and confirm two separate records. Check that the delivery preserves
-all fields and triggers no notifications. A 200 without the matching record
-and properties stays unconfirmed. Investigate failed jobs before replaying.
+address and confirm two separate records. Check that delivery preserves all fields
+and triggers no customer notifications or marketing enrolments. A 200 without
+the matching record and properties stays unconfirmed. Investigate failed jobs
+before replaying.
+
+### Checking two isolated enquiries
+
+Obtain approval for an isolated HighLevel location, scoped readback access and
+a test-only internal notification destination before exercising the provider.
+Confirm real customer workflows are suppressed. Use fictional data and two
+different receipts, one with optional marketing selected and one without it.
+Retry each after a lost acknowledgement. No customer should receive a message.
+Use an independently queried record list and internal inbox for each receipt.
+Include every matching row, including duplicates. Never substitute request
+payloads, write responses or unit fixtures for these reads.
+
+From the repository root run `node platform/flagship/outbox/src/check-run.ts`
+on Node 24 with sanitized JSON on standard input. Pass an array of two objects,
+each with `expected` (ExpectedEnquiry) and `evidence` (QualificationEvidence)
+as defined in `src/evidence.ts`. Normalize explicit consent values to booleans.
+Do not turn missing fields into false or unread lists into empty lists.
+Exclude addresses, message bodies, credentials and personal data. Keep any
+inputs outside source control. The checker rejects malformed or oversized
+input, conflicting consent, missing observations and reused record IDs.
+It prints only a generic summary or fixed refusal codes.
+
+A zero exit confirms consistency of supplied data only. Verify the source,
+location, recipient, observation period and suppression settings independently
+before recording a provider pass. This command does not transmit anything.
 
 ## What is verified, and what is not
 

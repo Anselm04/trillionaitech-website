@@ -184,6 +184,10 @@ void main() {
     await tester.pump();
     expect(ids, hasLength(1));
     expect(find.text('Recording…'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(Enquiry), findsOneWidget);
+    expect(find.text('Recording…'), findsOneWidget);
 
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byType(FilledButton), warnIfMissed: false);

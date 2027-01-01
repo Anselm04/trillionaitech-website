@@ -44,7 +44,7 @@ const Map<String, String> esPageIntros = <String, String>{
   'products':
       'Lo que cada producto pretende hacer, con su estado real y una forma de registrar su interés.',
   'services':
-      'Trabajo que puede encargar hoy, con una explicación honesta de lo que cambia el coste.',
+      'Explore los servicios y los factores que influyen en el alcance de un proyecto.',
   'solutions':
       'Cómo encajan las piezas para un negocio concreto, desde la primera consulta hasta el seguimiento.',
   'industries':
