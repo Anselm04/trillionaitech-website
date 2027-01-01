@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'content.dart';
 import 'contact_email.dart';
+import 'industry_directory.dart';
 import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
@@ -1138,50 +1139,27 @@ class IndustriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
     return PageBody(
       children: <Widget>[
-        const Eyebrow('Industries'),
+        Eyebrow(copy.nav('industries', 'Industries')),
         const SizedBox(height: 10),
         Text(
-          'Any business. Every ambition.',
+          copy.isTranslated ? 'Cualquier negocio. Toda ambición.' : 'Any business. Every ambition.',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
-          'These are examples of the work the ecosystem is intended to support, '
-          'not a list of limits. If your industry is not here, say so in an '
-          'enquiry and describe the problem instead.',
-        ),
+        BodyText(copy.isTranslated
+            ? 'Busque su sector o la tarea que quiere mejorar. Si no encuentra su negocio, cuéntenos qué necesita.'
+            : 'Search by industry or task. If your business is missing, tell us what you need.'),
         const SizedBox(height: 12),
-        for (final Industry industry in industries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    industry.name,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    industry.detail,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ),
+        IndustryDirectory(go: go),
         const SizedBox(height: 16),
         PrimaryButton(
-          label: 'Describe your business',
+          label: copy.isTranslated ? 'Describa su negocio' : 'Describe your business',
           onPressed: () => go('/contact'),
         ),
       ],
@@ -1196,25 +1174,27 @@ class PortfolioScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
+    final translated = copy.concepts;
     return PageBody(
       children: <Widget>[
-        const Eyebrow('Portfolio'),
+        Eyebrow(copy.nav('portfolio', 'Portfolio')),
         const SizedBox(height: 10),
         Text(
-          'Design concepts',
+          copy.heading('portfolio', 'Design concepts'),
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
+        BodyText(copy.isTranslated ? 'Estos diseños son ejemplos de lo que podemos crear. No representan trabajos entregados a clientes.' :
           'Everything below is original design concept work, not delivered '
           'client projects. They show the standard of craft you can expect, and '
           'they are labelled as concepts rather than presented as a client list.',
         ),
         const SizedBox(height: 12),
-        for (final PortfolioConcept concept in portfolioConcepts)
+        for (final (index, concept) in portfolioConcepts.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Panel(
@@ -1222,10 +1202,10 @@ class PortfolioScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  StageBadge(concept.kind),
+                  StageBadge(copy.isTranslated ? 'Concepto de diseño' : concept.kind),
                   const SizedBox(height: 10),
                   Text(
-                    concept.name,
+                    translated?[index].title ?? concept.name,
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
@@ -1233,7 +1213,7 @@ class PortfolioScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    concept.description,
+                    translated?[index].caption ?? concept.description,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -1242,7 +1222,7 @@ class PortfolioScreen extends StatelessWidget {
           ),
         const SizedBox(height: 16),
         PrimaryButton(
-          label: 'Build something like this',
+          label: copy.action('buildMine', 'Build something like this'),
           onPressed: () => go('/contact'),
         ),
       ],
@@ -1297,26 +1277,28 @@ class FaqScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final copy = LocaleScope.stringsOf(context);
+    final translated = copy.faqs;
     return PageBody(
       children: <Widget>[
-        const Eyebrow('FAQ'),
+        Eyebrow(copy.nav('faq', 'FAQ')),
         const SizedBox(height: 10),
         Text(
-          'Questions, answered honestly',
+          copy.pageTitle('faq', 'Questions, answered honestly'),
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 18),
-        for (final Faq faq in faqs)
+        for (final (index, faq) in faqs.indexed)
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 12),
               title: Text(
-                faq.question,
+                translated?[index].question ?? faq.question,
                 style: Theme.of(context)
                     .textTheme
                     .titleSmall
@@ -1326,7 +1308,7 @@ class FaqScreen extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    faq.answer,
+                    translated?[index].answer ?? faq.answer,
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium
