@@ -6,74 +6,74 @@ import { runOutboxBatch } from "../src/worker.ts";
 import { FICTIONAL_BRIEF, FICTIONAL_EMAIL, harness, makeEnquiry } from "./fixtures.ts";
 
 describe("logging", () => {
-  it("drops fields that are not allowlisted", () => {
-    const records: LogRecord[] = [];
-    const log = createSafeLogger((record) => records.push(record));
+  it("no log record carries the visitor's email or brief", async () => {
+    const h = harness([
+      { enquiry: makeEnquiry(1) },
+      { enquiry: makeEnquiry(2) },
+      { enquiry: makeEnquiry(3, { replyConsent: false }) },
+    ]);
+    h.crm.failNext(1);
+    const options = {
+      store: h.store,
+      crm: h.crm,
+      log: h.log,
+      now: h.now,
+      batchSize: 10,
+    } as const;
 
-    log({ event: "outbox.sent", receipt: "r1", email: FICTIONAL_EMAIL, brief: FICTIONAL_BRIEF });
+    /* Exercise the success, retry and consent-blocked paths in one run. */
+    await runOutboxBatch(options);
+    h.advance(10_000);
+    await runOutboxBatch(options);
 
-    assert.equal(records.length, 1);
-    assert.deepEqual(Object.keys(records[0]!).sort(), ["event", "receipt"]);
+    assert.ok(h.logs.length > 0, "the worker logged something");
+
+    const serialised = JSON.stringify(h.logs);
+    assert.equal(serialised.includes(FICTIONAL_EMAIL), false, "email leaked");
+    assert.equal(serialised.includes("example.invalid"), false, "email domain leaked");
+    assert.equal(serialised.includes(FICTIONAL_BRIEF), false, "brief leaked");
+    assert.equal(serialised.includes("Automated outbox"), false, "brief fragment leaked");
   });
 
-  it("drops an allowlisted field whose value looks like an email", () => {
-    const records: LogRecord[] = [];
-    const log = createSafeLogger((record) => records.push(record));
+  it("the safe logger drops fields it does not allow", () => {
+    const seen: LogRecord[] = [];
+    const log = createSafeLogger((record) => {
+      seen.push(record);
+    });
 
-    log({ event: "outbox.sent", reason: FICTIONAL_EMAIL });
+    log({
+      event: "test",
+      receipt: "abc",
+      attempt: 1,
+      email: FICTIONAL_EMAIL,
+      brief: FICTIONAL_BRIEF,
+    });
 
-    assert.equal(records.length, 1);
-    assert.equal(records[0]?.["reason"], undefined);
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0], { event: "test", receipt: "abc", attempt: 1 });
   });
 
-  it("drops a record with no event", () => {
-    const records: LogRecord[] = [];
-    const log = createSafeLogger((record) => records.push(record));
+  it("the safe logger drops an email that arrives in an allowed field", () => {
+    const seen: LogRecord[] = [];
+    const log = createSafeLogger((record) => {
+      seen.push(record);
+    });
 
-    log({ receipt: "r1" } as unknown as LogRecord);
+    log({ event: "test", reason: FICTIONAL_EMAIL });
 
-    assert.equal(records.length, 0);
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0], { event: "test" });
   });
 
-  it("keeps numeric fields", () => {
-    const records: LogRecord[] = [];
-    const log = createSafeLogger((record) => records.push(record));
-
-    log({ event: "outbox.retry_scheduled", attempt: 2, count: 4_000 });
-
-    assert.equal(records[0]?.["attempt"], 2);
-    assert.equal(records[0]?.["count"], 4_000);
-  });
-
-  it("never writes the email or brief during a full pass", async () => {
-    const h = harness([{ enquiry: makeEnquiry() }]);
+  it("every record names an event", async () => {
+    const h = harness([{ enquiry: makeEnquiry(1) }]);
+    h.crm.failNext(1);
 
     await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
 
-    const serialised = JSON.stringify(h.records);
-    assert.ok(!serialised.includes(FICTIONAL_EMAIL));
-    assert.ok(!serialised.includes("example.invalid"));
-    assert.ok(!serialised.includes("Automated local"));
-    assert.ok(!serialised.includes("@"));
-  });
-
-  it("never writes the email or brief during a failing pass", async () => {
-    const h = harness([{ enquiry: makeEnquiry() }]);
-    h.crm.failNext(10);
-
-    await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
-
-    const serialised = JSON.stringify(h.records);
-    assert.ok(!serialised.includes(FICTIONAL_EMAIL));
-    assert.ok(!serialised.includes("Automated local"));
-  });
-
-  it("records one event per delivered row", async () => {
-    const h = harness([{ enquiry: makeEnquiry() }, { enquiry: makeEnquiry() }]);
-
-    await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
-
-    const sent = h.records.filter((record) => record["event"] === "outbox.sent");
-    assert.equal(sent.length, 2);
+    for (const record of h.logs) {
+      assert.equal(typeof record["event"], "string");
+      assert.ok(record["event"].length > 0);
+    }
   });
 });

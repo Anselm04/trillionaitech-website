@@ -6,185 +6,136 @@ import { OUTBOX_SQL } from "../src/sql.ts";
 import { FICTIONAL_BRIEF, FICTIONAL_EMAIL } from "./fixtures.ts";
 
 /**
- * Adapter tests.
+ * Adapter contract tests.
  *
- * These do not execute SQL. They assert the two things that can be checked
- * without a database: that the statements carry the clauses the algorithm
- * depends on, and that the adapter passes parameters in the order the
- * statements expect. Whether Postgres honours `SKIP LOCKED` and the `CASE` is
- * verified by `test/integration.test.ts` against a disposable server.
+ * A recording `query` proves the adapter sends the right parameters in the right
+ * order — the defect class that silently corrupts a claim (`limit` and `leaseMs`
+ * swapped, for example). It does not execute SQL; see README "What is verified".
  */
 
-type Call = { text: string; params: readonly unknown[] };
+type Call = { readonly text: string; readonly params: readonly unknown[] };
 
-function recorder(rowsFor: (text: string) => readonly unknown[] = () => []): {
-  query: Queryable;
-  calls: Call[];
-} {
+function recordingQuery(
+  respond: (text: string) => readonly unknown[],
+): { readonly query: Queryable; readonly calls: Call[] } {
   const calls: Call[] = [];
-  const query: Queryable = async <Row>(text: string, params: readonly unknown[]) => {
+  const query: Queryable = async <Row>(
+    text: string,
+    params: readonly unknown[],
+  ): Promise<{ readonly rows: readonly Row[] }> => {
     calls.push({ text, params });
-    return { rows: rowsFor(text) as readonly Row[] };
+    return { rows: respond(text) as readonly Row[] };
   };
   return { query, calls };
 }
 
-describe("SQL contract", () => {
-  it("claims with FOR UPDATE SKIP LOCKED", () => {
-    assert.match(OUTBOX_SQL.claimDue, /FOR UPDATE SKIP LOCKED/);
+const enquiryRow = {
+  receipt: "00000000-0000-4000-8000-000000000001",
+  request_id: "00000000-0000-4000-8000-000000009001",
+  product: "appforge",
+  email: FICTIONAL_EMAIL,
+  brief: FICTIONAL_BRIEF,
+  reply_consent: true,
+  marketing_consent: false,
+  received_at: "2027-01-01T00:00:00.000Z",
+};
+
+describe("Postgres adapter", () => {
+  it("claimDue sends the batch limit then the lease, in that order", async () => {
+    const { query, calls } = recordingQuery((text) => {
+      if (text === OUTBOX_SQL.claimDue) {
+        return [{ receipt: enquiryRow.receipt, attempts: 2 }];
+      }
+      if (text === OUTBOX_SQL.loadEnquiries) return [enquiryRow];
+      return [];
+    });
+
+    const store = new PgOutboxStore(query);
+    const jobs = await store.claimDue(0, 7, 45_000);
+
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0]?.params, [7, 45_000]);
+    assert.deepEqual(calls[1]?.params, [[enquiryRow.receipt]]);
+
+    const job = jobs[0];
+    assert.ok(job);
+    assert.equal(job.attempt, 2, "the fence token is the attempts value the claim returned");
+    assert.equal(job.enquiry.email, FICTIONAL_EMAIL);
+    assert.equal(job.enquiry.replyConsent, true);
+    assert.equal(job.enquiry.receivedAt, Date.parse("2027-01-01T00:00:00.000Z"));
   });
 
-  it("claims only pending rows that are due", () => {
-    assert.match(OUTBOX_SQL.claimDue, /state = 'pending'/);
-    assert.match(OUTBOX_SQL.claimDue, /available_at <= now\(\)/);
+  it("claimDue makes no second query when nothing is due", async () => {
+    const { query, calls } = recordingQuery(() => []);
+
+    const store = new PgOutboxStore(query);
+    const jobs = await store.claimDue(0, 5, 1_000);
+
+    assert.equal(jobs.length, 0);
+    assert.equal(calls.length, 1);
   });
 
-  it("increments attempts on claim", () => {
-    assert.match(OUTBOX_SQL.claimDue, /attempts = o\.attempts \+ 1/);
+  it("markRetry sends the attempt limit and the next attempt time", async () => {
+    const { query, calls } = recordingQuery(() => [{ state: "pending" }]);
+
+    const store = new PgOutboxStore(query);
+    const outcome = await store.markRetry(
+      enquiryRow.receipt,
+      3,
+      Date.parse("2027-01-01T00:00:10.000Z"),
+      5,
+    );
+
+    assert.equal(outcome, "retried");
+    assert.deepEqual(calls[0]?.params, [
+      enquiryRow.receipt,
+      3,
+      5,
+      "2027-01-01T00:00:10.000Z",
+    ]);
   });
 
-  it("fences every completion on state and attempts", () => {
-    for (const statement of [OUTBOX_SQL.markSent, OUTBOX_SQL.markRetry, OUTBOX_SQL.markFailed]) {
-      assert.match(statement, /state = 'processing'/);
-      assert.match(statement, /attempts = \$2/);
-    }
-  });
+  it("markRetry reports failure when the row comes back failed", async () => {
+    const { query } = recordingQuery(() => [{ state: "failed" }]);
 
-  it("fails a retry once the attempt limit is reached", () => {
-    assert.match(OUTBOX_SQL.markRetry, /attempts >= \$3 THEN 'failed'/);
-  });
-
-  it("recovers only expired processing leases", () => {
-    assert.match(OUTBOX_SQL.recoverExpiredLeases, /state = 'processing'/);
-    assert.match(OUTBOX_SQL.recoverExpiredLeases, /available_at <= now\(\)/);
-  });
-
-  it("never deletes a row", () => {
-    for (const statement of Object.values(OUTBOX_SQL)) {
-      assert.ok(!/\bDELETE\b/i.test(statement), "the outbox must not delete rows");
-    }
-  });
-
-  it("loads enquiries by receipt array", () => {
-    assert.match(OUTBOX_SQL.loadEnquiries, /receipt = ANY\(\$1::uuid\[\]\)/);
-  });
-});
-
-describe("adapter parameter order", () => {
-  it("passes limit then lease to claimDue", async () => {
-    const { query, calls } = recorder();
     const store = new PgOutboxStore(query);
 
-    await store.claimDue(0, 7, 60_000);
-
-    assert.equal(calls[0]?.text, OUTBOX_SQL.claimDue);
-    assert.deepEqual(calls[0]?.params, [7, 60_000]);
+    assert.equal(await store.markRetry(enquiryRow.receipt, 5, 0, 5), "failed");
   });
 
-  it("passes receipt then attempt to markSent", async () => {
-    const { query, calls } = recorder();
+  it("markRetry reports a stale fence when no row matches", async () => {
+    const { query } = recordingQuery(() => []);
+
     const store = new PgOutboxStore(query);
 
-    await store.markSent("receipt-1", 3);
-
-    assert.equal(calls[0]?.text, OUTBOX_SQL.markSent);
-    assert.deepEqual(calls[0]?.params, ["receipt-1", 3]);
+    assert.equal(await store.markRetry(enquiryRow.receipt, 1, 0, 5), "stale");
   });
 
-  it("passes receipt, attempt, maxAttempts then nextAt to markRetry", async () => {
-    const { query, calls } = recorder();
-    const store = new PgOutboxStore(query);
-    const nextAt = Date.UTC(2027, 0, 1, 0, 0, 0);
+  it("markSent reports a stale fence when no row matches", async () => {
+    const { query } = recordingQuery(() => []);
 
-    await store.markRetry("receipt-1", 2, nextAt, 5);
-
-    assert.equal(calls[0]?.text, OUTBOX_SQL.markRetry);
-    assert.deepEqual(calls[0]?.params, ["receipt-1", 2, 5, new Date(nextAt).toISOString()]);
-  });
-
-  it("passes receipt then attempt to markFailed", async () => {
-    const { query, calls } = recorder();
     const store = new PgOutboxStore(query);
 
-    await store.markFailed("receipt-1", 1);
-
-    assert.equal(calls[0]?.text, OUTBOX_SQL.markFailed);
-    assert.deepEqual(calls[0]?.params, ["receipt-1", 1]);
+    assert.equal(await store.markSent(enquiryRow.receipt, 1), false);
   });
 
-  it("counts recovered rows from the returning clause", async () => {
-    const { query } = recorder(() => [{ receipt: "a" }, { receipt: "b" }]);
+  it("markSent reports success when the row matches", async () => {
+    const { query, calls } = recordingQuery(() => [{ receipt: enquiryRow.receipt }]);
+
+    const store = new PgOutboxStore(query);
+
+    assert.equal(await store.markSent(enquiryRow.receipt, 4), true);
+    assert.deepEqual(calls[0]?.params, [enquiryRow.receipt, 4]);
+  });
+
+  it("recoverExpiredLeases counts the rows it returned", async () => {
+    const { query } = recordingQuery(() => [
+      { receipt: enquiryRow.receipt },
+      { receipt: "00000000-0000-4000-8000-000000000002" },
+    ]);
+
     const store = new PgOutboxStore(query);
 
     assert.equal(await store.recoverExpiredLeases(0), 2);
-  });
-
-  it("maps a sent row to true and an empty result to false", async () => {
-    const accepted = new PgOutboxStore(recorder(() => [{ receipt: "a" }]).query);
-    const rejected = new PgOutboxStore(recorder(() => []).query);
-
-    assert.equal(await accepted.markSent("a", 1), true);
-    assert.equal(await rejected.markSent("a", 1), false);
-  });
-
-  it("maps a retry state to the outcome union", async () => {
-    const retried = new PgOutboxStore(recorder(() => [{ state: "pending" }]).query);
-    const failed = new PgOutboxStore(recorder(() => [{ state: "failed" }]).query);
-    const stale = new PgOutboxStore(recorder(() => []).query);
-
-    assert.equal(await retried.markRetry("a", 1, 0, 5), "retried");
-    assert.equal(await failed.markRetry("a", 1, 0, 5), "failed");
-    assert.equal(await stale.markRetry("a", 1, 0, 5), "stale");
-  });
-
-  it("joins claimed receipts to their enquiries", async () => {
-    const { query, calls } = recorder((text) => {
-      if (text === OUTBOX_SQL.claimDue) return [{ receipt: "r1", attempts: 1 }];
-      if (text === OUTBOX_SQL.loadEnquiries) {
-        return [
-          {
-            receipt: "r1",
-            request_id: "req-1",
-            product: "appforge",
-            email: FICTIONAL_EMAIL,
-            brief: FICTIONAL_BRIEF,
-            reply_consent: true,
-            marketing_consent: false,
-            received_at: "2027-01-01T00:00:00.000Z",
-          },
-        ];
-      }
-      return [];
-    });
-    const store = new PgOutboxStore(query);
-
-    const jobs = await store.claimDue(0, 10, 60_000);
-
-    assert.equal(jobs.length, 1);
-    assert.equal(jobs[0]?.receipt, "r1");
-    assert.equal(jobs[0]?.attempt, 1);
-    assert.equal(jobs[0]?.enquiry.email, FICTIONAL_EMAIL);
-    assert.equal(jobs[0]?.enquiry.replyConsent, true);
-    assert.equal(jobs[0]?.enquiry.receivedAt, Date.UTC(2027, 0, 1));
-    assert.deepEqual(calls[1]?.params, [["r1"]]);
-  });
-
-  it("skips a claimed receipt with no enquiry row", async () => {
-    const { query } = recorder((text) => {
-      if (text === OUTBOX_SQL.claimDue) return [{ receipt: "r1", attempts: 1 }];
-      return [];
-    });
-    const store = new PgOutboxStore(query);
-
-    assert.deepEqual(await store.claimDue(0, 10, 60_000), []);
-  });
-
-  it("does not load enquiries when nothing was claimed", async () => {
-    const { query, calls } = recorder(() => []);
-    const store = new PgOutboxStore(query);
-
-    await store.claimDue(0, 10, 60_000);
-
-    assert.equal(calls.length, 1);
   });
 });

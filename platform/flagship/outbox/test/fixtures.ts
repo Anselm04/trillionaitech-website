@@ -4,74 +4,62 @@ import { InMemoryOutboxStore, type OutboxSeed } from "../src/store.ts";
 import type { Enquiry } from "../src/types.ts";
 
 /**
- * Shared test scaffolding.
+ * Fictional data only.
  *
- * Every value here is fictional. `example.invalid` is reserved by RFC 2606 and
- * can never resolve, so a test that accidentally leaked a request would fail to
- * connect rather than reach a real destination.
+ * `example.invalid` is reserved by RFC 2606 and can never resolve, so a stray
+ * request built from these fixtures cannot reach a real mailbox.
  */
+export const FICTIONAL_EMAIL = "qa+outbox@example.invalid";
+export const FICTIONAL_BRIEF = "Automated outbox qualification brief. Fictional only.";
 
-export const FICTIONAL_EMAIL = "qa@example.invalid";
-export const FICTIONAL_BRIEF = "Automated local outbox qualification. No reply needed.";
-
-let receiptCounter = 0;
-
-/** A stable, obviously-fake receipt. */
-export function makeReceipt(label = "r"): string {
-  receiptCounter += 1;
-  const suffix = String(receiptCounter).padStart(4, "0");
-  return `00000000-0000-4000-8000-${label}${suffix}`.slice(0, 36).padEnd(36, "0");
+/** Deterministic UUID v4-shaped receipt, so failures are reproducible. */
+export function makeReceipt(index: number): string {
+  return `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
 }
 
-export function makeEnquiry(overrides: Partial<Enquiry> = {}): Enquiry {
-  const receipt = overrides.receipt ?? makeReceipt();
+export function makeEnquiry(index: number, overrides: Partial<Enquiry> = {}): Enquiry {
   return {
-    receipt,
-    requestId: overrides.requestId ?? receipt,
+    receipt: overrides.receipt ?? makeReceipt(index),
+    requestId: overrides.requestId ?? makeReceipt(index + 9000),
     product: overrides.product ?? "appforge",
     email: overrides.email ?? FICTIONAL_EMAIL,
     brief: overrides.brief ?? FICTIONAL_BRIEF,
     replyConsent: overrides.replyConsent ?? true,
     marketingConsent: overrides.marketingConsent ?? false,
-    receivedAt: overrides.receivedAt ?? 1_700_000_000_000,
+    receivedAt: overrides.receivedAt ?? Date.UTC(2027, 0, 1),
   };
 }
 
 export type Harness = {
   readonly store: InMemoryOutboxStore;
   readonly crm: InMemoryCrm;
-  readonly records: LogRecord[];
-  readonly log: ReturnType<typeof createSafeLogger>;
+  readonly logs: LogRecord[];
   readonly now: () => number;
-  /** Advance the injected clock. */
   readonly advance: (ms: number) => void;
+  readonly log: ReturnType<typeof createSafeLogger>;
 };
 
-export function harness(seeds: readonly OutboxSeed[], startAt = 1_700_000_000_000): Harness {
-  const store = new InMemoryOutboxStore(seeds);
-  const crm = new InMemoryCrm();
-  const records: LogRecord[] = [];
-  const log = createSafeLogger((record) => {
-    records.push(record);
-  });
-  let clock = startAt;
+export function harness(
+  seeds: readonly OutboxSeed[],
+  options: { readonly latency?: boolean } = {},
+): Harness {
+  let clock = Date.UTC(2027, 0, 1, 0, 0, 0);
+  const logs: LogRecord[] = [];
   return {
-    store,
-    crm,
-    records,
-    log,
+    store: new InMemoryOutboxStore(seeds, options),
+    crm: new InMemoryCrm(),
+    logs,
     now: () => clock,
     advance: (ms: number) => {
       clock += ms;
     },
+    log: createSafeLogger((record) => {
+      logs.push(record);
+    }),
   };
 }
 
-/** Seeds for `count` rows, all due immediately. */
-export function dueSeeds(count: number, overrides: Partial<Enquiry> = {}): OutboxSeed[] {
-  const seeds: OutboxSeed[] = [];
-  for (let index = 0; index < count; index += 1) {
-    seeds.push({ enquiry: makeEnquiry(overrides) });
-  }
-  return seeds;
+/** Seeds `count` due enquiries, one per index. */
+export function dueSeeds(count: number): OutboxSeed[] {
+  return Array.from({ length: count }, (_, index) => ({ enquiry: makeEnquiry(index + 1) }));
 }

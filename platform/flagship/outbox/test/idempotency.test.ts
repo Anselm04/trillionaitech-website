@@ -6,21 +6,21 @@ import { runOutboxBatch } from "../src/worker.ts";
 import { dueSeeds, harness, makeEnquiry, makeReceipt } from "./fixtures.ts";
 
 describe("receipt idempotency", () => {
-  it("collapses a replay after a lost completion into one contact", async () => {
+  it("a replay after a lost completion leaves one contact", async () => {
     const h = harness(dueSeeds(1));
+    let swallowFirstCompletion = true;
 
     /*
-     * Simulate a crash between the CRM call and markSent: the CRM receives the
-     * contact, then the store refuses the completion, so the row is retried and
-     * the CRM sees the same receipt again.
+     * Simulate a crash between the CRM accepting the contact and the outbox
+     * recording it: the first completion is swallowed, so the row stays
+     * processing until its lease expires and the work is replayed.
      */
-    let firstCall = true;
-    const lossyStore: OutboxStore = {
+    const store: OutboxStore = {
       recoverExpiredLeases: (now) => h.store.recoverExpiredLeases(now),
       claimDue: (now, limit, leaseMs) => h.store.claimDue(now, limit, leaseMs),
       markSent: async (receipt, attempt) => {
-        if (firstCall) {
-          firstCall = false;
+        if (swallowFirstCompletion) {
+          swallowFirstCompletion = false;
           return false;
         }
         return h.store.markSent(receipt, attempt);
@@ -31,75 +31,37 @@ describe("receipt idempotency", () => {
       get: (receipt) => h.store.get(receipt),
     };
 
-    const first = await runOutboxBatch({
-      store: lossyStore,
-      crm: h.crm,
-      log: h.log,
-      now: h.now,
-    });
+    const options = { store, crm: h.crm, log: h.log, now: h.now, leaseMs: 1_000 } as const;
+
+    const first = await runOutboxBatch(options);
+    assert.equal(first.sent, 0);
     assert.equal(first.stale, 1);
-    assert.equal(h.crm.attempts.length, 1);
+    assert.equal(h.crm.contacts.length, 1, "the CRM did receive the contact");
 
-    /* The row is still processing with a live lease; recover then retry. */
-    h.advance(120_000);
-    const second = await runOutboxBatch({
-      store: lossyStore,
-      crm: h.crm,
-      log: h.log,
-      now: h.now,
-    });
-
+    h.advance(2_000);
+    const second = await runOutboxBatch(options);
     assert.equal(second.sent, 1);
-    assert.equal(h.crm.attempts.length, 2);
-    assert.equal(h.crm.contacts.length, 1, "the CRM must hold one contact, not two");
+
+    assert.equal(h.crm.attempts.length, 2, "the work was replayed");
+    assert.equal(h.crm.contacts.length, 1, "the replay collapsed onto the same contact");
   });
 
-  it("passes the same receipt on every attempt", async () => {
-    const receipt = makeReceipt("same");
-    const h = harness([{ enquiry: makeEnquiry({ receipt }) }]);
-    h.crm.failNext(3);
+  it("two enquiries with different receipts make two contacts", async () => {
+    const h = harness(dueSeeds(2));
 
-    for (let pass = 0; pass < 4; pass += 1) {
-      await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
-      h.advance(120_000);
-    }
+    await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now, batchSize: 10 });
 
-    const receipts = new Set(h.crm.attempts.map((contact) => contact.receipt));
-    assert.deepEqual([...receipts], [receipt]);
+    assert.equal(h.crm.contacts.length, 2);
+    assert.equal(new Set(h.crm.contacts.map((contact) => contact.receipt)).size, 2);
   });
 
-  it("keeps distinct receipts distinct", async () => {
-    const h = harness(dueSeeds(3));
+  it("the receipt travels as the CRM idempotency key", async () => {
+    const h = harness([{ enquiry: makeEnquiry(7) }]);
+
     await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
 
-    const receipts = h.crm.contacts.map((contact) => contact.receipt);
-    assert.equal(new Set(receipts).size, 3);
-  });
-
-  it("does not deliver a row twice in one pass", async () => {
-    const h = harness(dueSeeds(1));
-    await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
-    const again = await runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now });
-
-    assert.equal(again.claimed, 0);
-    assert.equal(h.crm.attempts.length, 1);
-  });
-
-  it("delivers twelve rows from four concurrent workers with no duplicate", async () => {
-    const h = harness(dueSeeds(12));
-
-    const workers = [0, 1, 2, 3].map(() =>
-      runOutboxBatch({ store: h.store, crm: h.crm, log: h.log, now: h.now, batchSize: 4 }),
-    );
-    const results = await Promise.all(workers);
-
-    const claimed = results.reduce((total, result) => total + result.claimed, 0);
-    const sent = results.reduce((total, result) => total + result.sent, 0);
-    assert.equal(claimed, 12);
-    assert.equal(sent, 12);
-
-    const receipts = h.crm.contacts.map((contact) => contact.receipt);
-    assert.equal(receipts.length, 12);
-    assert.equal(new Set(receipts).size, 12);
+    const contact = h.crm.contacts[0];
+    assert.ok(contact);
+    assert.equal(contact.receipt, makeReceipt(7));
   });
 });

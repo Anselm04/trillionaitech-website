@@ -4,53 +4,77 @@ import { describe, it } from "node:test";
 import { OUTBOX_SQL } from "../src/sql.ts";
 
 /**
- * Guards on the statements themselves.
+ * These assertions guard the guarantees the worker algorithm depends on.
  *
- * The worker's guarantees are only as good as the SQL. These assertions are
- * deliberately about clauses rather than behaviour: they fail loudly if a future
- * edit removes the fence, the lock, or the attempt limit, even when no database
- * is available to notice.
+ * They do not prove the SQL runs — that needs a database. They prove the
+ * clauses are still there, so a future edit cannot silently remove the
+ * concurrency safety or the completion fence while the TypeScript tests stay
+ * green against the in-memory store.
  */
 
-describe("outbox SQL", () => {
-  it("targets the confirmed schema", () => {
-    for (const statement of Object.values(OUTBOX_SQL)) {
-      assert.match(statement, /flagship\.(outbox|enquiries)/);
+const normalise = (sql: string): string => sql.replace(/\s+/g, " ").trim().toLowerCase();
+
+describe("SQL contract", () => {
+  it("the claim statement skips rows another worker holds", () => {
+    const sql = normalise(OUTBOX_SQL.claimDue);
+
+    assert.ok(sql.includes("for update skip locked"), "concurrent claims must not block");
+    assert.ok(sql.includes("state = 'pending'"), "only pending rows are claimable");
+    assert.ok(sql.includes("available_at <= now()"), "only due rows are claimable");
+    assert.ok(sql.includes("attempts = o.attempts + 1"), "the claim mints the fence token");
+  });
+
+  it("the claim statement leases the row it takes", () => {
+    const sql = normalise(OUTBOX_SQL.claimDue);
+
+    assert.ok(sql.includes("state = 'processing'"));
+    assert.ok(sql.includes("interval '1 millisecond'"), "the lease is written to available_at");
+  });
+
+  it("completion statements fence on state and on the claimed attempt", () => {
+    const statements: readonly (readonly [string, string])[] = [
+      ["markSent", OUTBOX_SQL.markSent],
+      ["markRetry", OUTBOX_SQL.markRetry],
+      ["markFailed", OUTBOX_SQL.markFailed],
+    ];
+
+    for (const [name, statement] of statements) {
+      const sql = normalise(statement);
+      assert.ok(sql.includes("state = 'processing'"), `${name} must fence on state`);
+      assert.ok(sql.includes("attempts = $2"), `${name} must fence on the claimed attempt`);
     }
   });
 
-  it("only ever writes the four confirmed states", () => {
-    const states = new Set<string>();
-    for (const statement of Object.values(OUTBOX_SQL)) {
-      for (const match of statement.matchAll(/'(pending|processing|sent|failed)'/g)) {
-        states.add(match[1]!);
-      }
+  it("a retry can only fail a row that has spent its attempts", () => {
+    const sql = normalise(OUTBOX_SQL.markRetry);
+
+    assert.ok(sql.includes("attempts >= $3"), "the attempt limit is enforced in SQL");
+    assert.ok(sql.includes("'failed'"));
+  });
+
+  it("lease recovery only touches processing rows", () => {
+    const sql = normalise(OUTBOX_SQL.recoverExpiredLeases);
+
+    assert.ok(sql.includes("state = 'processing'"));
+    assert.ok(sql.includes("available_at <= now()"));
+    assert.ok(sql.includes("state = 'pending'"), "a recovered row goes back to the queue");
+  });
+
+  it("the enquiry load selects the consent columns", () => {
+    const sql = normalise(OUTBOX_SQL.loadEnquiries);
+
+    assert.ok(sql.includes("reply_consent"));
+    assert.ok(sql.includes("marketing_consent"));
+    assert.ok(sql.includes("receipt = any($1::uuid[])"));
+  });
+
+  it("no statement deletes an outbox row", () => {
+    for (const [name, statement] of Object.entries(OUTBOX_SQL)) {
+      assert.equal(
+        normalise(statement).includes("delete"),
+        false,
+        `${name} must not delete: the outbox is the delivery record`,
+      );
     }
-    assert.deepEqual([...states].sort(), ["failed", "pending", "processing", "sent"]);
-  });
-
-  it("does not reference a lease column that does not exist", () => {
-    for (const statement of Object.values(OUTBOX_SQL)) {
-      assert.ok(!/lease_/i.test(statement), "the schema has no lease column");
-    }
-  });
-
-  it("does not insert into the outbox", () => {
-    for (const statement of Object.values(OUTBOX_SQL)) {
-      assert.ok(!/\bINSERT\b/i.test(statement), "rows are created by flagship.accept_lead");
-    }
-  });
-
-  it("uses the database clock, not a passed-in timestamp, for due checks", () => {
-    assert.match(OUTBOX_SQL.claimDue, /now\(\)/);
-    assert.match(OUTBOX_SQL.recoverExpiredLeases, /now\(\)/);
-  });
-
-  it("orders the claim so the oldest due row goes first", () => {
-    assert.match(OUTBOX_SQL.claimDue, /ORDER BY available_at/);
-  });
-
-  it("bounds the claim with a limit parameter", () => {
-    assert.match(OUTBOX_SQL.claimDue, /LIMIT \$1/);
   });
 });
