@@ -9,40 +9,35 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:trillionai_flagship/content.dart' as site;
 import 'package:trillionai_flagship/i18n/es_content.dart';
 import 'package:trillionai_flagship/i18n/es_strings.dart';
 
 /// The catalogue sits one directory above the Flutter app.
-Map<String, dynamic> _loadCatalogue() {
-  final file = File('../catalogue.json');
-  if (!file.existsSync()) {
-    fail(
-      'Cannot find ${file.absolute.path}. These parity tests must run from the '
-      'Flutter app directory so the canonical catalogue can be read.',
-    );
-  }
-  final decoded = jsonDecode(file.readAsStringSync());
-  if (decoded is! Map<String, dynamic>) {
-    fail('catalogue.json is not a JSON object.');
-  }
-  return decoded;
-}
-
-List<Map<String, dynamic>> _products(Map<String, dynamic> catalogue) {
-  final raw = catalogue['products'];
-  if (raw is! List) fail('catalogue.json has no products list.');
-  return raw.cast<Map<String, dynamic>>();
+List<Map<String, String>> _catalogue() {
+  final rows = jsonDecode(File('../catalogue.json').readAsStringSync()) as List;
+  return rows.map((row) {
+    if (row is! List || row.length != 4) {
+      fail('Expected slug, name, tagline and stage in each catalogue row.');
+    }
+    return <String, String>{
+      'slug': row[0] as String,
+      'name': row[1] as String,
+      'tagline': row[2] as String,
+      'stage': row[3] as String,
+    };
+  }).toList();
 }
 
 void main() {
   group('catalogue parity', () {
     test('every catalogue product has Spanish copy', () {
-      final products = _products(_loadCatalogue());
+      final products = _catalogue();
       expect(products, isNotEmpty);
 
       final missing = <String>[];
       for (final product in products) {
-        final slug = product['slug'] as String?;
+        final slug = product['slug'];
         if (slug == null) fail('A catalogue product has no slug.');
         if (!esProducts.containsKey(slug)) missing.add(slug);
       }
@@ -55,8 +50,8 @@ void main() {
     });
 
     test('Spanish copy has no products the catalogue does not list', () {
-      final slugs = _products(_loadCatalogue())
-          .map((product) => product['slug'] as String)
+      final slugs = _catalogue()
+          .map((product) => product['slug']!)
           .toSet();
 
       final extra = esProducts.keys.where((slug) => !slugs.contains(slug)).toList();
@@ -64,14 +59,14 @@ void main() {
     });
 
     test('the catalogue still holds exactly nine products', () {
-      expect(_products(_loadCatalogue()), hasLength(9));
+      expect(_catalogue(), hasLength(9));
     });
 
     test('stage counts match the catalogue: seven in development, two planned', () {
-      final products = _products(_loadCatalogue());
+      final products = _catalogue();
       final stages = <String, int>{};
       for (final product in products) {
-        final stage = product['stage'] as String? ?? 'unknown';
+        final stage = product['stage'] ?? 'unknown';
         stages[stage] = (stages[stage] ?? 0) + 1;
       }
 
@@ -82,9 +77,9 @@ void main() {
       // in the catalogue is caught here, not just counted.
       final planned = products
           .where((product) => product['stage'] == 'planned')
-          .map((product) => product['slug'] as String)
+          .map((product) => product['slug']!)
           .toSet();
-      expect(planned, <String>{'engine', 'education'});
+      expect(planned, <String>{'trillionengine', 'education'});
     });
 
     test('both availability states have Spanish wording', () {
@@ -113,13 +108,14 @@ void main() {
       // Brand names stay as they are. If a translator ever localises
       // "AppForge" the product would be unrecognisable against the catalogue.
       expect(esProducts['appforge']!.summary, isNot(contains('AppForge')));
-      expect(esProducts['security']!.summary, isNot(contains('TrillionOS')));
+      expect(esProducts['trillionos-security']!.summary, isNot(contains('TrillionOS')));
     });
   });
 
   group('services, industries, concepts and FAQs', () {
     test('all eight services are present and complete', () {
       expect(esServices, hasLength(8));
+      expect(esServices.keys.toSet(), site.services.map((s) => s.slug).toSet());
       esServices.forEach((slug, copy) {
         expect(copy.title.trim(), isNotEmpty, reason: '$slug title');
         expect(copy.summary.trim(), isNotEmpty, reason: '$slug summary');

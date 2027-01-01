@@ -79,7 +79,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
         'Antes de lanzar una nueva versión de una aplicación de reservas, TestLab recorre el flujo de reserva en un teléfono, una tableta y un portátil, y guarda qué se comprobó y qué falló.',
     benefit: 'Encuentre los problemas antes que sus clientes.',
   ),
-  'engine': EsProductCopy(
+  'trillionengine': EsProductCopy(
     tagline: 'Cree mundos de juego extraordinarios',
     summary:
         'Herramientas para desarrollar juegos y experiencias interactivas, desde el prototipo hasta la compilación publicable.',
@@ -131,7 +131,7 @@ const Map<String, EsProductCopy> esProducts = <String, EsProductCopy>{
         'Un miembro del equipo administrativo quiere dejar de pedir ayuda para cada cambio pequeño en la hoja de cálculo. Education le enseña las partes que realmente necesita.',
     benefit: 'Las habilidades se quedan en su negocio.',
   ),
-  'security': EsProductCopy(
+  'trillionos-security': EsProductCopy(
     tagline: 'Proteja lo que ha construido',
     summary:
         'Ciberseguridad y protección de infraestructura para aplicaciones, sistemas y los datos que contienen.',
@@ -253,7 +253,7 @@ const Map<String, EsServiceCopy> esServices = <String, EsServiceCopy>{
       'Cuánta supervisión humana se necesita',
     ],
   ),
-  'marketing-services': EsServiceCopy(
+  'marketing': EsServiceCopy(
     title: 'Marketing',
     summary:
         'Campañas, contenido y seguimiento que pueden medirse, sin ruido.',
