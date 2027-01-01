@@ -355,3 +355,26 @@ test('unknowns use a safe fallback and private text never becomes reply or conte
     }
   }
 });
+
+test('a form or automated email is a feature unless the visitor asks to contact someone',()=>{
+  for(const [message,locale,topic] of [
+    ['I need a contact form on my website','en','website-development'],
+    ['I need a website to send email reminders','en','website-development'],
+    ['I want an app with email notifications','en','mobile-apps'],
+    ['Necesito un formulario de contacto en mi web','es','website-development'],
+    ['Quiero una app con recordatorios por correo','es','mobile-apps'],
+    ['I need a website with a contact form','en','website-development'],
+    ['How much is an app with email reminders?','en','mobile-apps'],
+  ] as const){
+    const answer=ask(message,locale);
+    assert.equal(answer.context,topic,message);
+    assert.equal(answer.action,'none');
+  }
+  assert.match(ask('How much is an app with email reminders?').reply,/written estimate/);
+  for(const message of ['I want to email a human about a contact form for my website',
+    'Contact me about a contact form for my site','Email me a copy of the quote for my booking app',
+    'Email the contact form to me','Quiero hablar con alguien sobre el formulario de contacto de mi web']){
+    assert.equal(ask(message).action,'human',message);
+  }
+  assert.equal(ask('Please book a consultation to discuss a contact form for my website').action,'book');
+});

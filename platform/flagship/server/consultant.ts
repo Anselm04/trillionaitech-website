@@ -234,12 +234,16 @@ export function consult({message,locale,context}:Question):Answer {
     return answer('human','This chat cannot confirm, change or cancel appointments. Email '+email+' to check with the team.',
       'Este chat no puede confirmar, cambiar ni cancelar citas. Escribe a '+email+' para consultar al equipo.', 'human');
   }
-  // An email reminder is a requested feature. Keep separate requests for a
-  // human or an address actionable even when they mention the same project.
-  const contactText=project ? text.replace(
-    /\b(?:email (?:reminders?|notifications?|confirmations?)|(?:reminders?|notifications?|confirmations?) (?:by|via) email|(?:recordatorios?|notificaciones|confirmaciones) por correo(?: electronico)?)\b/g,'') : text;
-  if ((intent==='human' && contactText===text) ||
-      /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(contactText)) {
+  // Remove named features only for software enquiries. An independent
+  // request to speak to a person still takes priority over the feature.
+  const channel=project ?? (/\b(app|aplicacion|android|ios|iphone)\b/.test(text) ? 'mobile-apps'
+    : /\b(website|site|web|pagina|sitio)\b/.test(text) ? 'website-development' : undefined);
+  const contactText=channel ? text.replace(
+    /\b(?:contact forms?|formularios? de contacto|email (?:reminders?|notifications?|confirmations?)|(?:reminders?|notifications?|confirmations?) (?:by|via) email|(?:recordatorios?|notificaciones|confirmaciones) por correo(?: electronico)?)\b/g,' ') : text;
+  const feature=contactText!==text ? channel : undefined;
+  if ((!feature && intent==='human') ||
+      /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(contactText) ||
+      (feature && /\b(contact|contacto|speak|talk|hablar|someone|alguien)\b/.test(contactText))) {
     return answer('human','Email '+email+' to speak with the team. For support, describe the issue without passwords or payment details. This chat sends no email.',
       'Escribe a '+email+' para hablar con el equipo. Para soporte, describe el problema sin contraseñas ni datos de pago. Este chat no envía correos.', 'human');
   }
@@ -258,7 +262,7 @@ export function consult({message,locale,context}:Question):Answer {
   // A new named service takes precedence over the previous catalogue topic.
   const topic=pricing ? predict(text.replace(/^no (?:thanks|thank you|gracias) /,'')
     .replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
-  const service=project ?? (Object.hasOwn(services,topic) ? topic : undefined);
+  const service=project ?? feature ?? (Object.hasOwn(services,topic) ? topic : undefined);
   const useProductContext=!service && !appointment;
   if (pricing && !product && useProductContext && context==='products') {
     return answer('products','None of the nine products is for sale. No product prices are published. Email '+email+' to register interest.',
