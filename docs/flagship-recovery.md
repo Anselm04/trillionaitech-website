@@ -20,3 +20,7 @@ From the repository root use Node 22.18+ or Node 24.
 4. Test duplicate IDs from independent sessions and restart persistence. Add durable throttling across replicas, customer identity and tenant boundaries where needed, an approved retention policy, a least-privilege CRM worker with retries, consent checks and delivery reconciliation. Review privacy and legal copy before collection. Keep paid resources disabled. No public deployment from this branch.
 
 Flutter and PostgreSQL were unavailable for this local run. Private Actions costs have not been verified. Keep branch-only until confirmed.
+
+## Storefront regression check
+
+The two legacy test harnesses unconditionally assigned globalThis.crypto, which fails on Node 24 before any tests run. Preserve the runtime implementation and initialise only when absent. All 20 tests across four files then passed on Node 24.24.0. Payment callbacks use fixtures. No provider was connected or charged. No production storefront logic changed.
