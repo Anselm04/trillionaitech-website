@@ -61,3 +61,16 @@ The visitor chooses the message and sends it in their own email app.
 Run the full compiled browser qualification in addition to the individual
 tests. Keep delivery disabled until independent HighLevel evidence and
 separate activation approval are recorded. Test bookings are never live appointments.
+
+### Local model qualification
+
+Run the [CPU and Chrome checks](PREVIEW.md#test-local-ai-suggestions)
+with the pinned SmolLM2 weights. The local-planner job must generate three
+verified suggestions through HTTP and preserve five unrelated answers.
+The Flutter job must also show a suggestion before a private test booking,
+deliver two matching local confirmations and export the same calendar UID.
+Keep the default model-off checks. Verify previous purchase support, changes
+to an existing appointment, declined bookings and customer scheduling
+software requests with server/consultant.test.ts. The generated suggestion
+cannot send, opt in, change consent or reserve a slot. Any claim of live
+availability still requires verification on the intended host and calendar.

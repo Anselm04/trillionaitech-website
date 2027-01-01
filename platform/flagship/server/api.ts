@@ -1,5 +1,6 @@
 import { serve } from './static.ts';
 import { saveConfirmation, isTestRecipient } from './confirmation.ts';
+import type { Planner } from './planner.ts';
 import { consult } from './consultant.ts';
 import { type ConsultationCalendar, calendarEvent } from './calendar.ts';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -87,7 +88,7 @@ const publicPages = new Set([
     .map(slug => '/services/' + slug)
 ]);
 
-export function website(store?:Store, origin?:string, webRoot?:string, calendar?:ConsultationCalendar, mailRoot?:string) {
+export function website(store?:Store, origin?:string, webRoot?:string, calendar?:ConsultationCalendar, mailRoot?:string, planner?:Planner) {
   // Separate from enquiry rate limits. An agent reply has no authority to
   // reserve a slot, opt in to marketing, or trigger an external workflow.
   const usage=new Map<string,{chat:number,book:number}>();
@@ -167,7 +168,8 @@ export function website(store?:Store, origin?:string, webRoot?:string, calendar?
             !validText(b.message.replace(/[\r\n\t]/g,' ')) ||
             ('context' in b && (typeof b.context!=='string'||!/^[a-z0-9_-]{0,64}$/.test(b.context))))
             return send(422,{error:'invalid_message'});
-          return send(200,consult(b));
+          const answer=consult(b);
+          return send(200,planner ? await planner(answer,b) : answer);
         }
         if(!calendar)return send(503,{error:'calendar_closed'});
         if(keys!=='consent,email,name,requestId,slotId'||b.consent!==true||!isTestRecipient(b.email)||

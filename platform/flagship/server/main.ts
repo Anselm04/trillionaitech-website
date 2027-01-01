@@ -33,11 +33,14 @@ if(process.env.FLAGSHIP_TEST_MAILDIR){
     throw Error('Test inbox requires a calendar and a private directory outside the web root');
   prepareTestInbox(mailRoot);
 }
+const planner=process.env.FLAGSHIP_LOCAL_MODEL
+  ? await (await import('./planner.ts')).loadPlanner(process.env.FLAGSHIP_LOCAL_MODEL,web)
+  : undefined;
 const server=website(db?async lead=>{
   const result=await db.query('SELECT flagship.accept_lead($1,$2,$3,$4,$5,$6) AS receipt',
     [lead.requestId,lead.product,lead.email,lead.brief,lead.reply,lead.marketing]);
   return result.rows[0].receipt;
-}:undefined,origin,web,calendar,mailRoot);
+}:undefined,origin,web,calendar,mailRoot,planner);
 if(calendar && mailRoot){
   const diary=calendar, inbox=mailRoot;
   function recover(){

@@ -23,7 +23,7 @@ function startup(t:TestContext) {
   const root=temporary(t);
   mkdirSync(join(root,'server'));
   mkdirSync(join(root,'app/build/web'),{recursive:true});
-  for(const name of ['main','api','static','calendar','confirmation','consultant']) {
+  for(const name of ['main','api','static','calendar','confirmation','consultant','planner']) {
     copyFileSync(new URL(name+'.ts',import.meta.url), join(root,'server',name+'.ts'));
   }
   for(const name of ['catalogue.json','enquiry-subjects.json']) {

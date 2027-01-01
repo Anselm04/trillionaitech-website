@@ -133,6 +133,56 @@ function train(samples:Record<string,string>) {
 }
 const predict=train(training);
 
+// A booking can be the feature being commissioned. Determine who is
+// scheduling before allowing a word like "appointment" to open the calendar.
+function bookingProject(text:string):string|undefined {
+  const booking=text.search(/\b(book(?:ings?)?|schedul(?:e|ing)|appointments?|reservations?|reserv(?:as?|ar)|citas?|agendar|turnos?)\b/);
+  if (booking<0) return;
+  const customers=text.search(/\b(clients?|customers?|patients?|users?|visitors?|clientes?|pacientes?|usuarios?|visitantes?)\b/);
+  const automation=text.search(/\b(automate|automation|automatizar|automatizacion)\b/);
+  const portal=text.search(/\b(portal|software|tool|system|platform|booking calendar|sistema|herramienta|plataforma|calendario de reservas)\b/);
+  const app=text.search(/\b(app|application|android|iphone|ios|aplicacion)\b/);
+  const site=text.search(/\b(website|site|web|landing page|(?:booking|reservation|appointment) (?:page|form)|pagina|sitio|formulario (?:de|para) reservas?)\b/);
+  const start=Math.min(...[customers,automation,portal,app,site].filter(i=>i>=0));
+  if (!Number.isFinite(start)) return;
+  // "Book a consultation about my app" differs from "an app where customers
+  // book a consultation". A clear visitor request comes before the deliverable.
+  const prefix=text.slice(0,start);
+  if (/\b(book|schedule|arrange|reserve|agendar|reservar|programar|concertar|solicitar|consultation|meeting|call|consulta|reunion|cita)\b/.test(prefix)) return;
+  if (booking<start && !/\b(bookings?|scheduling|appointment|reservation) (?:mobile |online )?$/.test(prefix) &&
+      !/\b(build|develop|make|create|design|add|integrate|crear|hacer|desarrollar|disenar|anadir|integrar)\b/.test(prefix)) return;
+  if (automation>=0) return 'business-automation';
+  if (portal>=0) return 'custom-software';
+  if (app>=0) return 'mobile-apps';
+  if (site>=0) return 'website-development';
+  return 'custom-software';
+}
+
+// A call can describe the requested software itself. Match a noun phrase
+// as a unit, leaving earlier invitations to meet about it intact.
+const communicationNoun=/\b(?:calls?|calling|meetings?|chat|consultation) (?:(?:handling|room|management|centre|center|mobile|web|video|scheduling) )?(?:app|application|system|tool|platform|software|website|site|portal)\b|\b(?:app|aplicacion|sistema|herramienta|plataforma|software|sitio|pagina|web|portal) (?:de|para) (?:hacer )?(?:llamadas?|reuniones?|videollamadas?)\b/;
+function communicationFeature(text:string):string|undefined {
+  const match=communicationNoun.exec(text);
+  if (!match || /\b(call|meeting|appointment|consultation|book|schedule|llamada|reunion|consulta|reservar|agendar)\b/.test(text.slice(0,match.index))) return;
+  if (/\b(app|application|aplicacion)\b/.test(match[0])) return 'mobile-apps';
+  if (/\b(website|site|sitio|pagina|web)\b/.test(match[0])) return 'website-development';
+  return 'custom-software';
+}
+
+export function bookingFeature(message:string):string|undefined {
+  return bookingProject(normalise(message.slice(0,1000)));
+}
+
+// A bare mailbox question inherits purchase support. A new subject such as
+// "Who should I email about a consultation?" must choose its own recipient.
+function asksForAddress(text:string):boolean {
+  const question=text.replace(/ (?:please|por favor)$/,'');
+  return /^(?:(?:what is|whats|can you send me) )?(?:(?:the|your) )?(?:support )?email(?: address)?$/.test(question) ||
+    /^(?:who (?:do|should|can) i (?:contact|email)|how do i contact support)$/.test(question) ||
+    /^(?:cual es )?(?:(?:el|su|tu) )?correo(?: electronico)?(?: de soporte)?$/.test(question) ||
+    /^a quien (?:escribo|(?:debo|puedo) escribir)$/.test(question);
+}
+
 export function consult({message,locale,context}:Question):Answer {
   const es=locale==='es';
   const text=normalise(message.slice(0,1000));
@@ -155,8 +205,11 @@ export function consult({message,locale,context}:Question):Answer {
   // handles orders or downloads is still a project enquiry.
   const order=/\b(refunds?|reembolsos?|my (digital )?(order|purchase)|(?:previous|existing|past) (order|purchase)|help with an order|mi (pedido|compra)|(?:pedido|compra) anterior|i (bought|purchased)|compre)\b/.test(text);
   const download=/\b(downloads?|descargas?|descargar)\b/.test(text) &&
-    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|expired|resend|send again|never (got|received)|didnt (get|receive)|pague|no puedo|no funciona|fallo|perdi|no se abre|no recibi|nunca recibi|no (me )?llego|caducad[oa]|caduco|vencio|vencid[oa]|reenviar)\b/.test(text);
-  const projectRequest=/\b(build|make|design|develop|new|create|need|crear|hacer|desarrollar|disenar|nuev[oa]|necesito)\b/.test(text);
+    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|expired|resend|send again|never (got|received)|(?:didnt|did not) (get|receive)|(?:have not|havent) received|pague|no puedo|no funciona|fallo|perdi|no se abre|no recibi|(?:no|nunca) he recibido|nunca recibi|no (me )?llego|caducad[oa]|caduco|vencio|vencid[oa]|reenviar)\b/.test(text);
+  const formHelp=/\b(contact form|formulario de contacto)\b/.test(text) &&
+    /\b(where|how (?:do|can) i (?:use|find)|your (?:contact form|website|site)|donde|como (?:uso|encuentro)|(?:su|tu) (?:formulario|sitio|pagina|web))\b/.test(text);
+  const projectRequest=/\b(build|make|design|develop|create|crear|hacer|desarrollar|disenar)\b/.test(text) ||
+    /\b(?:need|want|new|nuev[oa]|necesito|quiero) (?:an? |un[ao]? )?(?:new |nuev[oa] |custom |mobile )?(?:website|site|web|app|aplicacion|software|system|sistema|tienda online)\b/.test(text);
   if ((order || download) && projectRequest &&
       !/\b(my (order|purchase|download)|mi (pedido|compra|descarga)|i paid|pague)\b/.test(text)) {
     const service=/\b(website|site|web|tienda online)\b/.test(text) ? 'website-development'
@@ -167,42 +220,66 @@ export function consult({message,locale,context}:Question):Answer {
   if (order && /\b(automate|automatizar)\b/.test(text)) {
     return answer('business-automation',services['business-automation'][1],services['business-automation'][2]);
   }
-  const buyerFollowUp=context==='order-help' &&
-    /^(what is your email|whats the email|who do i contact|how do i contact support|email|correo|a quien escribo|cual es el correo)$/.test(text);
+  const buyerFollowUp=context==='order-help' && (asksForAddress(text) || formHelp);
   if (order || download || buyerFollowUp) {
     return answer('order-help',
       'For a past digital purchase or a failed download, email '+buyerEmail+'. Read the refund policy at '+policy+'. Leave out passwords and payment details. This chat sends no email. For new projects, use '+email+'.',
       'Para una compra digital anterior o una descarga fallida, escribe a '+buyerEmail+'. Consulta la política de reembolso en '+policy+'. Omite las contraseñas y los datos de pago. Este chat no envía correos. Para nuevos proyectos, escribe a '+email+'.',
       'human');
   }
-  const appointment=/\b(appointments?|consultations?|bookings?|calls?|meetings?|citas?|consultas?|reservas?|reuniones|reunion|llamadas?)\b/.test(text);
+  if (/^(?:no(?: thanks| thank you| gracias)?|not (?:right now|now|today)|maybe later|ahora no|por ahora no|mejor luego)(?: for now| por ahora)?$/.test(text)) {
+    return answer('declined','No problem. We can leave it there.', 'De acuerdo. Lo dejamos aquí.');
+  }
+  const appointment=/\b(appointments?|consultations?|bookings?|reservations?|calls?|meetings?|citas?|consultas?|reservas?|reuniones|reunion|llamadas?)\b/.test(text);
   const followUp=context==='book' && !product && !Object.hasOwn(services,intent) &&
     !/\b(products?|productos?)\b/.test(text);
-  const existing=/\b(reschedule|change|move|postpone|remove|cancel|confirm|confirmed|confirmation|already booked|status|cambiar|modificar|reprogramar|posponer|anular|cancelar|confirmar|confirmad[ao]|confirmo|confirmacion|ya tengo)\b/.test(text);
+  const existing=/\b(reschedule|change|move|postpone|remove|cancel(?:led|ed|lation)?|confirm|confirmed|confirmation|already booked|status|cambiar|modificar|reprogramar|posponer|anular|cancel(?:ar|a|aron|ada|ado|acion)|confirmar|confirmad[ao]|confirmo|confirmacion|ya tengo)\b/.test(text);
+  const statusQuestion=/\b(?:what time (?:is|was)|when (?:is|was)|a que hora (?:es|era)|cuando (?:es|era))\b/.test(text);
+  const pastRequest=/\b(?:did (?:i|we) (?:book|schedule|reserve)|(?:i|we) (?:already )?(?:booked|scheduled|reserved|made a booking|made a reservation)|ya (?:reserve|agende))\b/.test(text);
+  const held=/^(?:(?:i|we) (?:already )?(?:have|had)|ive (?:got|booked)|weve (?:got|booked)|(?:ya )?(?:tengo|tenemos|reserve|agende))\b/.test(text);
+  const project=bookingProject(text);
+  const personal=/\b(?:(?:my|our|existing) (?:scheduled |booked )?(?:meeting|call|booking|reservation|appointment|consultation)|mi (?:cita|consulta|reserva|reunion|llamada))\b(?! (?:app|site|website|portal|system|software|tool)\b)/.test(text.replace(communicationNoun,' '));
+  const requesting=/\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(text);
   // This chat cannot inspect or modify an existing booking. A second
   // booking prompt would be misleading for a status or cancellation request.
-  if (((appointment || followUp) && existing) ||
-      (negative && (appointment || /\b(book|schedule|reservar|agendar)\b/.test(text)))) {
+  const needsCheck=pastRequest || ((appointment || followUp) && (existing || statusQuestion || held)) ||
+    (personal && !requesting) || (negative && (appointment || requesting));
+  if ((personal && existing) || (!project && needsCheck)) {
     return answer('human','This chat cannot confirm, change or cancel appointments. Email '+email+' to check with the team.',
       'Este chat no puede confirmar, cambiar ni cancelar citas. Escribe a '+email+' para consultar al equipo.', 'human');
   }
-  if (intent==='human' || /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(text)) {
+  // Remove named features only for software enquiries. An independent
+  // request to speak to a person still takes priority over the feature.
+  const communication=communicationFeature(text);
+  const channel=project ?? communication ?? (/\b(app|aplicacion|android|ios|iphone)\b/.test(text) ? 'mobile-apps'
+    : /\b(portal|software|system|sistema)\b/.test(text) ? 'custom-software'
+    : /\b(website|site|web|pagina|sitio)\b/.test(text) ? 'website-development' : undefined);
+  const contactText=channel ? text.replace(
+    /\b(?:contact forms?|formularios? de contacto|email (?:reminders?|notifications?|confirmations?)|(?:reminders?|notifications?|confirmations?) (?:by|via) email|(?:recordatorios?|notificacion(?:es)?|confirmacion(?:es)?) por correo(?: electronico)?)\b/g,' ') : text;
+  const feature=contactText!==text ? channel : undefined;
+  if (formHelp || (!feature && !communication && intent==='human') ||
+      /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(contactText) ||
+      /\b(?:speak (?:to|with)|talk (?:to|with)|contact (?:you|me|the team)|hablar con|someone|alguien)\b/.test(contactText)) {
     return answer('human','Email '+email+' to speak with the team. For support, describe the issue without passwords or payment details. This chat sends no email.',
       'Escribe a '+email+' para hablar con el equipo. Para soporte, describe el problema sin contraseñas ni datos de pago. Este chat no envía correos.', 'human');
   }
   const availability=/\b(available|availability|slots?|disponibles?|disponibilidad|horarios?|huecos?|libres?)\b/.test(text);
   const timeQuestion=!product && /\b(when are you free|are you available tomorrow|what times are available|horarios disponibles)\b/.test(text);
-  const scheduling=appointment && /\b(book|schedule|arrange|get|agendar|reservar|reservo|programar|concertar|solicitar|dar)\b/.test(text);
-  const unrelated=/\b(hotel|flight|table|restaurant|tickets?|buy|libro|vuelo|mesas?|restaurante|comprar|booking (app|system|website|software)|sistema de reservas)\b/.test(text);
-  if (!negative && !unrelated &&
+  const callInvitation=/\b(?:(?:can|could) (?:we|i) have (?:a |an )?(?:quick |short )?(?:call|meeting|consultation)|(?:podemos|puedo|podria|podriamos) (?:tener|hacer) (?:una )?(?:llamada|reunion|consulta|cita))\b/.test(text);
+  const scheduling=callInvitation || /\bbook me in\b/.test(text) ||
+    (appointment && (requesting || /\b(get|reservo|dar|can i have|would like a|id like a)\b/.test(text)));
+  const unrelated=/\b(hotel|flight|table|restaurant|tickets?|buy|libro|vuelo|mesas?|restaurante|comprar)\b/.test(text);
+  const pricing=intent==='price' || /\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/.test(text);
+  const discussPrice=scheduling && /\b(about pricing|to discuss|for a quote|para hablar|para pedir un presupuesto)\b/.test(text);
+  if (!negative && !unrelated && !project && !communication && (!pricing || discussPrice) &&
       (intent==='book' || scheduling || timeQuestion || (availability && (appointment || followUp)))) {
     return answer('book','To request a consultation, email '+email+' with your goal, time zone and preferred times. If shown, the slot picker is for testing only. No time is reserved until the team confirms it directly.',
       'Para solicitar una consulta, escribe a '+email+' con tu objetivo, zona horaria y horarios preferidos. Si aparece el selector de horarios, es solo para pruebas. La cita requiere confirmación directa del equipo.', 'book');
   }
-  const pricing=intent==='price' || /\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/.test(text);
   // A new named service takes precedence over the previous catalogue topic.
-  const topic=pricing ? predict(text.replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
-  const service=Object.hasOwn(services,topic) ? topic : undefined;
+  const topic=pricing ? predict(text.replace(/^no (?:thanks|thank you|gracias) /,'')
+    .replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
+  const service=project ?? communication ?? feature ?? (Object.hasOwn(services,topic) ? topic : undefined);
   const useProductContext=!service && !appointment;
   if (pricing && !product && useProductContext && context==='products') {
     return answer('products','None of the nine products is for sale. No product prices are published. Email '+email+' to register interest.',
@@ -217,6 +294,11 @@ export function consult({message,locale,context}:Question):Answer {
       ' It is not for sale. No launch date or price is published. To register interest, email '+email+'.',
       name+(planned?' está en fase de planificación. ':' está en desarrollo. ')+descriptions[slug]+
       ' No está a la venta. No hay fecha de lanzamiento ni precio publicados. Para mostrar tu interés, escribe a '+email+'.');
+  }
+  if (project && !pricing) {
+    return answer(project,
+      'For customer bookings, which services and staff need a calendar? How should customers change or cancel appointments?',
+      'Para gestionar las reservas de tus clientes, ¿qué servicios y empleados necesitan una agenda? ¿Cómo podrán cambiar o cancelar sus citas?');
   }
   const subject=service ?? prior;
   if (pricing || (intent==='next' && subject)) {
