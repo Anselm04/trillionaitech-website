@@ -30,8 +30,38 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
-          flutter build web --no-web-resources-cdn
+          flutter build web --no-web-resources-cdn --source-maps
           test -s build/web/index.html
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check the compiled flagship in Chrome on loopback
+        working-directory: platform/flagship/browser
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          export CHROME_PATH="$(command -v google-chrome)"
+          test -x "$CHROME_PATH"
+          node qualify.mjs 2>&1 | tee "$RUNNER_TEMP/flagship.log"
+      - name: Map browser error locations to Dart
+        if: failure()
+        working-directory: platform/flagship/app/build/web
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, existsSync } from 'node:fs';
+          import { SourceMap } from 'node:module';
+          const log = process.env.RUNNER_TEMP + '/flagship.log';
+          if (existsSync(log) && existsSync('main.dart.js.map')) {
+            const map = new SourceMap(JSON.parse(readFileSync('main.dart.js.map','utf8')));
+            const lines = readFileSync('main.dart.js','utf8').split('\n');
+            for (const match of new Set(readFileSync(log,'utf8').match(/main\.dart\.js:\d+:\d+/g))) {
+              const [,line,col] = match.split(':').map(Number);
+              console.log(match, map.findEntry(line-1,col-1));
+              for (let i=line-4; i<=line+1; ++i) console.log(i+1,lines[i]?.slice(0,160));
+            }
+          }
+          JS
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

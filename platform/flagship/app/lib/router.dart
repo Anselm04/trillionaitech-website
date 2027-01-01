@@ -161,9 +161,26 @@ class _SiteShellState extends State<SiteShell> {
   @override
   void didUpdateWidget(SiteShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // A new route starts at the top, the way a real page load would.
-    if (oldWidget.current != widget.current && _scroll.hasClients) {
-      _scroll.jumpTo(0);
+    if (oldWidget.current == widget.current) return;
+
+    // A deep link can arrive before the first layout sets the scroll extents.
+    final String route = widget.current;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || route != widget.current) return;
+      _resetScrollToTop();
+    });
+  }
+
+  void _resetScrollToTop() {
+    if (!_scroll.hasClients) return;
+    for (final position in List<ScrollPosition>.of(_scroll.positions)) {
+      if (!position.hasPixels ||
+          !position.hasContentDimensions ||
+          !position.hasViewportDimension) {
+        continue;
+      }
+      if ((position.pixels - position.minScrollExtent).abs() < 0.5) continue;
+      position.jumpTo(position.minScrollExtent);
     }
   }
 
@@ -377,8 +394,12 @@ class _NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Semantics(
+      container: true,
       selected: selected,
       button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
