@@ -73,6 +73,7 @@ class LocaleController extends ChangeNotifier {
     final String next = LocalePreference.normalise(stored);
     _ready = true;
     if (next != _code) _code = next;
+    LocalePreference.setDocumentLanguage(next);
     notifyListeners();
   }
 
@@ -87,6 +88,7 @@ class LocaleController extends ChangeNotifier {
     final String next = LocalePreference.normalise(code);
     if (next != _code) {
       _code = next;
+      LocalePreference.setDocumentLanguage(next);
       notifyListeners();
     }
     try {

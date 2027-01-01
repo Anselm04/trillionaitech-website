@@ -350,16 +350,19 @@ async function qualifyViewport(browser, origin, viewport) {
         await clickName(page, 'Español');
         await waitForText(page, 'Registrar interés');
         await waitForText(page, 'En desarrollo');
+        assertEqual(await page.locator('html').getAttribute('lang'), 'es', 'Spanish document language');
         await page.reload({ waitUntil: 'domcontentloaded' });
         await enableSemantics(page);
         await waitForHash(page, '#/products/appforge');
         await waitForText(page, 'Registrar interés');
         await waitForText(page, 'En desarrollo');
+        assertEqual(await page.locator('html').getAttribute('lang'), 'es', 'Spanish document language');
         await clickName(page, 'Cambiar idioma: Español');
         await waitForText(page, 'English');
         await clickName(page, 'English');
         await waitForText(page, 'Register interest');
         await waitForAccessibleName(page, 'Language: English');
+        assertEqual(await page.locator('html').getAttribute('lang'), 'en-NZ', 'NZ English document language');
       },
       seen,
     );
@@ -404,6 +407,30 @@ async function main() {
     await qualifyServer(origin);
 
     browser = await launchBrowser();
+    await step('a phone with JavaScript disabled gets readable preview guidance', async () => {
+      const context = await browser.newContext({
+        javaScriptEnabled: false, serviceWorkers: 'block',
+        viewport: { width: 390, height: 844 },
+      });
+      try {
+        const blocked = [];
+        await context.route('**/*', route => {
+          if (isLoopback(route.request().url(), origin)) return route.continue();
+          blocked.push(route.request().url());
+          return route.abort();
+        });
+        const page = await context.newPage();
+        const response = await page.goto(origin, { waitUntil: 'load' });
+        assertEqual(response.status(), 200, 'preview response');
+        const copy = await page.locator('body').innerText();
+        assertEqual(/javascript/i.test(copy) && /preview/i.test(copy), true, 'visible fallback');
+        assertEqual(await page.locator('html').getAttribute('lang'), 'en-NZ', 'document language');
+        assertEqual((await page.locator('base').getAttribute('href')), '/', 'compiled base');
+        assertEqual(blocked.length, 0, 'external requests');
+      } finally {
+        await context.close();
+      }
+    });
     for (const viewport of VIEWPORTS) {
       await qualifyViewport(browser, origin, viewport);
     }

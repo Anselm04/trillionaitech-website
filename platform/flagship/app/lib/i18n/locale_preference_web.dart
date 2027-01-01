@@ -49,3 +49,11 @@ Future<bool> clearLocale(String key) async {
     return false;
   }
 }
+
+@JS('document.documentElement.lang')
+external set _documentLanguage(JSString value);
+
+/// Match the page language to the visible copy even if storage is blocked.
+void setDocumentLanguage(String code) {
+  _documentLanguage = (code == 'en' ? 'en-NZ' : code).toJS;
+}
