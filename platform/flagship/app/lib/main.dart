@@ -6,6 +6,8 @@ import 'i18n/locale_scope.dart';
 import 'i18n/strings.dart';
 import 'package:http/http.dart' as http;
 import 'appearance.dart';
+import 'contact_email.dart';
+import 'content.dart' show publicEmail;
 import 'hero.dart';
 import 'home_product_card.dart';
 import 'router.dart';
@@ -103,8 +105,18 @@ class _FlagshipAppState extends State<FlagshipApp> {
         context: context,
         builder: (dialog) => AlertDialog(
           title: Text(name),
-          content: Text(LocaleScope.stringsOf(dialog).isTranslated ? 'Las consultas no están disponibles en esta vista previa. No se recopilarán datos. Explore los productos en desarrollo.' :
-              'Enquiries are not available on this preview. No information will be collected. Explore the products to learn what is in development.'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(LocaleScope.stringsOf(dialog).isTranslated
+                  ? 'Las consultas no están disponibles en esta vista previa. No se recopilarán datos. Puede copiar el correo y escribirnos directamente.'
+                  : 'Enquiries are not available on this preview. No information will be collected. Copy our address to email us directly.'),
+              const SizedBox(height: 12),
+              const ContactEmail(email: publicEmail),
+            ],
+          ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(dialog),

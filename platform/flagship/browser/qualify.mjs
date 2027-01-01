@@ -262,6 +262,7 @@ async function qualifyViewport(browser, origin, viewport) {
       async () => {
         await clickName(page, 'Register interest');
         await waitForText(page, CLOSED_NOTICE);
+        await waitForText(page, 'Copy email');
         // Close the dialog before anything else is touched.
         await clickName(page, 'Close');
         await waitForTextGone(page, CLOSED_NOTICE);
