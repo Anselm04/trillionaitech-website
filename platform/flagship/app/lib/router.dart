@@ -474,7 +474,8 @@ class _MenuButton extends StatelessWidget {
                   const Divider(),
                   for (final NavItem item in footerRoutes)
                     ListTile(
-                      title: Text(item.label),
+                      title: Text(LocaleScope.stringsOf(context)
+                          .pageTitle(item.path.substring(1), item.label)),
                       selected: current == item.path,
                       onTap: () {
                         Navigator.of(sheet).pop();
@@ -604,6 +605,12 @@ class SiteFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final SiteStrings s = LocaleScope.stringsOf(context);
+    // The legal links and the contact label follow the chosen language; the
+    // closing line is translated too, so a Spanish visitor does not meet a
+    // stray English sentence under the links.
+    final String builtIn =
+        s.isTranslated ? 'Hecho en Nueva Zelanda.' : 'Built in New Zealand.';
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -624,20 +631,19 @@ class SiteFooter extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              Text(
-                  '\u00a9 ${DateTime.now().year} TrillionAI Tech. '
-                  'Built in New Zealand.'),
+              Text('\u00a9 ${DateTime.now().year} TrillionAI Tech. $builtIn'),
               Wrap(
                 spacing: 4,
                 children: <Widget>[
                   for (final NavItem item in footerRoutes)
                     TextButton(
                       onPressed: () => go(item.path),
-                      child: Text(item.label),
+                      child: Text(LocaleScope.stringsOf(context)
+                          .pageTitle(item.path.substring(1), item.label)),
                     ),
                   TextButton(
                     onPressed: () => go('/contact'),
-                    child: const Text('Contact'),
+                    child: Text(s.nav('contact', 'Contact')),
                   ),
                 ],
               ),
