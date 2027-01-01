@@ -336,7 +336,7 @@ async function qualifyViewport(browser, origin, viewport) {
       await enableSemantics(page);
       await waitForText(page, 'Build My Business');
       await waitForText(page, 'Our vision for the future');
-      await waitForText(page, 'No live AI chat or automatic build starts here.');
+      await waitForText(page, 'You can plan on this device or ask our AI about your project. No automatic build starts here.');
       const homeDescription = await page.locator('meta[name="description"]').getAttribute('content');
       assertEqual(homeDescription.includes('Seven products are in development and two are planned.'), true, 'honest stage counts');
       assertEqual(homeDescription.includes('Purchases are closed.'), true, 'closed checkout metadata');

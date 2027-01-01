@@ -38,3 +38,20 @@ promise about sending, booking, prices and availability against the release
 candidate. Preserve closed checkout and crawler protections until separately
 approved. Production integration, publication, DNS and payment changes are
 independent decisions. Passing isolated tests authorizes none of them.
+
+## Consultation agent and appointment checks
+
+The on-page project planner remains separate. The **Talk to Our AI** dialog
+uses a locally trained English and Spanish classifier and reviewed answers.
+Run the [private calendar procedure](PREVIEW.md#try-the-ai-consultant-and-a-private-test-calendar).
+The isolated calendar and Maildir support synthetic data only.
+
+| Outcome | Reproduction | Release evidence still needed |
+| --- | --- | --- |
+| Product and service answers, a follow-up, booking intent, refusal and human help | server/consultant.test.ts and app/test/ai_consultant_test.dart | Review response accuracy and escalations against real customer needs. |
+| Time selection, explicit consent, contention for the final slot, storage across restart and unchanged retries | server/calendar.test.ts and server/consultation.test.ts | Confirm owner-approved availability and conflicts on the intended calendar. |
+| One private confirmation with a test calendar file and one internal notice for the same reference | server/confirmation.test.ts and browser/consultation.test.mjs | Independently read the approved external test calendar and inbox. No real invitations or customer sends. |
+
+Run the full compiled browser qualification in addition to the individual
+tests. Keep delivery disabled until independent HighLevel evidence and
+separate activation approval are recorded. Test bookings are never live appointments.

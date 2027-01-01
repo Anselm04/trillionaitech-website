@@ -26,7 +26,8 @@ function reserved(path) {
 
 export function planRoutes({ pages, files }) {
   const modules = ['/storefront-entry.mjs', '/domain-plan.mjs'];
-  const destinations = new Set(['/', '/api/v1/catalogue', '/api/v1/enquiries', ...modules]);
+  const destinations = new Set(['/', '/api/v1/catalogue', '/api/v1/enquiries',
+    '/api/v1/consultation/chat', '/api/v1/consultation/slots', '/api/v1/consultation/book', ...modules]);
   for (const path of [...pages, ...files]) {
     if (reserved(path) || modules.includes(path) || path === '/api' || path.startsWith('/api/') || !path.startsWith('/') || path.startsWith('//') ||
         path.includes('\\') || path.includes('?') || path.includes('#') ||

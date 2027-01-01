@@ -1,4 +1,7 @@
 import { serve } from './static.ts';
+import { deliverTestConfirmation, isTestRecipient } from './confirmation.ts';
+import { consult } from './consultant.ts';
+import { type ConsultationCalendar, calendarEvent } from './calendar.ts';
 import { createServer, type IncomingMessage } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -47,7 +50,7 @@ function countFieldSeparators(source:string):number {
   return count;
 }
 
-async function parse(req:IncomingMessage):Promise<Lead|null> {
+async function readFields(req:IncomingMessage) {
   const parts:Buffer[]=[];
   let size=0;
   for await (const chunk of req) {
@@ -57,10 +60,13 @@ async function parse(req:IncomingMessage):Promise<Lead|null> {
   }
   const source=new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(parts));
   const b=JSON.parse(source);
-  if(!b || typeof b!=='object') return null;
-  const keys=Object.keys(b);
-  if(keys.sort().join(',')!=='brief,email,marketing,product,reply,requestId'
-    || countFieldSeparators(source)!==keys.length
+  if(!b || typeof b!=='object' || Array.isArray(b) || countFieldSeparators(source)!==Object.keys(b).length) return null;
+  return b;
+}
+
+async function parse(req:IncomingMessage):Promise<Lead|null> {
+  const b=await readFields(req);
+  if(!b || Object.keys(b).sort().join(',')!=='brief,email,marketing,product,reply,requestId'
     || !validText(b.requestId) || !uuid.test(b.requestId) || !subjects.has(b.product)
     || b.reply!==true || typeof b.marketing!=='boolean' || !validText(b.email)
     || b.email.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)
@@ -81,7 +87,12 @@ const publicPages = new Set([
     .map(slug => '/services/' + slug)
 ]);
 
-export function website(store?:Store, origin?:string, webRoot?:string) {
+export function website(store?:Store, origin?:string, webRoot?:string, calendar?:ConsultationCalendar, mailRoot?:string) {
+  // Separate from enquiry rate limits. An agent reply has no authority to
+  // reserve a slot, opt in to marketing, or trigger an external workflow.
+  const usage=new Map<string,{chat:number,book:number}>();
+  let usageReset=Date.now()+60000;
+  let active=0;
   const listing=JSON.stringify({version:1,acceptingEnquiries:!!store,checkout:false,products,enquirySubjects:subjectRows});
   const etag='"'+createHash('sha256').update(listing).digest('hex')+'"';
   const attempts=new Map<string,number>();
@@ -116,6 +127,64 @@ export function website(store?:Store, origin?:string, webRoot?:string) {
         return;
       }
       return serve(webRoot,req.url,res,req.headers);
+    }
+    if(req.url?.startsWith('/api/v1/consultation/')){
+      const action=req.url.slice('/api/v1/consultation/'.length);
+      if(action==='slots'){
+        if(!read)return send(405,{error:'read_only'});
+        if(!calendar)return send(503,{error:'calendar_closed'});
+        try{return send(200,{mode:'test',slots:calendar.slots().slice(0,30)});}
+        catch{return send(503,{error:'calendar_unavailable'});}
+      }
+      if(action!=='chat' && action!=='book')return send(404,{error:'not_found'});
+      if(req.method!=='POST')return send(405,{error:'post_only'});
+      const from=req.headers.origin;
+      const samePreview=from==='http://127.0.0.1:'+req.socket.localPort ||
+        from==='http://localhost:'+req.socket.localPort;
+      if(!from || (origin ? from!==origin : !samePreview))return send(403,{error:'origin'});
+      if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(415,{error:'json_required'});
+      if(action==='book' && !calendar)return send(503,{error:'calendar_closed'});
+      if(Date.now()>=usageReset){usage.clear();usageReset=Date.now()+60000;}
+      const ip=req.socket.remoteAddress??'unknown';
+      const entry=usage.get(ip)??{chat:0,book:0};
+      if(entry[action]>=(action==='chat'?40:10) || active>=8 || (!usage.has(ip)&&usage.size>=4096)){
+        res.setHeader('Retry-After',String(Math.max(1,Math.ceil((usageReset-Date.now())/1000))));
+        return send(429,{error:'try_later'});
+      }
+      entry[action]++;
+      usage.set(ip,entry);
+      active++;
+      try{
+        let b;
+        try{b=await readFields(req);}
+        catch(e){return send(e instanceof RangeError?413:400,{error:'invalid_body'});}
+        if(!b)return send(422,{error:'invalid_request'});
+        const keys=Object.keys(b).sort().join(',');
+        if(action==='chat'){
+          if(!['locale,message','context,locale,message'].includes(keys) ||
+            !['en','es'].includes(b.locale) || typeof b.message!=='string' ||
+            !b.message.trim() || b.message.length>800 ||
+            !validText(b.message.replace(/[\r\n\t]/g,' ')) ||
+            ('context' in b && (typeof b.context!=='string'||!/^[a-z0-9_-]{0,64}$/.test(b.context))))
+            return send(422,{error:'invalid_message'});
+          return send(200,consult(b));
+        }
+        if(!calendar)return send(503,{error:'calendar_closed'});
+        if(keys!=='consent,email,name,requestId,slotId'||b.consent!==true||!isTestRecipient(b.email)||
+           !validText(b.name)||!validText(b.email)||!validText(b.slotId)||!validText(b.requestId))
+          return send(422,{error:'invalid_booking'});
+        const booked=calendar.book(b);
+        // Delivery happens after the durable booking. A retry of the same
+        // request can finish interrupted delivery without another reservation.
+        if(mailRoot)deliverTestConfirmation(mailRoot,booked,b.email);
+        return send(200,{...booked,mode:'test',ics:calendarEvent(booked),
+          confirmation:mailRoot?'local':'disabled'});
+      }catch(e){
+        if(e instanceof Error && e.message==='invalid')return send(422,{error:'invalid_request'});
+        if(e instanceof Error && ['unavailable','conflict'].includes(e.message))
+          return send(409,{error:e.message});
+        return send(503,{error:'unconfirmed'});
+      }finally{active--;}
     }
     if(req.url!=='/api/v1/enquiries')return send(404,{error:'not_found'});
     if(req.method!=='POST')return send(405,{error:'post_only'});

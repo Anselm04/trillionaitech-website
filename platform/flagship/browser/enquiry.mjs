@@ -348,7 +348,7 @@ async function focusField(page, locator) {
  * value being injected behind its back, and the result is read back so a silent
  * no-op fails here rather than three steps later.
  */
-async function typeInto(page, label, text, fallbackIndex) {
+export async function typeInto(page, label, text, fallbackIndex) {
   const field = await locateField(page, label, fallbackIndex);
 
   await focusField(page, field.locator);
@@ -525,7 +525,7 @@ async function planWebsite(page, posts) {
     await clickName(page, 'Español');
     await waitForText(page, 'Construir mi negocio');
     await waitForText(page, 'Nuestra visión de futuro');
-    await waitForText(page, 'No hay chat con IA ni se genera software automáticamente.');
+    await waitForText(page, 'Puede planificar en su dispositivo o consultar a nuestra IA sobre su proyecto. No se genera software automáticamente.');
     const description = await page.locator('meta[name="description"]').getAttribute('content');
     assertTrue(description.includes('Siete productos están en desarrollo y dos están planificados.'), 'Spanish stages');
     assertTrue(description.includes('No se admiten compras.'), 'Spanish checkout status');
@@ -873,6 +873,7 @@ async function main() {
   }
 }
 
+if (import.meta.main) {
 const watchdog = setTimeout(() => {
   console.error(`FAIL  run exceeded its ${RUN_BUDGET / 1000}s budget`);
   process.exit(1);
@@ -888,3 +889,4 @@ main()
     console.error(`\nEnquiry journey qualification failed: ${firstLine(error)}`);
     process.exitCode = 1;
   });
+}

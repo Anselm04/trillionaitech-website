@@ -24,10 +24,11 @@ requires network access. The browser checks exercise the local site only.
   npm ci --ignore-scripts --no-audit --no-fund
   export CHROME_PATH="$(command -v google-chrome)"
   test -x "$CHROME_PATH"
-  node --test ../server/static.test.ts ../server/revalidation.test.ts
+  node --test ../server/*.test.ts
   node --test ../../../tests/flagship*.test.mjs
   node preflight.mjs
   node --test package-preview.test.mjs
+  node --test consultation.test.mjs
   node --test preview.test.mjs
   node qualify.mjs
 )
@@ -42,7 +43,7 @@ debug files and dotfiles. The resulting copy runs offline without a database.
 ```bash
 (
   set -euo pipefail
-  unset FLAGSHIP_LOCAL_INTAKE FLAGSHIP_ORIGIN FLAGSHIP_TEST_PASSWORD
+  unset FLAGSHIP_TEST_CALENDAR FLAGSHIP_TEST_MAILDIR FLAGSHIP_LOCAL_INTAKE FLAGSHIP_ORIGIN FLAGSHIP_TEST_PASSWORD
   tmp="$(mktemp -d /tmp/flagship.XXXXXXXX)"
   dest="$tmp/preview"
   node platform/flagship/browser/package-preview.mjs "$dest"
@@ -71,3 +72,41 @@ The temporary copy stays in the printed preview directory.
 The preview requests no indexing and must stay local. The separate CI
 enquiry test uses fictional data and disposable PostgreSQL. A simulated CRM
 can verify retry handling but cannot confirm delivery to a live provider.
+
+## Try the AI consultant and a private test calendar
+
+Use Node 24 on Linux. The chat model trains on English and Spanish examples
+at startup and retrieves answers from the service notes and catalogue. It
+keeps the topic for follow-up questions in the dialog. It can misclassify a
+request. A chat response cannot reserve a slot or send a message. The calendar
+is closed until explicitly configured. No calendar or inbox data is packaged.
+
+To test a reservation, run these commands inside a new isolated preview
+directory built as above. The example creates a private test slot for
+tomorrow. Keep test data outside the web root and version control.
+
+```bash
+set -euo pipefail
+unset FLAGSHIP_LOCAL_INTAKE FLAGSHIP_ORIGIN FLAGSHIP_TEST_PASSWORD
+private="$(mktemp -d)"
+export FLAGSHIP_TEST_CALENDAR="$private/appointments.sqlite"
+export FLAGSHIP_TEST_MAILDIR="$private/inbox"
+mkdir -m 700 "$FLAGSHIP_TEST_MAILDIR"
+node --input-type=module <<'JS'
+import { ConsultationCalendar } from './server/calendar.ts';
+const cal = new ConsultationCalendar(process.env.FLAGSHIP_TEST_CALENDAR);
+const start = Math.ceil(Date.now()/3600000)*3600000 + 86400000;
+cal.addSlot({id:'private-test', start:new Date(start).toISOString(),
+  end:new Date(start+1800000).toISOString()});
+cal.close();
+JS
+node server/main.ts
+```
+
+Open the local site and select **Talk to Our AI**. Ask for a website, then
+ask to book a consultation. Verify the time zone and use only a fictional
+name and visitor@example.invalid. Confirm only after reviewing the time and
+giving permission. Compare the receipt, downloaded test event and both
+messages under the private inbox's new directory. Restart with the same
+private folder to check persistence. Remove this disposable folder when
+finished. No SMTP, production calendar, HighLevel or model service is used.
