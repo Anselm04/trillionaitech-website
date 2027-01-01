@@ -65,7 +65,7 @@ const Map<String, String> _pageIntros = <String, String>{
   '/solutions': 'How the pieces fit a real business, from first enquiry to follow-up.',
   '/industries': 'Explore how the ecosystem could fit your industry.',
   '/portfolio': 'Explore original design concepts.',
-  '/about': 'A small studio in Palmerston North, New Zealand, building practical software.',
+  '/about': 'We build websites and apps for small businesses in Palmerston North, New Zealand, and beyond.',
   '/faq': 'Straight answers, including the awkward ones.',
   '/contact': 'Plan a project and find our contact details.',
   '/privacy': 'How this website handles your information.',

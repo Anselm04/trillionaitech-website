@@ -14,7 +14,7 @@ void main() {
     });
 
     test('an unsupported code falls back to English', () {
-      expect(SiteStrings.forLocale('de').localeCode, 'en');
+      expect(SiteStrings.forLocale('zz').localeCode, 'en');
       expect(SiteStrings.forLocale('').localeCode, 'en');
       expect(SiteStrings.forLocale(null).localeCode, 'en');
     });

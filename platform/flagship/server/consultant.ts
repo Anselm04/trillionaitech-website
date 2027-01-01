@@ -135,8 +135,14 @@ const predict=train(training);
 
 // A booking can be the feature being commissioned. Determine who is
 // scheduling before allowing a word like "appointment" to open the calendar.
-function bookingProject(text:string):string|undefined {
-  const booking=text.search(/\b(book(?:ings?)?|schedul(?:e|ing)|appointments?|reservations?|reserv(?:as?|ar)|citas?|agendar|turnos?)\b/);
+// A declined appointment ("no quiero una cita", "please don't schedule a
+// meeting") is not a request to meet. It is removed before any index is taken,
+// so a refusal plus a website or app for the visitor's own clients stays a
+// build project rather than an appointment change.
+const declinedAppointment=/\b(?:no quiero|no deseo|no necesito|mejor no|please dont|dont|do not|does not|not|never|without|sin|no)\b[^.,;]{0,30}\b(?:citas?|consultas?|reuniones?|reunion|llamadas?|appointments?|consultations?|meetings?|calls?|bookings?|reservas?)\b/g;
+function bookingProject(raw:string):string|undefined {
+  const text=raw.replace(declinedAppointment,' ');
+  const booking=text.search(/\b(book(?:ings?)?|schedul(?:e|ing)|appointments?|reservations?|reserv\w*|citas?|agendar|turnos?)\b/);
   if (booking<0) return;
   const customers=text.search(/\b(clients?|customers?|patients?|users?|visitors?|clientes?|pacientes?|usuarios?|visitantes?)\b/);
   const automation=text.search(/\b(automate|automation|automatizar|automatizacion)\b/);
@@ -199,6 +205,8 @@ export function consult({message,locale,context}:Question):Answer {
     (slug==='appforge' && /\bapp forge\b/.test(text)) ||
     (slug==='trillionengine' && /\btrillion engine\b/.test(text)) ||
     (slug==='trillionos-security' && /\btrillion os security\b/.test(text)) ||
+    ((slug==='marketing' || slug==='audit') &&
+      new RegExp('^(?:(?:how much is|cuanto cuesta|price of|precio de|plans for|planes de) '+slug+'|'+slug+' (?:pricing|plans|precios|planes))$').test(text)) ||
     (slug!=='marketing' && slug!=='audit' && (' '+text+' ').includes(' '+normalise(slug)+' ')));
   const negative=/\b(no|not|never|dont|didnt|wont|cannot|cant|avoid|without|cancel|cancelar|cancela|sin|nunca|tampoco)\b/.test(text);
   // Previous digital purchases have separate support. A new website that
@@ -242,8 +250,13 @@ export function consult({message,locale,context}:Question):Answer {
   const requesting=/\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(text);
   // This chat cannot inspect or modify an existing booking. A second
   // booking prompt would be misleading for a status or cancellation request.
+  // A refusal of an appointment ("no quiero una cita") is not a booking to
+  // check, so the negative clause reads the text with those refusals removed.
+  const declinedText=text.replace(declinedAppointment,' ');
+  const declinedAppointmentMention=/\b(appointments?|consultations?|bookings?|reservations?|calls?|meetings?|citas?|consultas?|reservas?|reuniones|reunion|llamadas?)\b/.test(declinedText) ||
+    /\b(book|schedule|arrange|agendar|reservar|programar|concertar|solicitar)\b/.test(declinedText);
   const needsCheck=pastRequest || ((appointment || followUp) && (existing || statusQuestion || held)) ||
-    (personal && !requesting) || (negative && (appointment || requesting));
+    (personal && !requesting) || (negative && declinedAppointmentMention);
   if ((personal && existing) || (!project && needsCheck)) {
     return answer('human','This chat cannot confirm, change or cancel appointments. Email '+email+' to check with the team.',
       'Este chat no puede confirmar, cambiar ni cancelar citas. Escribe a '+email+' para consultar al equipo.', 'human');
@@ -279,11 +292,12 @@ export function consult({message,locale,context}:Question):Answer {
   // A new named service takes precedence over the previous catalogue topic.
   const topic=pricing ? predict(text.replace(/^no (?:thanks|thank you|gracias) /,'')
     .replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
-  const service=project ?? communication ?? feature ?? (Object.hasOwn(services,topic) ? topic : undefined);
+  const declinedProject=declinedText!==text ? channel : undefined;
+  const service=project ?? communication ?? feature ?? declinedProject ?? (Object.hasOwn(services,topic) ? topic : undefined);
   const useProductContext=!service && !appointment;
   if (pricing && !product && useProductContext && context==='products') {
-    return answer('products','None of the nine products is for sale. No product prices are published. Email '+email+' to register interest.',
-      'Ninguno de los nueve productos está a la venta. No se han publicado precios. Escribe a '+email+' para mostrar tu interés.');
+    return answer('products','None of the nine products is for sale. Use each product’s price tag to compare monthly plans and limits in USD. Email '+email+' to register interest.',
+      'Ninguno de los nueve productos está a la venta. Selecciona el precio de cada producto para comparar los planes mensuales en USD y sus límites. Escribe a '+email+' para mostrar tu interés.');
   }
   const item=product ?? (useProductContext && (pricing || intent==='availability' || intent==='next')
     ? catalogue.find(([slug])=>slug===context) : undefined);
@@ -291,9 +305,9 @@ export function consult({message,locale,context}:Question):Answer {
     const [slug,name,summary,stage]=item;
     const planned=stage==='planned';
     return answer(slug,name+' is '+(planned?'planned':'in development')+'. '+summary+
-      ' It is not for sale. No launch date or price is published. To register interest, email '+email+'.',
+      ' It is not for sale. No launch date has been announced. Select the price tag to compare monthly USD plans, included features and limits. Prices are indicative until launch. For details, email '+email+'.',
       name+(planned?' está en fase de planificación. ':' está en desarrollo. ')+descriptions[slug]+
-      ' No está a la venta. No hay fecha de lanzamiento ni precio publicados. Para mostrar tu interés, escribe a '+email+'.');
+      ' No está a la venta. No hay fecha de lanzamiento. Selecciona el precio para comparar los planes mensuales en USD, las funciones y los límites. Los precios son orientativos. Escribe a '+email+'.');
   }
   if (project && !pricing) {
     return answer(project,

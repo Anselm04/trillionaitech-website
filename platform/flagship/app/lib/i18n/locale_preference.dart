@@ -10,6 +10,7 @@
 
 import 'locale_preference_stub.dart'
     if (dart.library.js_interop) 'locale_preference_web.dart' as adapter;
+import 'locales.dart';
 
 /// Reads and writes the visitor's chosen language.
 class LocalePreference {
@@ -22,15 +23,10 @@ class LocalePreference {
   /// Storage key. Namespaced so it cannot collide with the theme preference.
   static const String storageKey = 'trillionai-locale';
 
-  /// English is the default and the only complete language.
-  static const String defaultCode = 'en';
+  static const String defaultCode = defaultLocaleCode;
 
-  /// Languages with real, hand-written content.
-  ///
-  /// This list is the honest one: it must only ever contain a language whose
-  /// strings and page content actually exist. Adding a code here without the
-  /// content behind it would advertise a translation the site does not have.
-  static const List<String> supported = <String>['en', 'es'];
+  /// The picker and storage always recognize exactly the same languages.
+  static List<String> get supported => supportedLocaleCodes;
 
   /// Maps anything at all onto a supported language code.
   ///
@@ -43,7 +39,7 @@ class LocalePreference {
     final String trimmed = raw.trim().toLowerCase();
     if (trimmed.isEmpty) return defaultCode;
     final String base = trimmed.split(RegExp('[-_]')).first;
-    return supported.contains(base) ? base : defaultCode;
+    return isSupportedLocale(base) ? base : defaultCode;
   }
 
   /// The stored language, or English when nothing usable is stored.

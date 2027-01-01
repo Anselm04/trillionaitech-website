@@ -15,6 +15,7 @@
 import '../topic_content.dart';
 import 'es_content.dart';
 import 'es_strings.dart';
+import 'landing_translations.dart';
 import 'locales.dart';
 
 /// Resolved strings for one locale.
@@ -35,7 +36,8 @@ class SiteStrings {
   /// True when this locale has its own copy.
   bool get isSpanish => localeCode == 'es';
 
-  /// True when anything on screen is a translation rather than the source text.
+  /// Existing detail screens use this to choose inline Spanish sentences.
+  /// Partial landing translations must never activate that Spanish copy.
   bool get isTranslated => isSpanish;
 
   /// The language's own name, for the picker and the footer.
@@ -48,31 +50,43 @@ class SiteStrings {
     return value;
   }
 
+  /// A missing key or language always preserves the caller's English text.
+  String _local(String key, String fallback) {
+    final value = landingTranslations[localeCode]?[key];
+    return value == null || value.trim().isEmpty ? fallback : value;
+  }
+
   // ------------------------------------------------------------- navigation
 
-  String nav(String key, String english) => _pick(esNavLabels, key, english);
+  String nav(String key, String english) =>
+      _local('nav.$key', _pick(esNavLabels, key, english));
 
-  String pageTitle(String key, String english) => _pick(
-      topicTitlesEs, '/$key', _pick(esPageTitles, key, english));
+  String pageTitle(String key, String english) =>
+      _local('nav.$key', _pick(
+          topicTitlesEs, '/$key', _pick(esPageTitles, key, english)));
 
   String pageIntro(String key, String english) => _pick(
       topicIntrosEs, '/$key', _pick(esPageIntros, key, english));
 
   String heading(String key, String english) => _pick(esHeadings, key, english);
 
-  String action(String key, String english) => _pick(esActions, key, english);
+  String action(String key, String english) =>
+      _local('action.$key', _pick(esActions, key, english));
 
-  String status(String key, String english) => _pick(esStatus, key, english);
+  String status(String key, String english) =>
+      _local('status.$key', _pick(esStatus, key, english));
 
   String enquiry(String key, String english) => _pick(esEnquiry, key, english);
 
   /// Accessibility labels. Screen-reader text is content, so it is translated
   /// through the same path as everything else.
-  String a11y(String key, String english) => _pick(esA11y, key, english);
+  String a11y(String key, String english) =>
+      _local('a11y.$key', _pick(esA11y, key, english));
 
   /// Home page hero copy. Brand identifiers are never translated, so only the
   /// sentences around them are looked up here.
-  String hero(String key, String english) => _pick(esHero, key, english);
+  String hero(String key, String english) =>
+      _local('hero.$key', _pick(esHero, key, english));
 
   // ---------------------------------------------------------------- content
 

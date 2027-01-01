@@ -8,6 +8,8 @@ import 'contact_email.dart';
 import 'industry_directory.dart';
 import 'purchase_link_stub.dart'
     if (dart.library.js_interop) 'purchase_link_web.dart';
+import 'product_plans.dart';
+import 'test_checkout.dart' show sandboxCheckout;
 import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
@@ -865,6 +867,7 @@ class ProductsScreen extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 12),
+                          PlanSummaryLine(slug: p.slug),
                           Text(
                             copy.action('readMore', 'Read more'),
                             style: TextStyle(
@@ -910,6 +913,11 @@ class ProductScreen extends StatelessWidget {
           label: Text(LocaleScope.stringsOf(context).action('allProducts', 'All products')),
         ),
         const SizedBox(height: 8),
+        if (sandboxCheckout && Uri.base.queryParameters['checkout'] == 'test-return')
+          BodyText(s.isSpanish ? 'Prueba finalizada. Este regreso no confirma un pago ni concede acceso.'
+              : 'Back from test checkout. Returning does not prove payment or grant access.'),
+        if (sandboxCheckout && Uri.base.queryParameters['checkout'] == 'test-cancel')
+          BodyText(s.isSpanish ? 'Pago de prueba cancelado.' : 'Test checkout cancelled.'),
         StageBadge(s.status(product.stage == 'planned' ? 'planned' : 'inDevelopment', product.stageLabel)),
         const SizedBox(height: 12),
         _PageHeading(
@@ -929,6 +937,9 @@ class ProductScreen extends StatelessWidget {
         BulletList(copy?.capabilities ?? product.capabilities),
         SectionHeading(s.heading('useCase', 'Example use case')),
         BodyText(copy?.useCase ?? product.useCase),
+        SectionHeading(s.isSpanish ? 'Compare los planes' : 'Compare plans'),
+        PlanComparisonButton(slug: product.slug),
+        const SizedBox(height: 8),
         SectionHeading(s.heading('availability', 'Availability')),
         BodyText(
           s.isTranslated ? 'Este producto aún no está a la venta y no tiene fecha de lanzamiento. Para registrar su interés, escriba a $publicEmail.' : '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
@@ -1255,30 +1266,35 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final es = LocaleScope.stringsOf(context).isTranslated;
+    final es = LocaleScope.stringsOf(context).isSpanish;
+    final paragraphs = es ? esAbout : aboutParagraphs;
     return PageBody(
+      maxWidth: 800,
       children: <Widget>[
-        Eyebrow(es ? 'Nosotros' : 'About'),
-        const SizedBox(height: 10),
-        _PageHeading(
-          es ? 'Un pequeño estudio que crea software práctico' : 'A small studio, building practical software',
-        ),
-        const SizedBox(height: 14),
-        for (final String paragraph in (es ? esAbout : aboutParagraphs)) BodyText(paragraph),
-        SectionHeading(es ? 'Cómo trabajamos' : 'How the work is approached'),
-        BulletList(es ? esOversight : oversightNotes),
-        const SizedBox(height: 20),
+        Eyebrow(es ? 'Sobre TrillionAI Tech' : 'About TrillionAI Tech'),
+        const SizedBox(height: 12),
+        _PageHeading(es ? 'Sitios web y aplicaciones para pequeñas empresas'
+            : 'Websites and apps for small businesses'),
+        const SizedBox(height: 16),
+        BodyText(paragraphs.first),
+        SectionHeading(es ? 'Un ejemplo de un taller' : 'How a repair shop could use it'),
+        BodyText(paragraphs[1]),
+        SectionHeading(es ? '¿Qué ofrecemos hoy?' : 'What’s available today?'),
+        BodyText(paragraphs[2]),
+        SectionHeading(es ? '¿Cómo empezar?' : 'How do I get started?'),
+        BodyText(paragraphs[3]),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: es ? 'Iniciar una conversación' : 'Start a conversation',
+              label: es ? 'Cuéntenos su idea' : 'Tell us about your project',
               onPressed: () => go('/contact'),
             ),
             OutlineButton(
-              label: es ? 'Ver el ecosistema' : 'See the ecosystem',
-              onPressed: () => go('/ecosystem'),
+              label: es ? 'Ver servicios' : 'Explore our services',
+              onPressed: () => go('/services'),
             ),
           ],
         ),
