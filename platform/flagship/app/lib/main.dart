@@ -7,6 +7,7 @@ import 'i18n/strings.dart';
 import 'package:http/http.dart' as http;
 import 'appearance.dart';
 import 'hero.dart';
+import 'home_product_card.dart';
 import 'router.dart';
 
 void main() => runApp(const FlagshipApp());
@@ -181,35 +182,6 @@ class _FlagshipState extends State<Flagship> {
     }
   }
 
-  Future<void> buildBusiness() async {
-    Map<String, dynamic>? data;
-    try {
-      data = await response;
-    } catch (_) {
-      /* Closed when unconfirmed. */
-    }
-    if (!mounted) return;
-    if (data?['acceptingEnquiries'] == true) {
-      await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => const Enquiry('appforge', 'AppForge'));
-    } else {
-      await showDialog<void>(
-          context: context,
-          builder: (dialog) => AlertDialog(
-                title: Text(LocaleScope.stringsOf(dialog).hero('primaryCta', 'Build My Business')),
-                content: Text(LocaleScope.stringsOf(dialog).isTranslated ? 'Las consultas no están disponibles en esta vista previa. No se recopilarán datos. Explore los productos en desarrollo.' :
-                    'Enquiries are not available on this preview. No information will be collected. Explore the products to learn what is in development.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(dialog),
-                      child: Text(LocaleScope.stringsOf(dialog).action('close', 'Close')))
-                ],
-              ));
-    }
-  }
-
   /// The home page. The header, footer and route frame belong to
   /// [SiteShell], so this returns content only — no Scaffold and no
   /// scroll view of its own.
@@ -225,12 +197,12 @@ class _FlagshipState extends State<Flagship> {
                 HeroPanel(
                     onExplore: explore,
                     onProduct: (String slug) => widget.go('/products/$slug'),
-                    onBuild: buildBusiness),
+                    onBuild: () => widget.go('/contact')),
                 const SizedBox(height: 58),
-                Text('Products and availability',
+                Text(LocaleScope.stringsOf(context).isTranslated ? 'Productos y disponibilidad' : 'Products and availability',
                     key: catalogue,
                     style: Theme.of(context).textTheme.headlineSmall),
-                const Text('Purchases are closed. No launch dates have been set.'),
+                Text(LocaleScope.stringsOf(context).isTranslated ? 'No se aceptan compras. No hay fechas de lanzamiento confirmadas.' : 'Purchases are closed. No launch dates have been set.'),
                 const SizedBox(height: 20),
                 FutureBuilder<Map<String, dynamic>>(
                     future: response,
@@ -240,7 +212,7 @@ class _FlagshipState extends State<Flagship> {
                             onPressed: () => setState(() {
                                   response = load();
                                 }),
-                            child: const Text('Retry loading products'));
+                            child: Text(LocaleScope.stringsOf(context).isTranslated ? 'Volver a cargar productos' : 'Retry loading products'));
                       }
                       if (!snapshot.hasData) {
                         return const LinearProgressIndicator();
@@ -255,64 +227,20 @@ class _FlagshipState extends State<Flagship> {
                             SizedBox(
                                 key: productKeys[item['slug']],
                                 width: width,
-                                child: Card(
-                                    color: Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? const Color(0xff102239)
-                                        : Colors.white,
-                                    margin: EdgeInsets.zero,
-                                    child: Padding(
-                                        padding: const EdgeInsets.all(20),
-                                        child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  child: AspectRatio(
-                                                      aspectRatio: 1376 / 768,
-                                                      child: Image.asset(
-                                                          "assets/cards/${item['slug']}.jpg",
-                                                          fit: BoxFit.cover,
-                                                          excludeFromSemantics:
-                                                              true,
-                                                          errorBuilder:
-                                                              (_, __, ___) =>
-                                                                  const ColoredBox(
-                                                                      color: Color(
-                                                                          0xff061121))))),
-                                              const SizedBox(height: 16),
-                                              Text(item['name'],
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .titleLarge),
-                                              const SizedBox(height: 12),
-                                              Text(item['tagline']),
-                                              const SizedBox(height: 16),
-                                              Text(
-                                                  item['stage'] == 'planned'
-                                                      ? 'Planned'
-                                                      : 'In development',
-                                                  style: TextStyle(
-                                                      color: Theme.of(context)
-                                                          .colorScheme
-                                                          .primary)),
-                                              if (data['acceptingEnquiries'] ==
-                                                  true)
-                                                TextButton(
-                                                    onPressed: () =>
-                                                        showDialog<void>(
-                                                            context: context,
-                                                            barrierDismissible:
-                                                                false,
-                                                            builder: (_) =>
-                                                                Enquiry(
-                                                                    item['slug'],
-                                                                    item['name'])),
-                                                    child: const Text(
-                                                        'Register interest')),
-                                            ]))))
+                                child: HomeProductCard(
+                                  slug: item['slug'],
+                                  name: item['name'],
+                                  tagline: item['tagline'],
+                                  stage: item['stage'],
+                                  onView: () => widget.go('/products/${item["slug"]}'),
+                                  onInterest: data['acceptingEnquiries'] == true
+                                      ? () => showDialog<void>(
+                                            context: context,
+                                            barrierDismissible: false,
+                                            builder: (_) => Enquiry(item['slug'], item['name']),
+                                          )
+                                      : null,
+                                )),
                         ]);
                       });
                     }),

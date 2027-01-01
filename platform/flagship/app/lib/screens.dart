@@ -1339,33 +1339,34 @@ class ContactScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final es = LocaleScope.stringsOf(context).isTranslated;
     return PageBody(
       maxWidth: 820,
       children: <Widget>[
-        const Eyebrow('Contact'),
+        Eyebrow(es ? 'Contacto' : 'Contact'),
         const SizedBox(height: 10),
         Text(
-          'Tell us what slows you down',
+          es ? 'Cuéntenos qué le frena' : 'Tell us what slows you down',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
+        BodyText(es ? '¿Qué quiere crear o mejorar? Describa su idea en unas frases.' :
           'Describe the job you are still doing twice, or the part of the day '
           'that takes too long. A short, plain description is more useful than a '
           'specification.',
         ),
-        const BodyText(
+        BodyText(es ? 'La cita solo queda reservada cuando se la confirmemos.' :
           'No time is reserved until it has been confirmed with you directly.',
         ),
         const SizedBox(height: 16),
         PrimaryButton(
-          label: 'Send an enquiry',
-          onPressed: () => enquire('not-sure', 'Not sure yet'),
+          label: es ? 'Enviar una consulta' : 'Send an enquiry',
+          onPressed: () => enquire('not-sure', es ? 'Consulta general' : 'Not sure yet'),
         ),
-        const SectionHeading('Prefer to email us directly?'),
+        SectionHeading(es ? '¿Prefiere escribirnos directamente?' : 'Prefer to email us directly?'),
         SelectableText(
           publicEmail,
           style: TextStyle(
