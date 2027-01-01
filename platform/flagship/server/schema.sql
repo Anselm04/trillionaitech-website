@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS flagship.outbox (
   attempts int NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   available_at timestamptz NOT NULL DEFAULT now()
 );
+-- Persist the inbox obligation before the first CRM call. The check also
+-- rejects an older worker's attempt to complete a pending alert as CRM-only.
+ALTER TABLE flagship.outbox ADD COLUMN IF NOT EXISTS alert_pending boolean
+  NOT NULL DEFAULT false CHECK (NOT alert_pending OR state <> 'sent');
 CREATE INDEX IF NOT EXISTS outbox_due ON flagship.outbox(available_at) WHERE state='pending';
 REVOKE ALL ON ALL TABLES IN SCHEMA flagship FROM PUBLIC;
 -- One transaction commits the lead and follow-up work, including on concurrent retries.

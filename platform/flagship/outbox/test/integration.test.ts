@@ -286,7 +286,7 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
       await client.query("CREATE ROLE flagship_fixture_worker NOLOGIN");
       await client.query("GRANT USAGE ON SCHEMA flagship TO flagship_fixture_worker");
       await client.query("GRANT SELECT (receipt,request_id,product,email,brief,reply_consent,marketing_consent,received_at) ON flagship.enquiries TO flagship_fixture_worker");
-      await client.query("GRANT SELECT (receipt,state,attempts,available_at), UPDATE (state,attempts,available_at) ON flagship.outbox TO flagship_fixture_worker");
+      await client.query("GRANT SELECT (receipt,state,attempts,available_at,alert_pending), UPDATE (state,attempts,available_at) ON flagship.outbox TO flagship_fixture_worker");
       const created = await client.query<{receipt:string}>(
         "SELECT flagship.accept_lead($1,$2,$3,$4,$5,$6) AS receipt",
         [randomUUID(), "appforge", FICTIONAL_EMAIL, FICTIONAL_BRIEF, true, false],
@@ -297,6 +297,7 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
         SELECT has_table_privilege('flagship.enquiries','INSERT,UPDATE,DELETE')
           OR has_table_privilege('flagship.outbox','INSERT,DELETE')
           OR has_column_privilege('flagship.outbox','receipt','UPDATE')
+          OR has_column_privilege('flagship.outbox','alert_pending','UPDATE')
           OR has_function_privilege('flagship.accept_lead(uuid,text,text,text,boolean,boolean)','EXECUTE') AS allowed
       `);
       assert.equal(rights.rows[0]!.allowed, false);
@@ -404,6 +405,70 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
       ...options, notifyInternal: async () => ({ receipt, notificationId: "test-notice" }),
     });
     assert.equal(second.sent, 1);
+    assert.deepEqual(await rowState(client, receipt), { state: "sent", attempts: 2 });
+  });
+
+  it("preserves a required inbox acknowledgement when the next connection runs CRM-only", async () => {
+    await reset(client);
+    const [receipt] = await seed(client, 1);
+    assert.ok(receipt);
+    const h = harness(client);
+    const crm = { upsertContact: async () => ({ receipt, recordId: "row" }) };
+    const initial = await runOutboxBatch({
+      store: h.store, crm, log: h.log, now: Date.now, baseDelayMs: 0, maxDelayMs: 0,
+      notifyInternal: async () => { throw new Error("inbox offline"); },
+    });
+    assert.equal(initial.retried, 1);
+    await client.query("UPDATE flagship.outbox SET available_at = now() WHERE receipt = $1", [receipt]);
+    assert.ok(pg);
+    const other = new pg.Client({ connectionString: CONNECTION_STRING });
+    await other.connect();
+    try {
+      await other.query("SET statement_timeout = '5s'");
+      const legacy = harness(other);
+      assert.equal((await runOutboxBatch({ ...legacy, now: Date.now })).claimed, 0);
+      assert.equal(legacy.crm.attempts.length, 0);
+      assert.deepEqual(await rowState(other, receipt), { state: "pending", attempts: 1 });
+      const alerts: string[] = [];
+      const restored = await runOutboxBatch({
+        store: harness(other).store, crm, log: h.log, now: Date.now,
+        notifyInternal: async alert => {
+          alerts.push(alert.receipt);
+          return { receipt, notificationId: "notice" };
+        },
+      });
+      assert.equal(restored.sent, 1);
+      assert.deepEqual(alerts, [receipt]);
+      assert.deepEqual(await rowState(client, receipt), { state: "sent", attempts: 2 });
+    } finally {
+      await other.end();
+    }
+  });
+
+  it("pins the alert before the first call and rejects a late CRM-only completion", async () => {
+    await reset(client);
+    const [receipt] = await seed(client, 1);
+    assert.ok(receipt);
+    const h = harness(client);
+    const [claim] = await h.store.claimDue(0, 1, 60_000, [], true);
+    assert.equal(claim?.receipt, receipt);
+    assert.equal(await h.store.markSent(receipt, 1), false);
+    // A pre-migration worker cannot bypass the new completion rule either.
+    await assert.rejects(
+      client.query("UPDATE flagship.outbox SET state='sent' WHERE receipt=$1", [receipt]),
+      { code: "23514" },
+    );
+    await client.query("UPDATE flagship.outbox SET available_at = now() WHERE receipt = $1", [receipt]);
+    const legacy = await runOutboxBatch({ ...h, now: Date.now, maxAttempts: 1 });
+    assert.equal(legacy.recovered, 0);
+    assert.equal(legacy.claimed, 0);
+    const restored = await runOutboxBatch({
+      store: harness(client).store, log: h.log, now: Date.now,
+      crm: { upsertContact: async () => ({ receipt, recordId: "record" }) },
+      notifyInternal: async () => ({ receipt, notificationId: "notice" }),
+    });
+    assert.equal(restored.recovered, 1);
+    assert.equal(restored.sent, 1);
     assert.deepEqual(await rowState(client, receipt), { state: "sent", attempts: 2 });
   });
 

@@ -76,6 +76,23 @@ describe("Postgres adapter", () => {
     assert.deepEqual(calls[0]?.params, [1, 60_000, exclude]);
   });
 
+  it("pins alert work at claim and protects it from a CRM-only worker", async () => {
+    const { query, calls } = recordingQuery(() => []);
+    const store = new PgOutboxStore(query);
+    await store.claimDue(0, 1, 1000, [], true);
+    await store.recoverExpiredLeases(0);
+    await store.markSent(enquiryRow.receipt, 1, true);
+    assert.equal(calls[0]?.text, OUTBOX_SQL.claimWithAlert);
+    assert.deepEqual(calls[0]?.params, [1, 1000, []]);
+    assert.deepEqual(calls[1]?.params, [5, false]);
+    assert.equal(calls[2]?.text, OUTBOX_SQL.markSentAfterAlert);
+    assert.match(OUTBOX_SQL.claimWithAlert, /alert_pending = true.*FOR UPDATE SKIP LOCKED/s);
+    for (const sql of [OUTBOX_SQL.claimDue, OUTBOX_SQL.claimDueExcluding, OUTBOX_SQL.markSent]) {
+      assert.match(sql, /AND NOT alert_pending/);
+    }
+    assert.match(OUTBOX_SQL.markSentAfterAlert, /alert_pending = false.*attempts = \$2.*AND alert_pending/s);
+  });
+
   it("claimDue makes no second query when nothing is due", async () => {
     const { query, calls } = recordingQuery(() => []);
 

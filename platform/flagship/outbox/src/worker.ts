@@ -139,7 +139,8 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
   const result = emptyResult();
   const startedAt = now();
 
-  result.recovered = await store.recoverExpiredLeases(startedAt, maxAttempts);
+  const requireAlert = notifyInternal !== undefined;
+  result.recovered = await store.recoverExpiredLeases(startedAt, maxAttempts, requireAlert);
   if (result.recovered > 0) {
     log({ event: "outbox.leases_recovered", count: result.recovered });
   }
@@ -147,7 +148,7 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
   // A second external step adds enough latency to starve a preclaimed batch.
   // Lease each alert job just before use. Exclude all earlier receipts from
   // selection even when their retry backoff expires during this same pass.
-  const perJob = notifyInternal !== undefined;
+  const perJob = requireAlert;
   const handled: string[] = [];
   let jobs: ClaimedJob[] = [];
   let claimedAt = startedAt;
@@ -170,7 +171,7 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
       claimedAt = now();
       if (claimedAt < lastCheck) break;
       lastCheck = claimedAt;
-      jobs = await store.claimDue(claimedAt, perJob ? 1 : batchSize, leaseMs, handled);
+      jobs = await store.claimDue(claimedAt, perJob ? 1 : batchSize, leaseMs, handled, requireAlert);
       result.claimed += jobs.length;
     }
     const index = perJob ? 0 : position;
@@ -228,7 +229,7 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
         });
         if (!confirms(notice, job.receipt, "notificationId")) throw new Error("alert_unacknowledged");
       }
-      const fenced = await store.markSent(job.receipt, job.attempt);
+      const fenced = await store.markSent(job.receipt, job.attempt, requireAlert);
       if (fenced) {
         result.sent += 1;
         log({ event: "outbox.sent", receipt: job.receipt, attempt: job.attempt, state: "sent" });
