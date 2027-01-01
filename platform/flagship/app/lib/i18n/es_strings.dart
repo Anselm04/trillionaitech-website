@@ -52,7 +52,7 @@ const Map<String, String> esPageIntros = <String, String>{
   'portfolio':
       'Conceptos de diseño originales, no trabajo de clientes. Muestran el estándar que aplicamos.',
   'about':
-      'Un estudio pequeño en Palmerston North, Nueva Zelanda, construyendo software práctico.',
+      'Creamos sitios web y aplicaciones para pequeñas empresas desde Palmerston North, Nueva Zelanda.',
   'faq': 'Respuestas directas, incluidas las incómodas.',
   'contact': 'Prepare su proyecto y consulte cómo escribirnos directamente.',
   'privacy': 'Cómo se tratan las consultas de prueba y las preferencias del navegador.',
@@ -67,7 +67,7 @@ const Map<String, String> esHeadings = <String, String>{
   'solutions': 'Cómo funciona, de principio a fin',
   'industries': 'Sectores que pretendemos servir',
   'portfolio': 'Conceptos de diseño',
-  'about': 'Un estudio pequeño, software práctico',
+  'about': 'Sitios web y aplicaciones para pequeñas empresas',
   'faq': 'Preguntas frecuentes',
   'contact': 'Hablemos de su negocio',
   'notFound': 'Enlace no válido',
