@@ -14,15 +14,16 @@ Branch `flagship/public-routes`. Base `62c9337aa829f5b1529b77a0dec285c5050b538f`
 
 ## Apply the patch
 
-```
-cd platform/flagship/app
-git apply --recount -p3 ../../docs/FLAGSHIP-BATCH-2.patch
-```
-
-or from the repository root:
+From the repository root:
 
 ```
 git apply --recount docs/FLAGSHIP-BATCH-2.patch
+```
+
+From `platform/flagship/app` (strip the four leading path components):
+
+```
+git apply --recount -p4 ../../docs/FLAGSHIP-BATCH-2.patch
 ```
 
 `--recount` ignores the hunk line counts, so only the context has to match.
