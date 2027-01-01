@@ -119,6 +119,75 @@ async function readFields(request) {
   return parsed;
 }
 
+// Product services, never the public marketing site, own the authenticated
+// customer, Stripe keys, idempotent orders and verified invoice fulfilment.
+// No checkout binding or expired readiness attestation means no new payment.
+const SELF_SERVE = new Map([
+  ['appforge', new Map([['Starter',7900],['Builder',19900],['Studio',49900]])],
+  ['marketing', new Map([['Starter',14900],['Growth',39900],['Agency',99900]])],
+]);
+
+async function planCheckout(request, env) {
+  const unavailable = () => json(503, {error:'checkout_closed'});
+  const invalid = () => json(400, {error:'invalid_plan'});
+  if (request.method !== 'POST') return json(405, {error:'post_only'}, {allow:'POST'});
+  const url = new URL(request.url);
+  if (url.protocol !== 'https:' || url.port || url.search ||
+      ![domain, 'www.' + domain].includes(url.host) ||
+      request.headers.get('origin') !== url.origin ||
+      ![null,'same-origin'].includes(request.headers.get('sec-fetch-site'))) {
+    return json(403, {error:'origin'});
+  }
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
+    return json(415, {error:'json_required'});
+  }
+  let input;
+  try { input = await readFields(request); } catch { return invalid(); }
+  if (!input || Object.keys(input).sort().join(',') !== 'requestId,slug,tier') return invalid();
+  const {slug,tier,requestId} = input;
+  const cents = SELF_SERVE.get(slug)?.get(tier);
+  if (!cents || typeof requestId !== 'string' ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(requestId)) return invalid();
+
+  const gateway = slug === 'appforge' ? env?.APPFORGE_CHECKOUT : env?.MARKETING_CHECKOUT;
+  const deadline = slug === 'appforge' ? env?.APPFORGE_RELEASE_UNTIL : env?.MARKETING_RELEASE_UNTIL;
+  const now = Date.now();
+  if (!gateway || typeof gateway.fetch !== 'function' ||
+      typeof deadline !== 'string' || !/^\d{13}$/.test(deadline) ||
+      Number(deadline) <= now) return unavailable();
+
+  // Only an HttpOnly host-bound opaque ticket issued for this product is
+  // eligible. The backend must redeem it and check account and tier before
+  // calling its existing checkout service. Never forward the cookie jar.
+  const cookie = '__Host-' + slug + '-order=';
+  const tickets = (request.headers.get('cookie') || '').split(';')
+      .map(v => v.trim()).filter(v => v.startsWith(cookie));
+  const ticket = tickets[0]?.slice(cookie.length);
+  if (tickets.length !== 1 || !ticket || !/^[A-Za-z0-9_-]{43,128}$/.test(ticket)) {
+    return json(401, {error:'product_sign_in_required'});
+  }
+  try {
+    const reply = await gateway.fetch(new Request('https://billing.internal/v1/plan-session', {
+      method:'POST', redirect:'error', signal:AbortSignal.timeout(8000),
+      headers:{'content-type':'application/json', 'authorization':'Bearer '+ticket,
+        'idempotency-key':requestId},
+      body:JSON.stringify({slug,tier,requestId}),
+    }));
+    if (reply.status === 401) return json(401, {error:'product_sign_in_required'});
+    if (reply.status === 409) return json(409, {error:'existing_order'});
+    if (reply.status !== 200 || reply.redirected ||
+        reply.headers.get('content-type')?.split(';')[0] !== 'application/json') return unavailable();
+    const s = await readFields(reply);
+    if (!s || s.requestId !== requestId || s.tier !== tier || s.slug !== slug ||
+        s.live !== true || s.mode !== 'subscription' || s.currency !== 'usd' ||
+        s.interval !== 'month' || s.unitAmount !== cents || s.status !== 'open' ||
+        !Number.isSafeInteger(s.expiresAt) || s.expiresAt < Date.now()+60000 ||
+        Date.now() >= Number(deadline) || typeof s.url !== 'string' || s.url.length > 8192 ||
+        !/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_live_[a-zA-Z0-9]{6,160}(?:#[^\s]*)?$/.test(s.url)) return unavailable();
+    return json(200, {slug,tier,requestId,unitAmount:cents,currency:'usd',testMode:false,url:s.url});
+  } catch { return unavailable(); }
+}
+
 function readProducts(catalogue) {
   if (!Array.isArray(catalogue) || catalogue.length !== 9) {
     throw new Error('the catalogue must list exactly nine products');
@@ -239,6 +308,7 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
 
     const path = url.pathname;
     const method = request.method;
+    if (path === '/api/v1/checkout/sessions') return { kind: 'planCheckout' };
     if (RETIRED.test(path)) return { kind: 'gone' };
     if (CUSTOMER_FILES.has(path) || CUSTOMER_PREFIXES.some(prefix => path.startsWith(prefix))) {
       return { kind: 'legacy' };
@@ -393,6 +463,8 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
           status: 302,
           headers: { ...NO_STORE, location: '/' + route.query + '#' + route.path },
         });
+      case 'planCheckout':
+        return planCheckout(request, env);
       case 'catalogue':
         return catalogueResponse(request);
       case 'intake':

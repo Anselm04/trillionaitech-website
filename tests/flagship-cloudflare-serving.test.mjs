@@ -557,3 +557,84 @@ test('assembly requires an explicit --legacy guard and refuses the starter-only 
     await rm(scratch, { recursive: true, force: true });
   }
 });
+
+const orderPath = 'https://trillionaitech.com/api/v1/checkout/sessions';
+const planRequest = {slug:'appforge',tier:'Starter',requestId:'74a01bc6-880f-4efb-aeb7-b48601c8ef01'};
+const testTicket = 'Z'.repeat(48);
+function orderRequest(data = planRequest, options={}) {
+  return request(orderPath, {method:'POST',headers:{
+    origin:'https://trillionaitech.com','content-type':'application/json',
+    cookie:'unrelated=x; __Host-'+data.slug+'-order='+testTicket,
+    ...options,
+  },body:typeof data === 'string'?data:JSON.stringify(data)});
+}
+const future = () => String(Date.now()+3600000);
+function sessionFor(data, unitAmount) {
+  return {...data, unitAmount,currency:'usd',interval:'month',mode:'subscription',live:true,
+    status:'open',expiresAt:Date.now()+1800000,
+    url:'https://checkout.stripe.com/c/pay/cs_live_syntheticSessionOnly#test'};
+}
+
+test('self-service checkout never routes to the old store, an email or an unqualified service',async()=>{
+  const {handler,env}=build();
+  const submit=(req)=>handler.fetch(req,env,{});
+  const closed=await submit(orderRequest());
+  assert.equal(closed.status,503);
+  assert.equal(closed.headers.get('cache-control'),'no-store');
+  assert.equal(closed.headers.get('location'),null);
+  assert.deepEqual(await closed.json(),{error:'checkout_closed'});
+  assert.equal((await submit(request(orderPath))).status,405);
+  assert.equal((await submit(orderRequest(planRequest,{origin:'https://other.invalid'}))).status,403);
+  assert.equal((await submit(orderRequest(planRequest,{'sec-fetch-site':'cross-site'}))).status,403);
+  let contacts=0;
+  env.APPFORGE_CHECKOUT={async fetch(){contacts++; throw Error('unexpected');}};
+  env.APPFORGE_RELEASE_UNTIL=future();
+  for(const data of [
+    {...planRequest,slug:'manager'}, {...planRequest,tier:'Enterprise'}, {...planRequest,tier:'Free'},
+    {...planRequest,slug:'marketing',tier:'Enterprise'}, {...planRequest,unitAmount:1},
+    {...planRequest,url:'https://example.invalid'}, {...planRequest,requestId:'abc'},
+    '{"tier":"Builder",'+JSON.stringify(planRequest).slice(1),
+  ]) assert.equal((await submit(orderRequest(data))).status,400);
+  assert.equal((await submit(orderRequest(planRequest,{cookie:''}))).status,401);
+  assert.equal((await submit(orderRequest(planRequest,{cookie:'__Host-marketing-order='+testTicket}))).status,401);
+  env.APPFORGE_RELEASE_UNTIL=String(Date.now()-2000);
+  assert.equal((await submit(orderRequest())).status,503);
+  assert.equal(contacts,0);
+});
+
+test('the six monthly self-service plans require matching product session and Stripe amount',async()=>{
+  for(const [slug,tier,cents] of [['appforge','Starter',7900],['appforge','Builder',19900],
+    ['appforge','Studio',49900],['marketing','Starter',14900],['marketing','Growth',39900],
+    ['marketing','Agency',99900]]) {
+    const {handler,env}=build();
+    const data={...planRequest,slug,tier};
+    const key=slug.toUpperCase();
+    env[key+'_RELEASE_UNTIL']=future();
+    let forwarded;
+    env[key+'_CHECKOUT']={async fetch(req){
+      forwarded=[req.url,req.headers.get('authorization'),req.headers.get('cookie'),
+        req.headers.get('idempotency-key'),await req.json()];
+      return Response.json(sessionFor(data,cents));
+    }};
+    const res=await handler.fetch(orderRequest(data),env,{});
+    assert.equal(res.status,200);
+    assert.deepEqual(forwarded,['https://billing.internal/v1/plan-session','Bearer '+testTicket,null,data.requestId,data]);
+    assert.deepEqual(await res.json(),{...data,currency:'usd',unitAmount:cents,testMode:false,url:sessionFor(data,cents).url});
+  }
+});
+
+test('checkout refuses foreign, expired, test, redirected and mismatched provider results',async()=>{
+  const {handler,env}=build();
+  env.APPFORGE_RELEASE_UNTIL=future();
+  for(const patch of [{slug:'marketing'},{tier:'Studio'},{unitAmount:4900},{currency:'nzd'},{live:false},
+    {requestId:'other'},{status:'complete'},{mode:'payment'},{interval:'year'},{expiresAt:0},
+    {url:'https://checkout.stripe.com.example.invalid/c/pay/cs_live_notReal1'},
+    {url:'https://checkout.stripe.com/c/pay/cs_test_notReal1'},{url:'mailto:test@example.invalid'}]) {
+    env.APPFORGE_CHECKOUT={fetch:async()=>Response.json({...sessionFor(planRequest,7900),...patch})};
+    const result=await handler.fetch(orderRequest(),env,{});
+    assert.equal(result.status,503);
+    assert.deepEqual(await result.json(),{error:'checkout_closed'});
+  }
+  env.APPFORGE_CHECKOUT={fetch:async()=>Response.redirect('https://example.invalid')};
+  assert.equal((await handler.fetch(orderRequest(),env,{})).status,503);
+});

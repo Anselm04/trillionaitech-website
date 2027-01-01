@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 
 import 'content.dart';
 import 'test_checkout.dart';
+import 'plan_payment.dart';
 import 'contact_email.dart' show PublicEnquiry;
 import 'i18n/locale_scope.dart';
 
@@ -679,6 +680,16 @@ class _TierCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final product = products.firstWhere((product) => product.slug == slug);
     final capabilities = LocaleScope.stringsOf(context).product(slug)?.capabilities ?? product.capabilities;
+    final enterprise = enterpriseContact(tier.name);
+    final eligible = monthlyPlanCents[slug]?.containsKey(tier.name) == true;
+    final direct = !sandboxCheckout && eligible && isWebsite(Uri.base);
+    final buttonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 48), foregroundColor: gold,
+    );
+    final label = Text(spanish ? 'Elegir plan' : 'Choose plan',
+      semanticsLabel: spanish
+          ? 'Elegir plan ${product.name} ${tier.name}, ${tier.price} USD al mes'
+          : 'Choose plan ${product.name} ${tier.name}, ${tier.price} USD per month');
     final Widget name = Text(
       tier.name,
       style: TextStyle(
@@ -752,9 +763,14 @@ class _TierCard extends StatelessWidget {
               : 'No automatic top-ups. Extras require approval.',
               style: TextStyle(color: muted, fontSize: 12.5)),
           const SizedBox(height: 12),
-          OutlinedButton(
+          if (direct)
+            PlanPayment(
+              slug: slug, tier: tier.name, spanish: spanish,
+              label: '${product.name} ${tier.name}', style: buttonStyle, child: label,
+            )
+          else OutlinedButton(
             key: ValueKey('choose-$slug-${tier.name}'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: gold),
+            style: buttonStyle,
             onPressed: () => showDialog<void>(context: context, builder: (context) =>
               AlertDialog(
                 scrollable: true,
@@ -765,26 +781,29 @@ class _TierCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(tier.allowance(spanish)),
                     const SizedBox(height: 12),
-                    if (sandboxCheckout && testPlanAllowed(slug, tier.name))
+                    if (sandboxCheckout && eligible && testPlanAllowed(slug, tier.name))
                       Text(spanish ? 'Prueba de Stripe. No se realiza ningún cargo real.'
                           : 'Stripe test checkout. No real charge or subscription.')
-                    else Text(spanish ? 'Los pagos aún no están abiertos. Puede consultar este plan por correo. No se ha hecho ningún cargo.'
-                        : 'Payments are not open yet. You can ask us about this plan by email. No charge has been made.'),
+                    else if (enterprise)
+                      Text(spanish ? 'Consulte el alcance y los precios con nuestro equipo.'
+                          : 'Discuss Enterprise pricing and requirements with our team.')
+                    else if (tier.name == 'Free')
+                      Text(spanish ? 'El registro gratuito aún no está disponible.'
+                          : 'Free sign-up is not open yet.')
+                    else Text(spanish ? 'Este plan aún no está disponible. No se ha hecho ningún cargo.'
+                        : 'This plan isn’t available to buy yet. No charge has been made.'),
                   ]),
                 actions: [
                   TextButton(onPressed: () => Navigator.pop(context), child: Text(spanish ? 'Volver' : 'Back')),
-                  if (sandboxCheckout && testPlanAllowed(slug, tier.name))
+                  if (sandboxCheckout && eligible && testPlanAllowed(slug, tier.name))
                     TestCheckoutButton(slug: slug, tier: tier.name, spanish: spanish)
-                  else
+                  else if (enterprise)
                     FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) =>
                       PublicEnquiry(topic: '${product.name} · ${tier.name}')),
-                    child: Text(spanish ? 'Consultar este plan' : 'Ask about this plan')),
+                    child: Text(spanish ? 'Contactar con Enterprise' : 'Contact Enterprise')),
                 ],
               )),
-            child: Text(spanish ? 'Elegir plan' : 'Choose plan',
-              semanticsLabel: spanish
-                  ? 'Elegir plan ${product.name} ${tier.name}, ${tier.price} USD al mes'
-                  : 'Choose plan ${product.name} ${tier.name}, ${tier.price} USD per month'),
+            child: label,
           ),
         ],
       ),
