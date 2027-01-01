@@ -63,6 +63,7 @@ class _FlagshipAppState extends State<FlagshipApp> {
     homeBuilder: (BuildContext context, ValueChanged<String> go) =>
         Flagship(go: go, onThemeToggle: _toggleTheme, enquire: _enquire),
     enquire: _enquire,
+    reviewBrief: (slug, name, draft) => _enquire(slug, name, draft),
     onThemeToggle: _toggleTheme,
   );
 
@@ -87,18 +88,18 @@ class _FlagshipAppState extends State<FlagshipApp> {
   ///
   /// The gate is the catalogue's own `acceptingEnquiries` flag. If it is not
   /// true, nothing is collected and the visitor is told so plainly.
-  Future<void> _enquire(String slug, String name) async {
+  Future<void> _enquire(String slug, String name, [String draft = '']) async {
     if (_pendingEnquiry != null) return;
     final request = Object();
     _pendingEnquiry = request;
     try {
-      await _showEnquiry(slug, name, request);
+      await _showEnquiry(slug, name, request, draft);
     } finally {
       if (_pendingEnquiry == request) _pendingEnquiry = null;
     }
   }
 
-  Future<void> _showEnquiry(String slug, String name, Object request) async {
+  Future<void> _showEnquiry(String slug, String name, Object request, String draft) async {
     Map<String, dynamic>? data;
     try {
       data = await loadCatalogue();
@@ -113,7 +114,7 @@ class _FlagshipAppState extends State<FlagshipApp> {
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => Enquiry(slug, name),
+        builder: (_) => Enquiry(slug, name, initialBrief: draft),
       );
     } else {
       await showDialog<void>(
@@ -336,13 +337,16 @@ class BrandBar extends StatelessWidget {
 class Enquiry extends StatefulWidget {
   final String slug, name;
   final http.Client? client;
-  const Enquiry(this.slug, this.name, {super.key, this.client});
+  final String initialBrief;
+  const Enquiry(this.slug, this.name,
+      {super.key, this.client, this.initialBrief = ''});
   @override
   State<Enquiry> createState() => _EnquiryState();
 }
 
 class _EnquiryState extends State<Enquiry> {
-  final email = TextEditingController(), brief = TextEditingController();
+  final email = TextEditingController();
+  late final brief = TextEditingController(text: widget.initialBrief);
   bool reply = false, busy = false;
   String? status, previous, id;
   @override
@@ -355,6 +359,15 @@ class _EnquiryState extends State<Enquiry> {
   Future<void> submit() async {
     if (busy || !reply) return;
     final SiteStrings s = LocaleScope.stringsOf(context);
+    // Flutter counts graphemes for maxLength. Node validates UTF-16 length.
+    if (brief.text.trim().length > 2000) {
+      setState(() {
+        status = s.isSpanish
+            ? 'Acorte su consulta. Algunos símbolos ocupan más espacio.'
+            : 'Shorten your brief. Some symbols take up extra space.';
+      });
+      return;
+    }
     final values = {
       'email': email.text.trim(),
       'brief': brief.text.trim(),
@@ -394,6 +407,9 @@ class _EnquiryState extends State<Enquiry> {
       status = switch (result.statusCode) {
         409 => s.enquiry('err409',
             'This reference belongs to a different enquiry. Review your details and submit again for a new reference.'),
+        413 => s.isSpanish
+            ? 'Acorte su consulta. Algunos símbolos ocupan más espacio.'
+            : 'Shorten your brief. Some symbols take up extra space.',
         422 => s.enquiry('err422',
             'Check your email and enter at least 10 characters in your brief.'),
         429 => s.enquiry(

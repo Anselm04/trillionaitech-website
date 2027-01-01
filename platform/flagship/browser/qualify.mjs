@@ -76,6 +76,10 @@ const PUBLIC_PAGES = [
   '/about',
   '/faq',
   '/contact',
+  '/ai-and-automation',
+  '/custom-development',
+  '/security-and-trust',
+  '/roadmap',
   '/privacy',
   '/terms',
 ];
@@ -258,6 +262,25 @@ async function qualifyViewport(browser, origin, viewport) {
       await button('Explore business automation').click({ timeout: 7000 });
       await waitForHash(page, '#/services/business-automation');
       await waitForText(page, 'Discuss this service');
+    }, seen);
+
+    await step(`${viewport.name}: a project plan survives closed intake and resets locally`, async () => {
+      await page.goto(`${origin}/contact`, { waitUntil: 'domcontentloaded' });
+      await enableSemantics(page);
+      const press = name => page.getByRole('button', {name, exact: true}).click({timeout: 6000});
+      await press('Plan my project');
+      await press('Website development');
+      await press('I have an idea');
+      await press('Preview my brief');
+      await waitForText(page, 'Your project brief');
+      await press('Review enquiry');
+      await waitForText(page, CLOSED_NOTICE);
+      await clickName(page, 'Close');
+      await waitForTextGone(page, CLOSED_NOTICE);
+      await waitForText(page, 'Your project brief');
+      await press('Start again');
+      await waitForTextGone(page, 'Your project brief');
+      await waitForText(page, 'Plan my project');
     }, seen);
 
     await step(`${viewport.name}: general business enquiries keep product choice open`, async () => {

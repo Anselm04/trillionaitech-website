@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/content.dart';
 import '../lib/screens.dart';
+import '../lib/topic_pages.dart' show topicTitles;
 
 /// Wrap a screen the way the shell does, so Material widgets resolve.
 Widget _host(Widget child) => MaterialApp(
@@ -68,11 +69,16 @@ void main() {
   });
 
   group('routes render', () {
-    testWidgets('every static route renders without throwing', (tester) async {
+    testWidgets('every static route renders a real page', (tester) async {
       for (final String path in appRoutes) {
         if (path == '/') continue; // the shell renders the home page
         await _pumpRoute(tester, path);
         expect(tester.takeException(), isNull, reason: path);
+        expect(find.byType(NotFoundScreen), findsNothing, reason: path);
+        final String? title = topicTitles[path];
+        if (title != null) {
+          expect(find.text(title), findsOneWidget, reason: path);
+        }
       }
       await tester.binding.setSurfaceSize(null);
     });
@@ -82,6 +88,7 @@ void main() {
       for (final Product p in products) {
         await _pumpRoute(tester, p.path);
         expect(tester.takeException(), isNull, reason: p.path);
+        expect(find.byType(NotFoundScreen), findsNothing, reason: p.path);
         expect(find.text(p.name), findsWidgets, reason: p.path);
       }
       await tester.binding.setSurfaceSize(null);
@@ -91,7 +98,15 @@ void main() {
       for (final Service s in services) {
         await _pumpRoute(tester, s.path);
         expect(tester.takeException(), isNull, reason: s.path);
+        expect(find.byType(NotFoundScreen), findsNothing, reason: s.path);
       }
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    testWidgets('an unknown subpage still shows the not-found screen',
+        (tester) async {
+      await _pumpRoute(tester, '/roadmap/next');
+      expect(find.byType(NotFoundScreen), findsOneWidget);
       await tester.binding.setSurfaceSize(null);
     });
 

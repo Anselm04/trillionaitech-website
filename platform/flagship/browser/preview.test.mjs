@@ -162,6 +162,13 @@ test("every route the app publishes is redirected, so a deep link cannot 404", (
   assert.deepEqual(missing, [], "these published routes would 404 on a direct hit");
 });
 
+test("the four original website links remain published even if navigation changes", () => {
+  for (const route of ["/ai-and-automation", "/custom-development", "/security-and-trust", "/roadmap"]) {
+    assert.ok(appStaticRoutes.includes(route), `missing website page ${route}`);
+    assert.ok(redirects.has(route), `missing direct link ${route}`);
+  }
+});
+
 test("the server redirects nothing the app does not publish", () => {
   const invented = [...redirects].filter((route) => !appRoutes.has(route));
   assert.deepEqual(invented, [], "api.ts redirects a path the app never renders");

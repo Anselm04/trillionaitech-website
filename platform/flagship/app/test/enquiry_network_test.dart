@@ -33,6 +33,31 @@ Future<void> openForm(WidgetTester tester, http.Client client) async {
 }
 
 void main() {
+  testWidgets('an oversized Unicode brief stays editable without a POST',
+      (tester) async {
+    var posts = 0;
+    final client = MockClient((request) async {
+      posts++;
+      return http.Response('', 413);
+    });
+    addTearDown(client.close);
+    await openForm(tester, client);
+    final text = '👨‍👩‍👧‍👦' * 200;
+    await tester.enterText(find.byType(TextField).last, text);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Record enquiry'));
+    await tester.pumpAndSettle();
+    expect(posts, 0);
+    expect(find.textContaining('Shorten your brief'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField).last).controller!.text, text);
+    await tester.enterText(find.byType(TextField).last, 'Shortened example brief');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Record enquiry'));
+    await tester.pumpAndSettle();
+    expect(posts, 1);
+    expect(find.textContaining('Shorten your brief'), findsOneWidget);
+  });
+
   testWidgets('an interrupted response keeps the request id for an unchanged retry', (tester) async {
     final ids = <String>[];
     final client = MockClient((request) async {

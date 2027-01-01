@@ -33,6 +33,10 @@ const List<NavItem> navRoutes = <NavItem>[
 const List<NavItem> footerRoutes = <NavItem>[
   NavItem('Privacy', '/privacy'),
   NavItem('Terms', '/terms'),
+  NavItem('AI and automation', '/ai-and-automation'),
+  NavItem('Custom development', '/custom-development'),
+  NavItem('Security and trust', '/security-and-trust'),
+  NavItem('Product roadmap', '/roadmap'),
 ];
 
 /// Every static route the public site publishes.
@@ -50,6 +54,10 @@ const List<String> appRoutes = <String>[
   '/about',
   '/faq',
   '/contact',
+  '/ai-and-automation',
+  '/custom-development',
+  '/security-and-trust',
+  '/roadmap',
   '/privacy',
   '/terms',
 ];
