@@ -1,0 +1,78 @@
+import { serve } from './static.ts';
+import { createServer, type IncomingMessage } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+type Lead = { requestId:string; product:string; email:string; brief:string; reply:true; marketing:boolean };
+type Store = (lead:Lead) => Promise<string|null>;
+const rows: string[][] = JSON.parse(readFileSync(new URL('../catalogue.json', import.meta.url),'utf8'));
+const products = rows.map(([slug,name,tagline,stage]) => ({ slug,name,tagline,stage }));
+const slugs = new Set(products.map(p=>p.slug));
+if (slugs.size!==9 || products.length!==9 || products.some(p=>!p.name || !p.tagline ||
+  !/^[a-z][a-z0-9-]+$/.test(p.slug) || !['planned','in_development'].includes(p.stage))) {
+  throw Error('Invalid catalogue');
+}
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validText = (s:unknown):s is string => typeof s==='string' && !/[\p{Cc}\p{Cs}]/u.test(s);
+
+async function parse(req:IncomingMessage):Promise<Lead|null> {
+  const parts:Buffer[]=[];
+  let size=0;
+  for await (const chunk of req) {
+    size+=chunk.length;
+    if(size>12288) throw new RangeError();
+    parts.push(chunk);
+  }
+  const b=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(parts)));
+  if(!b || typeof b!=='object' || Object.keys(b).sort().join(',')!=='brief,email,marketing,product,reply,requestId'
+    || !validText(b.requestId) || !uuid.test(b.requestId) || !slugs.has(b.product)
+    || b.reply!==true || typeof b.marketing!=='boolean' || !validText(b.email)
+    || b.email.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)
+    || typeof b.brief!=='string' || !validText(b.brief.replace(/[\r\n\t]/g,' '))
+    || [...b.brief.trim()].length<10 || b.brief.length>2000) return null;
+  return {...b,brief:b.brief.trim()};
+}
+
+export function website(store?:Store, origin?:string, webRoot?:string) {
+  const listing=JSON.stringify({version:1,acceptingEnquiries:!!store,checkout:false,products});
+  const etag='"'+createHash('sha256').update(listing).digest('hex')+'"';
+  const attempts=new Map<string,number>();
+  let reset=Date.now()+600000, inFlight=0;
+  return createServer({requestTimeout:10000,headersTimeout:8000},async(req,res)=>{
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Cache-Control','no-store');
+    const send=(status:number,body:object)=>{res.writeHead(status);res.end(JSON.stringify(body));};
+    if(req.url==='/api/v1/catalogue' && req.method==='GET'){
+      res.setHeader('ETag',etag);
+      res.setHeader('Cache-Control','private, no-cache');
+      if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return;}
+      res.end(listing);return;
+    }
+    if(webRoot && req.method==="GET" && req.url && !req.url.startsWith("/api/"))return serve(webRoot,req.url,res);
+    if(req.url!=='/api/v1/enquiries')return send(404,{error:'not_found'});
+    if(req.method!=='POST')return send(405,{error:'post_only'});
+    if(!store)return send(503,{error:'intake_closed'});
+    if(!origin || req.headers.origin!==origin)return send(403,{error:'origin'});
+    if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return send(415,{error:'json_required'});
+    if(Date.now()>=reset){attempts.clear();reset=Date.now()+600000;}
+    const ip=req.socket.remoteAddress??'unknown';
+    const count=attempts.get(ip)??0;
+    if(count>=5 || (!count && attempts.size>=4096) || inFlight>=8){
+      res.setHeader('Retry-After',String(Math.ceil((reset-Date.now())/1000)));
+      return send(429,{error:'try_later'});
+    }
+    attempts.set(ip,count+1);inFlight++;
+    try{
+      let lead;
+      try {lead=await parse(req);}
+      catch(err){return send(err instanceof RangeError?413:400,{error:'invalid_body'});}
+      if(!lead)return send(422,{error:'invalid_enquiry'});
+      const receipt=await store(lead);
+      if(receipt===null)return send(409,{error:'idempotency_conflict'});
+      if(typeof receipt!=='string'||!uuid.test(receipt))throw Error();
+      send(202,{receipt,status:'recorded'});
+    }catch{send(503,{error:'unconfirmed'});}
+    finally{inFlight--;}
+  });
+}

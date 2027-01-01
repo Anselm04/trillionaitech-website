@@ -1,0 +1,1 @@
+{"name":"flagship-local-api","private":true,"type":"module","engines":{"node":">=22.18"},"scripts":{"start":"node main.ts"},"dependencies":{"pg":"8.16.3"}}

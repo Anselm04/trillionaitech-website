@@ -1,0 +1,11 @@
+[
+  ["appforge","AppForge","Create websites, apps and custom software from a business brief.","in_development"],
+  ["marketing","TrillionAI Marketing","Branding, campaigns, customer acquisition and marketing automation.","in_development"],
+  ["manager","TrillionAI Manager","Business administration, customer management, scheduling and operations.","in_development"],
+  ["testlab","TrillionAI TestLab","Software testing, verification, quality assurance and compatibility.","in_development"],
+  ["trillionengine","TrillionEngine","Game development and interactive real-time experiences.","planned"],
+  ["audit","TrillionAI Audit","Audit evidence, accountability and compliance support.","in_development"],
+  ["observability","TrillionAI Observability","Monitoring, telemetry, performance and operational intelligence.","in_development"],
+  ["education","TrillionAI Education","Practical software, automation and AI skills development.","planned"],
+  ["trillionos-security","TrillionOS-Security","Cybersecurity, infrastructure protection and system resilience.","in_development"]
+]
