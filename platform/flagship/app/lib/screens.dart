@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'consultation.dart';
 import 'content.dart';
@@ -6,6 +7,8 @@ import 'topic_pages.dart' show topicPage;
 import 'i18n/es_pages.dart';
 import 'contact_email.dart';
 import 'industry_directory.dart';
+import 'purchase_link_stub.dart'
+    if (dart.library.js_interop) 'purchase_link_web.dart';
 import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
@@ -1375,6 +1378,106 @@ class ContactScreen extends StatelessWidget {
         ],
         SectionHeading(es ? '¿Prefiere escribirnos directamente?' : 'Prefer to email us directly?'),
         const ContactEmail(email: publicEmail),
+        const _PurchaseSupport(),
+      ],
+    );
+  }
+}
+
+class _PurchaseSupport extends StatefulWidget {
+  const _PurchaseSupport();
+
+  @override
+  State<_PurchaseSupport> createState() => _PurchaseSupportState();
+}
+
+class _PurchaseSupportState extends State<_PurchaseSupport> {
+  bool? _copied;
+  bool _showAddress = false;
+
+  Future<void> _copyAddress() async {
+    try {
+      await Clipboard.setData(const ClipboardData(text: purchaseSupportEmail));
+      if (mounted) setState(() => _copied = true);
+    } catch (_) {
+      if (mounted) setState(() => _copied = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final es = LocaleScope.stringsOf(context).isSpanish;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeading(es
+            ? 'Ayuda con una compra anterior'
+            : 'Help with a previous purchase'),
+        BodyText(es
+            ? 'Para consultar sobre un pedido o un reembolso, escriba directamente a soporte. No introduzca datos de su pedido en el formulario de prueba. Nunca envíe contraseñas ni datos de tarjetas.'
+            : 'For help with an order or a refund, email support directly. Keep order details out of the test form. Never send passwords or card details.'),
+        SelectableText(
+          purchaseSupportEmail,
+          key: const ValueKey('purchase-support-email'),
+          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: _copyAddress,
+          child: Text(es ? 'Copiar correo de soporte' : 'Copy support email'),
+        ),
+        if (_copied != null)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(_copied!
+                ? (es ? 'Correo de soporte copiado.' : 'Support email copied.')
+                : (es
+                    ? 'Seleccione y copie la dirección de soporte manualmente.'
+                    : 'Select and copy the support address manually.')),
+          ),
+        const SizedBox(height: 8),
+        Semantics(
+          key: const ValueKey('refund-policy'),
+          container: true,
+          link: true,
+          child: InkWell(
+            onTap: () {
+              // A browser can silently block a new tab. Keep a selectable
+              // address available after every explicit activation.
+              setState(() => _showAddress = true);
+              openRefundPolicy();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.open_in_new, size: 18),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    es
+                        ? 'Leer la política de reembolsos (se abre en otra pestaña)'
+                        : 'Read the refund policy (opens in a new tab)',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        if (_showAddress) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(es
+                ? 'Si la pestaña no se abrió, copie esta dirección y ábrala en su navegador.'
+                : 'If the tab did not open, copy this address into your browser.'),
+          ),
+          const SelectableText(refundPolicyUrl, key: ValueKey('refund-policy-url')),
+        ],
       ],
     );
   }

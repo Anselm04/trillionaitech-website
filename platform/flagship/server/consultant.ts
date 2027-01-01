@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 type Question = { message:string; locale:'en'|'es'; context?:string };
 type Answer = { reply:string; context:string; action:'book'|'none'|'human' };
 const email = 'hello@trillionaitech.com';
+const buyerEmail = 'support@trillionaitech.com';
+const policy = 'https://trillionaitech.com/refunds.html';
 const catalogue: [string,string,string,string][] = JSON.parse(
   readFileSync(new URL('../catalogue.json', import.meta.url), 'utf8'));
 const descriptions: Record<string,string> = {
@@ -149,6 +151,30 @@ export function consult({message,locale,context}:Question):Answer {
     (slug==='trillionos-security' && /\btrillion os security\b/.test(text)) ||
     (slug!=='marketing' && slug!=='audit' && (' '+text+' ').includes(' '+normalise(slug)+' ')));
   const negative=/\b(no|not|never|dont|didnt|wont|cannot|cant|avoid|without|cancel|cancelar|cancela|sin|nunca|tampoco)\b/.test(text);
+  // Previous digital purchases have separate support. A new website that
+  // handles orders or downloads is still a project enquiry.
+  const order=/\b(refunds?|reembolsos?|my (digital )?(order|purchase)|(?:previous|existing|past) (order|purchase)|help with an order|mi (pedido|compra)|(?:pedido|compra) anterior|i (bought|purchased)|compre)\b/.test(text);
+  const download=/\b(downloads?|descargas?|descargar)\b/.test(text) &&
+    /\b(paid|broken|failed|not working|doesnt work|stopped working|problem|missing|lost|wont|cant|cannot|issue|expired|resend|send again|never (got|received)|didnt (get|receive)|pague|no puedo|no funciona|fallo|perdi|no se abre|no recibi|nunca recibi|no (me )?llego|caducad[oa]|caduco|vencio|vencid[oa]|reenviar)\b/.test(text);
+  const projectRequest=/\b(build|make|design|develop|new|create|need|crear|hacer|desarrollar|disenar|nuev[oa]|necesito)\b/.test(text);
+  if ((order || download) && projectRequest &&
+      !/\b(my (order|purchase|download)|mi (pedido|compra|descarga)|i paid|pague)\b/.test(text)) {
+    const service=/\b(website|site|web|tienda online)\b/.test(text) ? 'website-development'
+      : /\b(app|aplicacion)\b/.test(text) ? 'mobile-apps'
+      : /\b(software|system|sistema)\b/.test(text) ? 'custom-software' : null;
+    if (service) return answer(service,services[service][1],services[service][2]);
+  }
+  if (order && /\b(automate|automatizar)\b/.test(text)) {
+    return answer('business-automation',services['business-automation'][1],services['business-automation'][2]);
+  }
+  const buyerFollowUp=context==='order-help' &&
+    /^(what is your email|whats the email|who do i contact|how do i contact support|email|correo|a quien escribo|cual es el correo)$/.test(text);
+  if (order || download || buyerFollowUp) {
+    return answer('order-help',
+      'For a past digital purchase or a failed download, email '+buyerEmail+'. Read the refund policy at '+policy+'. Leave out passwords and payment details. This chat sends no email. For new projects, use '+email+'.',
+      'Para una compra digital anterior o una descarga fallida, escribe a '+buyerEmail+'. Consulta la política de reembolso en '+policy+'. Omite las contraseñas y los datos de pago. Este chat no envía correos. Para nuevos proyectos, escribe a '+email+'.',
+      'human');
+  }
   const appointment=/\b(appointments?|consultations?|bookings?|calls?|meetings?|citas?|consultas?|reservas?|reuniones|reunion|llamadas?)\b/.test(text);
   const followUp=context==='book' && !product && !Object.hasOwn(services,intent) &&
     !/\b(products?|productos?)\b/.test(text);

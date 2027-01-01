@@ -30,9 +30,18 @@ The browser test modifies only an in-memory copy of the packaged shell.
 It replaces the normal bootstrap with [one entry point](browser/storefront-entry.mjs)
 that either restores an existing bookmark or loads Flutter. Chrome checks
 eight section targets against the repository storefront markup with legacy
-scripts, external resources and forms blocked. It also tests Back, query
-strings, the new homepage, about, product and missing-page routes. The
+scripts, external resources and forms blocked. It also tests a change from
+an open Flutter About page to the old shop bookmark in the same tab, Back,
+query strings, the new homepage, product and missing-page routes. The
 ordinary preview has no legacy store and retains the original bootstrap.
+
+On 1 January 2027 NZDT the live shop and its refund page both linked to
+support@trillionaitech.com. The flagship contact page and consultant use
+that address for past purchases and direct visitors to the original
+[digital product policy](https://trillionaitech.com/refunds.html). New work
+and calendar enquiries stay with hello@trillionaitech.com. The addresses
+are displayed for manual use. Showing a support address cannot establish
+that an inbox accepts mail. Verify delivery separately in isolation.
 
 Only the rehearsal homepage gets a proposed canonical URL, Open Graph tags
 and a large-image card. They use the existing title, description and packaged

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trillionai_flagship/content.dart';
 import 'package:trillionai_flagship/i18n/es_pages.dart';
@@ -37,6 +38,75 @@ Future<LocaleController> _show(
 }
 
 void main() {
+  for (final language in ['en', 'es']) {
+    testWidgets('purchase support stays separate from general contact in $language',
+        (tester) async {
+      final es = language == 'es';
+      final visits = <String>[];
+      final copied = <String>[];
+      var allowCopy = false;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (!allowCopy) throw PlatformException(code: 'denied');
+          copied.add(call.arguments['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final locale = await _show(tester, '/contact', visits, scale: 2);
+      await locale.select(language);
+      await tester.pumpAndSettle();
+
+      Future<void> reveal(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        expect(finder.hitTestable(), findsOneWidget);
+      }
+
+      final heading = find.text(es
+          ? 'Ayuda con una compra anterior'
+          : 'Help with a previous purchase');
+      await reveal(heading);
+      expect(tester.getSemantics(heading).flagsCollection.isHeader, isTrue);
+      final address = find.byKey(const ValueKey('purchase-support-email'));
+      expect(tester.widget<SelectableText>(address).data, 'support@trillionaitech.com');
+      final general = find.text(es ? 'Copiar correo' : 'Copy email');
+      final support = find.text(es ? 'Copiar correo de soporte' : 'Copy support email');
+      expect(general, findsOneWidget);
+      expect(support, findsOneWidget);
+      expect(copied, isEmpty);
+      await reveal(support);
+      await tester.tap(support);
+      await tester.pumpAndSettle();
+      expect(find.text(es
+          ? 'Seleccione y copie la dirección de soporte manualmente.'
+          : 'Select and copy the support address manually.'), findsOneWidget);
+      expect(tester.widget<SelectableText>(address).data, purchaseSupportEmail);
+
+      allowCopy = true;
+      for (final button in [support, general]) {
+        await reveal(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+      expect(copied, ['support@trillionaitech.com', 'hello@trillionaitech.com']);
+      final policy = find.byKey(const ValueKey('refund-policy'));
+      final fallback = find.byKey(const ValueKey('refund-policy-url'));
+      expect(fallback, findsNothing);
+      await reveal(policy);
+      expect(tester.getSemantics(policy).flagsCollection.isLink, isTrue);
+      expect(find.textContaining(es ? 'otra pestaña' : 'new tab'), findsOneWidget);
+      await tester.tap(policy);
+      await tester.pumpAndSettle();
+      // The VM has no browser. An explicit tap reveals the same policy URL.
+      expect(tester.widget<SelectableText>(fallback).data,
+          'https://trillionaitech.com/refunds.html');
+      expect(visits, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the privacy draft explains both choices and browser storage',
       (tester) async {
     final locale = await _show(tester, '/privacy', []);

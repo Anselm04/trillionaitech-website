@@ -6,8 +6,12 @@
 /// legal pages describe only what the website actually does.
 library;
 
-/// The public contact address. The only contact route the site offers.
+/// New projects and general questions.
 const String publicEmail = 'hello@trillionaitech.com';
+
+/// Existing digital purchases keep their original support route and policy.
+const String purchaseSupportEmail = 'support@trillionaitech.com';
+const String refundPolicyUrl = 'https://trillionaitech.com/refunds.html';
 
 /// A navigation target.
 class NavItem {

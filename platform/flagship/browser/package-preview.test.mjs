@@ -192,6 +192,29 @@ test('a shop bookmark reaches its original section before Flutter loads', async 
     await page.close();
   }
 
+  // A saved shop fragment in the current tab changes no path or query.
+  // The entry module does not execute again. Keep the previous route for Back.
+  {
+    const page = await context.newPage();
+    const before = origin + '/' + query + '#/about';
+    await page.goto(before);
+    await enableSemantics(page);
+    await waitForText(page, 'A small studio, building practical software');
+    assert.equal(page.url(), before);
+    const requests = [];
+    page.on('request', request => requests.push(new URL(request.url()).pathname));
+    await page.evaluate(() => { location.hash = 'shop'; });
+    await page.waitForURL(url => url.href === origin + '/index.html' + query + '#shop', {timeout:8000});
+    assert.equal(await page.locator(':target').getAttribute('id'), 'shop');
+    assert.equal(requests.filter(path => path === '/index.html').length, 1);
+    assert.ok(!requests.includes('/storefront-entry.mjs'));
+    await page.goBack();
+    assert.equal(page.url(), before);
+    await enableSemantics(page);
+    await waitForText(page, 'A small studio, building practical software');
+    await page.close();
+  }
+
   // The similar-looking Flutter route #/about must still boot the real app.
   for (const hash of ['', '#/about', '#/products/appforge', '#/not-a-page']) {
     const page = await context.newPage();
