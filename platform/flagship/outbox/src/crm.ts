@@ -20,9 +20,11 @@ export type CrmContact = {
   readonly marketingConsent: boolean;
 };
 
-export type CrmReceipt = {
-  readonly contactId: string;
-};
+// A custom enquiry record is separate from a contact. Two enquiries from
+// the same address must retain their own briefs and permission boundaries.
+export type CrmReceipt =
+  | { readonly contactId: string }
+  | { readonly recordId: string; readonly receipt: string };
 
 export type CrmGateway = {
   upsertContact(contact: CrmContact): Promise<CrmReceipt>;
