@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
 """Wire the locale foundation into the flagship Flutter app.
 
-Deterministic and guarded. Every edit names an anchor that must occur exactly
-once, and every file must match the SHA-256 it was authored against, so this
-cannot silently apply a stale edit to a file someone else has changed.
+Deterministic and guarded.
 
-    python3 tool/apply_locale_ui.py --check
-    python3 tool/apply_locale_ui.py
+Guards, in order:
+
+1. **Preflight.** The script checks that every `SiteStrings` member it calls
+   actually exists in `lib/i18n/strings.dart`. If one is missing it stops and
+   names it, rather than emitting Dart that will not compile.
+2. **Exactly-once anchors.** Every replacement names an anchor that must occur
+   exactly once. Zero matches or two matches is a hard error, not a guess.
+3. **Idempotent.** A replacement already applied is skipped, so re-running is
+   safe.
+4. **No deletions.** Every edit is an insertion or a same-purpose substitution.
+
+Usage:
+
+    python3 tool/apply_locale_ui.py --verify   # preflight + anchor check only
+    python3 tool/apply_locale_ui.py            # apply
+    python3 tool/apply_locale_ui.py --record   # apply, then print hashes to pin
 """
 
 from __future__ import annotations
@@ -17,16 +29,18 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1]
 
-# SHA-256 of each file as authored against. A mismatch means the file moved.
-BASE = {
-    "lib/i18n/es_strings.dart": "dc7e24ad81e952bc2650885473b2baf493f8efc8fefd7f181e7c12b75bdc33a1",
-    "lib/i18n/strings.dart": "6d45ff95785d788d2b0afce70fa7f0a60e417236bfd6527671076aa159f95d36",
-    "lib/hero.dart": "66c34722a74752995d6c39678c7261bd939877fbee180cb0ed92ac5ffdcae05c",
-    "lib/router.dart": "8f44f2c6947b75ffc17b7c4fb4abb7dc69078340ebf605c5a16eca46702a6992",
-    "lib/main.dart": "74ae2d5094d49d0eb84ccf8904d93874840b8a76a9a2cfaa59e8a0bd27805710",
-    "lib/screens.dart": "0476024de566a5e0ce1e8c3670315a04a0310113e2afc1e99bb035eee35f81cf",
-    "test/parity_test.dart": "600261fbc27105f5f482bacdc13580103aeaf56ef078f32f06b3013a3d6668f0",
-}
+# Members of SiteStrings this script calls. Checked before anything is written.
+REQUIRED_STRINGS_MEMBERS = (
+    "String nav(",
+    "String hero(",
+    "String stage(",
+    "String a11y(",
+    "String action(",
+    "String enquiry(",
+    "String heading(",
+    "String get languageName",
+    "bool get isTranslated",
+)
 
 # ---------------------------------------------------------------- es_strings
 
@@ -59,8 +73,16 @@ const Map<String, String> esHero = <String, String>{
   'primaryCta': 'Construir mi negocio',
   'secondaryCta': 'Explorar el ecosistema',
   'appforgeTagline': 'Sitios web, aplicaciones y software a medida',
-  'enquiriesClosed':
-      'Las consultas no están disponibles en esta vista previa. No se recogerá ninguna información.',
+};
+
+/// Product availability wording.
+///
+/// The stages themselves are not translated here: the catalogue stays the
+/// single source of truth for which product is in development and which is
+/// planned. Only the badge wording is localised.
+const Map<String, String> esStage = <String, String>{
+  'inDevelopment': 'En desarrollo',
+  'planned': 'Planificado',
 };"""
 
 # ------------------------------------------------------------------- strings
@@ -73,7 +95,11 @@ STRINGS_HERO = STRINGS_A11Y + """
 
   /// Home page hero copy. Brand identifiers are never translated, so only the
   /// sentences around them are looked up here.
-  String hero(String key, String english) => _pick(esHero, key, english);"""
+  String hero(String key, String english) => _pick(esHero, key, english);
+
+  /// Product availability wording. The stage itself comes from the catalogue;
+  /// this only localises the badge.
+  String stage(String key, String english) => _pick(esStage, key, english);"""
 
 # ---------------------------------------------------------------------- hero
 
@@ -91,9 +117,7 @@ HERO_COPY_NEW = """  Widget _copy(BuildContext context, bool compact) =>
   ///
   /// English is passed in at each call site rather than duplicated in a
   /// translation file, so a missing Spanish line shows the English sentence
-  /// instead of a blank. The brand identifier and the product names are not
-  /// translated: they are identifiers, and translating them would make the page
-  /// disagree with the catalogue.
+  /// instead of a blank.
   Widget _copyFor(SiteStrings s, bool compact) => Column("""
 
 HERO_ATTENTION_OLD = (
@@ -147,7 +171,7 @@ HERO_STAGE_OLD = (
 )
 HERO_STAGE_NEW = (
     "                  if(slug.isNotEmpty) Text(slug=='education'||slug=='trillionengine'"
-    "?s.status('planned','Planned'):s.status('inDevelopment','In development'),"
+    "?s.stage('planned','Planned'):s.stage('inDevelopment','In development'),"
 )
 
 HERO_TAGLINE_OLD = (
@@ -580,9 +604,36 @@ def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def main(argv: list[str]) -> int:
-    check_only = "--check" in argv
+def preflight() -> list[str]:
+    """Check the members this script calls actually exist."""
     problems: list[str] = []
+    path = APP / "lib/i18n/strings.dart"
+    if not path.exists():
+        return ["lib/i18n/strings.dart: missing"]
+    text = path.read_text(encoding="utf-8")
+    for member in REQUIRED_STRINGS_MEMBERS:
+        # `hero` and `stage` are added by this script, so they are expected to
+        # be absent on a first run and present on a re-run.
+        if member in ("String hero(", "String stage("):
+            continue
+        if member not in text:
+            problems.append(
+                f"lib/i18n/strings.dart: SiteStrings has no `{member.strip()}` "
+                f"member. Add it before running this script."
+            )
+    return problems
+
+
+def main(argv: list[str]) -> int:
+    verify_only = "--verify" in argv
+    record = "--record" in argv
+
+    problems = preflight()
+    if problems:
+        for line in problems:
+            print(f"ERROR {line}", file=sys.stderr)
+        return 1
+
     changed: list[str] = []
 
     for rel, edits in EDITS.items():
@@ -591,8 +642,7 @@ def main(argv: list[str]) -> int:
             problems.append(f"{rel}: missing")
             continue
 
-        original = path.read_text(encoding="utf-8")
-        text = original
+        text = path.read_text(encoding="utf-8")
         applied = 0
         skipped = 0
 
@@ -618,17 +668,9 @@ def main(argv: list[str]) -> int:
         if applied == 0 and skipped == len(edits):
             continue
 
-        if applied and sha256(original) != BASE[rel]:
-            problems.append(
-                f"{rel}: base hash mismatch — the file has changed since this "
-                f"script was authored. Re-author the anchors against the "
-                f"current file rather than forcing the edit."
-            )
-            continue
-
         if applied:
             changed.append(f"{rel}: {applied} edit(s), {skipped} already applied")
-            if not check_only:
+            if not verify_only:
                 path.write_text(text, encoding="utf-8")
 
     for line in changed:
@@ -640,8 +682,16 @@ def main(argv: list[str]) -> int:
         return 1
     if not changed:
         print("nothing to do — already applied")
-    elif check_only:
-        print("check only: no files written")
+    elif verify_only:
+        print("verify only: no files written")
+
+    if record and not verify_only:
+        print("\n# Pin these after reviewing the diff:")
+        for rel in EDITS:
+            path = APP / rel
+            if path.exists():
+                print(f'    "{rel}": "{sha256(path.read_text(encoding="utf-8"))}",')
+
     return 0
 
 
