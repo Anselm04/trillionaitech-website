@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'contact_email.dart';
 import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
@@ -1375,14 +1376,7 @@ class ContactScreen extends StatelessWidget {
           onPressed: () => enquire('not-sure', es ? 'Consulta general' : 'Not sure yet'),
         ),
         SectionHeading(es ? '¿Prefiere escribirnos directamente?' : 'Prefer to email us directly?'),
-        SelectableText(
-          publicEmail,
-          style: TextStyle(
-            color: goldOn(context),
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        const ContactEmail(email: publicEmail),
       ],
     );
   }
