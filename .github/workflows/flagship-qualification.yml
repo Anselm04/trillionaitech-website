@@ -157,6 +157,11 @@ jobs:
           node-version: '22.18.0'
       - name: Install locked server dependencies
         run: npm ci --prefix server --ignore-scripts --no-audit --no-fund
+      - name: Strict TypeScript checks for the outbox and tests
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/outbox-tools" --no-audit --no-fund --ignore-scripts --no-save typescript@5.9.3 @types/node@22.18.0
+          "$RUNNER_TEMP/outbox-tools/node_modules/.bin/tsc" -p outbox/tsconfig.json --typeRoots "$RUNNER_TEMP/outbox-tools/node_modules/@types"
       - name: Verify worker behaviour against the simulated CRM
         run: node --test $(find outbox/test -name '*.test.ts' ! -name integration.test.ts)
       - name: Check database claims, retries and crash recovery
