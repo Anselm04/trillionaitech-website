@@ -122,6 +122,7 @@ class IndustryDirectory extends StatefulWidget {
 class _IndustryDirectoryState extends State<IndustryDirectory> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
+  bool _hasSearched = false;
 
   @override
   void dispose() {
@@ -156,7 +157,7 @@ class _IndustryDirectoryState extends State<IndustryDirectory> {
         .where((IndustryEntry entry) => _matches(entry, tokens))
         .toList(growable: false);
 
-    final String countLine = tokens.isEmpty
+    final String countLine = !_hasSearched && tokens.isEmpty
         ? _t(
             translated,
             '${all.length} industries. Examples, not a closed list.',
@@ -180,7 +181,10 @@ class _IndustryDirectoryState extends State<IndustryDirectory> {
         TextField(
           key: const ValueKey('industry-search'),
           controller: _controller,
-          onChanged: (String value) => setState(() => _query = value),
+          onChanged: (String value) => setState(() {
+            _hasSearched = true;
+            _query = value;
+          }),
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             labelText: _t(translated, 'Search industries', 'Buscar sectores'),
@@ -250,28 +254,14 @@ class _IndustryDirectoryState extends State<IndustryDirectory> {
   }
 
   Widget _row(ThemeData theme, IndustryEntry entry) {
-    return Padding(
+    final es = LocaleScope.stringsOf(context).isTranslated;
+    return ListTile(
       key: ValueKey('industry-row-${entry.name}'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            entry.name,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            entry.detail,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              height: 1.45,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+      onTap: () => widget.go('/contact'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      title: Text(entry.name, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+      subtitle: Text(entry.detail),
+      trailing: Icon(Icons.chevron_right, semanticLabel: es ? 'Contacto' : 'Contact'),
     );
   }
 
