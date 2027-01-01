@@ -52,6 +52,17 @@ async function parse(req:IncomingMessage):Promise<Lead|null> {
   return {...b,brief:b.brief.trim()};
 }
 
+// Flutter web uses the hash URL strategy. Only redirect published pages.
+// Services have a separate namespace (marketing is also a product).
+const publicPages = new Set([
+  '/ecosystem', '/products', '/services', '/solutions', '/industries',
+  '/portfolio', '/about', '/faq', '/contact', '/privacy', '/terms',
+  ...products.map(p => '/products/' + p.slug),
+  ...['website-development', 'website-redesign', 'mobile-apps', 'custom-software',
+      'game-development', 'business-automation', 'marketing', 'security-review']
+    .map(slug => '/services/' + slug)
+]);
+
 export function website(store?:Store, origin?:string, webRoot?:string) {
   const listing=JSON.stringify({version:1,acceptingEnquiries:!!store,checkout:false,products,enquirySubjects:subjectRows});
   const etag='"'+createHash('sha256').update(listing).digest('hex')+'"';
@@ -68,7 +79,17 @@ export function website(store?:Store, origin?:string, webRoot?:string) {
       if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return;}
       res.end(listing);return;
     }
-    if(webRoot && req.method==="GET" && req.url && !req.url.startsWith("/api/"))return serve(webRoot,req.url,res);
+    if(webRoot && req.method==="GET" && req.url && !req.url.startsWith("/api/")) {
+      const index = req.url.indexOf('?');
+      const path = (index < 0 ? req.url : req.url.slice(0, index)).replace(/\/$/, '');
+      if (publicPages.has(path)) {
+        const query = index < 0 ? '' : req.url.slice(index).replaceAll('#', '%23');
+        res.writeHead(302, { Location: '/' + query + '#' + path, 'X-Robots-Tag': 'noindex, nofollow' });
+        res.end();
+        return;
+      }
+      return serve(webRoot,req.url,res);
+    }
     if(req.url!=='/api/v1/enquiries')return send(404,{error:'not_found'});
     if(req.method!=='POST')return send(405,{error:'post_only'});
     if(!store)return send(503,{error:'intake_closed'});
