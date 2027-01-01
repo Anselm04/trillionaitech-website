@@ -7,6 +7,7 @@
 // lets the caller carry on in memory.
 
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 /// The browser's `localStorage`.
 ///

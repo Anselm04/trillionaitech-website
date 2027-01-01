@@ -46,8 +46,9 @@ jobs:
           node qualify.mjs 2>&1 | tee "$RUNNER_TEMP/flagship.log"
       - name: Map browser error locations to Dart
         if: failure()
-        working-directory: platform/flagship/app/build/web
         run: |
+          test -f platform/flagship/app/build/web/main.dart.js.map || exit 0
+          cd platform/flagship/app/build/web
           node --input-type=module <<'JS'
           import { readFileSync, existsSync } from 'node:fs';
           import { SourceMap } from 'node:module';
