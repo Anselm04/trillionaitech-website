@@ -10,7 +10,8 @@
  *
  * What it proves, in order:
  *   1. a deep link to a product page lands on the product route;
- *   2. the enquiry dialog opens from "Register interest";
+ *   2. the enquiry dialog opens from "Register interest" and exposes two text
+ *      fields, the consent control and "Record enquiry";
  *   3. the consent gate holds — "Record enquiry" is disabled and sends nothing
  *      until the reply-only box is ticked;
  *   4. one submission is recorded with a 202, a UUID receipt, and the exact
@@ -18,6 +19,15 @@
  *   5. the visitor is told the receipt, and only after the server confirmed it;
  *   6. replaying the identical payload returns the same receipt (idempotent);
  *   7. reusing that request id with a different brief is refused with 409.
+ *
+ * Field discovery: Flutter web paints its labels onto the canvas, so the visible
+ * "Email" and "What would you like to build?" strings are not in the semantics
+ * text — only the counters and the buttons are. The accessible names live on the
+ * native input/textarea elements Flutter nests inside each `role="textbox"`
+ * semantics node, so fields are located by those names (aria-label, placeholder,
+ * name) and filled with real keystrokes. Where a build exposes no name at all the
+ * fields are taken in document order, and the server-side payload assertion below
+ * is what actually proves the right value reached the right field.
  *
  * Everything is fictional: qa@example.invalid, a fixed brief, no CRM, no email,
  * no external request. The server is started by the supervisor, not here, so
@@ -45,7 +55,6 @@ const ENDPOINT = `${ORIGIN}/api/v1/enquiries`;
 const PRODUCT = 'appforge';
 const EMAIL = 'qa@example.invalid';
 const BRIEF = 'Automated local enquiry qualification';
-const CONSENT = 'You may reply about this enquiry only.';
 const SUBMIT = 'Record enquiry';
 const OPEN_FORM = 'Register interest';
 
@@ -53,7 +62,6 @@ const STEP_BUDGET = 45_000;
 const RUN_BUDGET = 300_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 
 let passed = 0;
 
@@ -69,6 +77,14 @@ async function step(name, body) {
     throw new Error(`${name}: ${firstLine(error)}`);
   }
 }
+
+/** Compare accessible names without caring about case, spacing or a trailing *. */
+const normalise = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[*:]+$/, '')
+    .trim();
 
 /**
  * Read whether a named control is currently disabled.
@@ -101,57 +117,50 @@ async function controlDisabled(page, name) {
 }
 
 /**
- * Activate a named control, including ones whose role is not `button`.
+ * The label metadata of every text field currently in the tree.
  *
- * `clickName` walks up to a button or link; a checkbox tile is neither, so it
- * needs the same walk with `checkbox` and `switch` included. The click is a DOM
- * activation of the semantics node, which is the path assistive technology
- * takes — a pointer click can land on the canvas instead.
+ * Names and attributes only — never a value — so a failure report can say which
+ * fields were found without echoing anything a visitor typed.
  */
-async function activate(page, name) {
-  const outcome = await page.locator('flt-semantics').evaluateAll((nodes, args) => {
-    const matches = nodes.filter((node) => {
-      const label = node.getAttribute('aria-label') ?? '';
-      const title = node.getAttribute('title') ?? '';
-      const text = (node.textContent ?? '').trim();
-      return label === args.name || title === args.name || text === args.name;
-    });
-
-    if (matches.length === 0) return { clicked: false };
-
-    const target = matches[0];
-    let element = target;
-    for (let depth = 0; depth < 8 && element; depth += 1) {
-      const role = element.getAttribute('role') ?? '';
-      if (
-        role === 'button' ||
-        role === 'link' ||
-        role === 'checkbox' ||
-        role === 'switch' ||
-        element.hasAttribute('flt-tappable')
-      ) {
-        break;
-      }
-      const parent = element.parentElement;
-      element = parent && parent.tagName === 'FLT-SEMANTICS' ? parent : null;
-    }
-
-    (element ?? target).click();
-    return { clicked: true };
-  }, { name });
-
-  if (!outcome.clicked) {
-    throw new Error(
-      `no control named ${JSON.stringify(name)}; semantics held: ${excerpt(await semanticsText(page)) || '(nothing)'}`,
+async function fieldMetadata(page) {
+  return page
+    .locator('input, textarea, flt-semantics[role="textbox"]')
+    .evaluateAll((nodes) =>
+      nodes.map((element) => ({
+        tag: element.tagName.toLowerCase(),
+        role: element.getAttribute('role') ?? '',
+        ariaLabel: element.getAttribute('aria-label') ?? '',
+        placeholder: element.getAttribute('placeholder') ?? '',
+        name: element.getAttribute('name') ?? '',
+        type: element.getAttribute('type') ?? '',
+      })),
     );
+}
+
+/**
+ * The text fields to work with.
+ *
+ * Flutter nests a native input/textarea inside each `role="textbox"` semantics
+ * node once semantics is on, so the native elements are preferred; the textbox
+ * nodes themselves are the fallback for a build that has not created them yet.
+ */
+async function textFields(page) {
+  const editable = page.locator('input, textarea');
+  const editableCount = await editable.count();
+  const boxes = page.locator('flt-semantics[role="textbox"]');
+  const boxCount = await boxes.count();
+
+  if (editableCount >= 2 || editableCount >= boxCount) {
+    return { locator: editable, count: editableCount, kind: 'native' };
   }
+  return { locator: boxes, count: boxCount, kind: 'semantics' };
 }
 
 /** Every text value currently in the DOM, plus whatever has focus. */
 async function readFieldValues(page) {
   const values = await page
     .locator('input, textarea')
-    .evaluateAll((nodes) => nodes.map((node) => node.value ?? ''));
+    .evaluateAll((nodes) => nodes.map((node) => String(node.value ?? '')));
 
   const active = await page
     .evaluate(() => {
@@ -164,50 +173,190 @@ async function readFieldValues(page) {
   return values;
 }
 
+/** True once one of the live fields holds exactly `text`. */
+async function hasValue(page, text) {
+  const values = await readFieldValues(page);
+  return values.some((value) => value === text);
+}
+
+/**
+ * Find the field carrying `label`.
+ *
+ * Matching walks the accessible names Flutter exposes on the native element. If
+ * none matches, `fallbackIndex` takes the field at that position in document
+ * order and says so in the log, because the payload assertion is the real proof.
+ */
+async function locateField(page, label, fallbackIndex) {
+  const fields = await textFields(page);
+  if (fields.count === 0) {
+    throw new Error(
+      `no text field is exposed; field metadata: ${JSON.stringify(await fieldMetadata(page))}`,
+    );
+  }
+
+  const needle = normalise(label);
+  const metadata = [];
+
+  for (let index = 0; index < fields.count; index += 1) {
+    const node = fields.locator.nth(index);
+    const meta = await node.evaluate((element) => ({
+      tag: element.tagName.toLowerCase(),
+      role: element.getAttribute('role') ?? '',
+      ariaLabel: element.getAttribute('aria-label') ?? '',
+      placeholder: element.getAttribute('placeholder') ?? '',
+      name: element.getAttribute('name') ?? '',
+      type: element.getAttribute('type') ?? '',
+    }));
+    metadata.push(meta);
+
+    const haystack = normalise([meta.ariaLabel, meta.placeholder, meta.name].filter(Boolean).join(' '));
+    if (haystack && haystack.includes(needle)) {
+      return { locator: node, meta, matched: 'accessible name', kind: fields.kind };
+    }
+  }
+
+  if (fallbackIndex < fields.count) {
+    console.log(
+      `        note: no accessible name matched ${JSON.stringify(label)}; using field ${fallbackIndex} of ${fields.count} in document order`,
+    );
+    return {
+      locator: fields.locator.nth(fallbackIndex),
+      meta: metadata[fallbackIndex],
+      matched: 'document order',
+      kind: fields.kind,
+    };
+  }
+
+  throw new Error(
+    `no field matched ${JSON.stringify(label)} and there is no field ${fallbackIndex}; field metadata: ${JSON.stringify(metadata)}`,
+  );
+}
+
+/**
+ * Focus a field the way assistive technology would.
+ *
+ * The click goes to the `role="textbox"` semantics node, which is what Flutter
+ * listens on; a pointer click at a coordinate can land on the canvas instead.
+ */
+async function focusField(page, locator) {
+  await locator.evaluate((element) => {
+    const host = element.closest('flt-semantics[role="textbox"]') ?? element;
+    host.click();
+    if (typeof element.focus === 'function') element.focus();
+  });
+  await page.waitForTimeout(200);
+}
+
 /**
  * Type into the field carrying `label`, with real keystrokes.
  *
- * Focus goes through the semantics node's own tap action, then the characters
- * are typed so Flutter's text handling runs rather than a value being injected
- * behind its back. The result is read back, so a silent no-op fails here rather
- * than three steps later.
+ * The characters are typed so Flutter's own text handling runs rather than a
+ * value being injected behind its back, and the result is read back so a silent
+ * no-op fails here rather than three steps later.
  */
-async function typeInto(page, label, text) {
-  const nodes = page.locator('flt-semantics');
+async function typeInto(page, label, text, fallbackIndex) {
+  const field = await locateField(page, label, fallbackIndex);
 
-  const index = await nodes.evaluateAll(
-    (list, args) =>
-      list.findIndex((node) => {
-        const aria = node.getAttribute('aria-label') ?? '';
-        const content = (node.textContent ?? '').trim();
-        return aria === args.label || aria.startsWith(args.label) || content === args.label;
-      }),
-    { label },
+  await focusField(page, field.locator);
+  await page.keyboard.type(text, { delay: 20 });
+  await page.waitForTimeout(250);
+  if (await hasValue(page, text)) return;
+
+  // Some builds only accept an inserted composition rather than key events.
+  await focusField(page, field.locator);
+  await page.keyboard.insertText(text);
+  await page.waitForTimeout(250);
+  if (await hasValue(page, text)) return;
+
+  const lengths = (await readFieldValues(page)).map((value) => value.length);
+  throw new Error(
+    `typing into ${JSON.stringify(label)} did not stick (matched by ${field.matched}, ${field.kind} fields); ` +
+      `field metadata: ${JSON.stringify(field.meta)}; field value lengths: ${JSON.stringify(lengths)}`,
   );
+}
 
-  if (index < 0) {
+/** True once a control with this accessible name is in the tree. */
+async function controlPresent(page, name) {
+  return page.locator('flt-semantics').evaluateAll(
+    (nodes, args) =>
+      nodes.some((node) => {
+        const label = node.getAttribute('aria-label') ?? '';
+        const title = node.getAttribute('title') ?? '';
+        const text = (node.textContent ?? '').trim();
+        return label === args.name || title === args.name || text === args.name;
+      }),
+    name,
+  );
+}
+
+/**
+ * Wait until the dialog is really open.
+ *
+ * The painted labels never reach the semantics text, so the evidence is
+ * structural: two text fields, the submit control, and a consent control.
+ */
+async function waitForForm(page, timeout = 20_000) {
+  const deadline = Date.now() + timeout;
+  let seen = 'nothing yet';
+
+  while (Date.now() < deadline) {
+    const editable = await page.locator('input, textarea').count();
+    const boxes = await page.locator('flt-semantics[role="textbox"]').count();
+    const fields = Math.max(editable, boxes);
+    const submit = await controlPresent(page, SUBMIT);
+    const consent = await page
+      .locator('flt-semantics[role="checkbox"], flt-semantics[role="switch"]')
+      .count();
+
+    if (fields >= 2 && submit && consent >= 1) return;
+
+    seen = `${fields} text field(s), ${consent} consent control(s), submit ${submit ? 'present' : 'absent'}`;
+    await page.waitForTimeout(200);
+  }
+
+  throw new Error(
+    `the enquiry form never exposed two text fields, a consent control and ${JSON.stringify(SUBMIT)} (${seen}); ` +
+      `field metadata: ${JSON.stringify(await fieldMetadata(page))}; ` +
+      `semantics held: ${excerpt(await semanticsText(page)) || '(nothing)'}`,
+  );
+}
+
+/**
+ * Tick the reply-only consent box through its checkbox role.
+ *
+ * The tile's label is painted, not exposed, so the control is found by role and
+ * then confirmed by `aria-checked` where the build provides it.
+ */
+async function tickConsent(page) {
+  const boxes = page.locator('flt-semantics[role="checkbox"], flt-semantics[role="switch"]');
+  const count = await boxes.count();
+
+  if (count === 0) {
     throw new Error(
-      `no field labelled ${JSON.stringify(label)}; semantics held: ${excerpt(await semanticsText(page)) || '(nothing)'}`,
+      `no consent control is exposed; semantics held: ${excerpt(await semanticsText(page)) || '(nothing)'}`,
     );
   }
 
-  const node = nodes.nth(index);
-  await node.evaluate((element) => element.click());
-  await page.waitForTimeout(250);
-
-  const child = node.locator('input, textarea');
-  if ((await child.count()) > 0) {
-    await child.first().click({ timeout: 5_000 }).catch(() => {});
+  let target = boxes.first();
+  for (let index = 0; index < count; index += 1) {
+    const node = boxes.nth(index);
+    const label = normalise(
+      await node.evaluate(
+        (element) => `${element.getAttribute('aria-label') ?? ''} ${element.textContent ?? ''}`,
+      ),
+    );
+    if (label.includes('reply') || label.includes('enquiry')) {
+      target = node;
+      break;
+    }
   }
 
-  await page.keyboard.type(text, { delay: 15 });
-  await page.waitForTimeout(250);
+  await target.evaluate((element) => element.click());
+  await page.waitForTimeout(400);
 
-  const values = await readFieldValues(page);
-  if (!values.some((value) => value === text)) {
-    throw new Error(
-      `typing into ${JSON.stringify(label)} did not stick; field values: ${JSON.stringify(values)}`,
-    );
+  const checked = await target.evaluate((element) => element.getAttribute('aria-checked'));
+  if (checked !== null && checked !== 'true') {
+    throw new Error(`the consent control did not become checked (aria-checked=${JSON.stringify(checked)})`);
   }
 }
 
@@ -307,8 +456,7 @@ async function main() {
 
     await step('Register interest opens the enquiry form', async () => {
       await clickName(page, OPEN_FORM);
-      await waitForText(page, 'What would you like to build?');
-      await waitForText(page, CONSENT);
+      await waitForForm(page);
     });
 
     await step('consent gate: Record enquiry is disabled before consent', async () => {
@@ -327,12 +475,12 @@ async function main() {
     });
 
     await step('the form accepts a fictional email and brief', async () => {
-      await typeInto(page, 'Email', EMAIL);
-      await typeInto(page, 'What would you like to build?', BRIEF);
+      await typeInto(page, 'Email', EMAIL, 0);
+      await typeInto(page, 'What would you like to build?', BRIEF, 1);
     });
 
     await step('ticking reply-only consent enables Record enquiry', async () => {
-      await activate(page, CONSENT);
+      await tickConsent(page);
       await page.waitForTimeout(400);
 
       const state = await controlDisabled(page, SUBMIT);
