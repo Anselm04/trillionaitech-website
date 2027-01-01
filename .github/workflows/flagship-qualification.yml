@@ -144,6 +144,28 @@ jobs:
               AND e.brief='Automated local enquiry qualification'
               AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
           echo 'PASS: distinct service receipt, both consent choices preserved, zero delivery attempts'
+          # The mobile planner reuses this DB, with another loopback visitor.
+          kill "$api_pid"
+          wait "$api_pid"
+          node server/main.ts &
+          api_pid=$!
+          curl -fsS --retry-connrefused --retry 5 --retry-delay 1 "$FLAGSHIP_ORIGIN/api/v1/catalogue" | grep -q '"acceptingEnquiries":true'
+          node browser/enquiry.mjs --consultation | tee "$RUNNER_TEMP/enquiry-consultation.log"
+          plan_receipt=$(sql -c "SELECT receipt FROM flagship.enquiries WHERE product='website-development'")
+          plan_request=$(sql -c "SELECT request_id FROM flagship.enquiries WHERE product='website-development'")
+          test -n "$plan_receipt"
+          test -n "$plan_request"
+          test "$plan_receipt" != "$receipt"
+          test "$plan_receipt" != "$service_receipt"
+          grep -Fxq "Recorded receipt $plan_receipt" "$RUNNER_TEMP/enquiry-consultation.log"
+          grep -Fxq "Recorded request $plan_request" "$RUNNER_TEMP/enquiry-consultation.log"
+          test "$(sql -c 'SELECT count(*) FROM flagship.enquiries')" = 3
+          test "$(sql -c 'SELECT count(*) FROM flagship.outbox')" = 3
+          test "$(sql -c "SELECT count(*) FROM flagship.enquiries e JOIN flagship.outbox o USING(receipt)
+            WHERE e.email='consultation@example.invalid' AND e.product='website-development'
+              AND e.brief='Un menú en español para mi cafetería ficticia. Añadir horarios y precios.'
+              AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
+          echo 'PASS: the mobile project plan produced one matching receipt for the edited Spanish brief'
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -32,7 +32,9 @@
  * actually proves the right value reached the right field.
  *
  * Default: AppForge with optional updates declined. --service: marketing
- * service with updates accepted. Each invocation uses fictional data and its
+ * service with updates accepted. --consultation: a Spanish mobile visitor
+ * plans a website, cancels a draft and submits an edited brief without
+ * marketing consent. Each invocation uses fictional data and its
  * own local server process so the real five-request limit stays in force.
  * The supervisor checks the reported request and receipt in disposable SQL.
  */
@@ -43,6 +45,7 @@ import {
   enableSemantics,
   clickName,
   waitForText,
+  waitForTextGone,
   waitForHash,
   isLoopback,
   semanticsText,
@@ -57,13 +60,27 @@ const ORIGIN = 'http://127.0.0.1:8787';
 const ENDPOINT = `${ORIGIN}/api/v1/enquiries`;
 
 const SERVICE = process.argv[2] === '--service';
-const SUBJECT = SERVICE ? 'service-marketing' : 'appforge';
-const EMAIL = SERVICE ? 'service@example.invalid' : 'qa@example.invalid';
-const BRIEF = SERVICE
+const CONSULTATION = process.argv[2] === '--consultation';
+const GOAL = 'Un menú en español para mi cafetería ficticia.';
+const DRAFT = [
+  'Desarrollo de sitios web',
+  'Tengo una idea',
+  `Mi objetivo — ${GOAL}`,
+  '',
+  'Próximos pasos propuestos',
+  '1. Escriba una página sobre a quién ayuda, qué problema resuelve y qué quiere que haga quien la visita.',
+  '2. Haga una lista de las páginas que necesita (inicio, servicios, contacto) y de las palabras que ya usa para cada servicio.',
+  '3. Reúna su logotipo, sus fotos y sus datos de contacto en una sola carpeta.',
+].join('\n');
+const SUBJECT = CONSULTATION ? 'website-development' : SERVICE ? 'service-marketing' : 'appforge';
+const EMAIL = CONSULTATION ? 'consultation@example.invalid' : SERVICE ? 'service@example.invalid' : 'qa@example.invalid';
+const BRIEF = CONSULTATION ? `${GOAL} Añadir horarios y precios.` : SERVICE
   ? 'Automated local marketing service qualification'
   : 'Automated local enquiry qualification';
-const SUBMIT = 'Record enquiry';
-const OPEN_FORM = SERVICE ? 'Discuss this service' : 'Register interest';
+const SUBMIT = CONSULTATION ? 'Registrar consulta' : 'Record enquiry';
+const OPEN_FORM = CONSULTATION ? 'Revisar la consulta' : SERVICE ? 'Discuss this service' : 'Register interest';
+const RECORDING = CONSULTATION ? 'Registrando…' : 'Recording…';
+const CONFIRMATION = CONSULTATION ? 'Consulta registrada.' : 'Enquiry recorded.';
 
 /** Native fields Flutter nests inside its semantics tree. */
 const NATIVE_FIELDS = 'flt-semantics input:not([type="checkbox"]), flt-semantics textarea';
@@ -402,8 +419,8 @@ async function consents(page, toggle = null) {
     if (controls.length !== 2) throw new Error(`expected two consent controls, found ${controls.length}`);
     const label = (node) => [node.getAttribute('aria-label'), node.textContent,
       node.querySelector('input')?.getAttribute('aria-label')].join(' ').toLowerCase();
-    const marketing = controls.find((node) => label(node).includes('updates')) ?? controls[1];
-    const reply = controls.find((node) => label(node).includes('reply')) ?? controls[0];
+    const marketing = controls.find((node) => /updates|novedades/.test(label(node))) ?? controls[1];
+    const reply = controls.find((node) => /reply|respuesta/.test(label(node))) ?? controls[0];
     if (reply === marketing) throw new Error('reply and marketing must be distinct controls');
     if (action) {
       (action === 'marketing' ? marketing : reply).click();
@@ -430,6 +447,69 @@ async function expectConsents(page, reply, marketing) {
   assertEqual(actual.marketing, String(marketing), 'marketing permission');
 }
 
+// Check the actual dialog input rather than matching a copy of the worksheet
+// behind it. Use Chromium's text insertion for accented characters.
+async function editField(page, label, index, before, after) {
+  const { locator } = await locateField(page, label, index);
+  await locator.scrollIntoViewIfNeeded({ timeout: 7000 });
+  await focusField(page, locator);
+  const expectValue = async (expected, when) => {
+    const deadline = Date.now() + 4000;
+    do {
+      const matches = await locator.evaluate((node, value) => {
+        const input = node.matches('input, textarea') ? node : node.querySelector('input, textarea');
+        const current = input ?? document.activeElement;
+        return current?.value === value;
+      }, expected);
+      if (matches) return;
+      await page.waitForTimeout(100);
+    } while (Date.now() < deadline);
+    throw new Error(`${label} did not match the expected value ${when} editing`);
+  };
+  await expectValue(before, 'before');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText(after);
+  await expectValue(after, 'after');
+}
+
+async function planWebsite(page, posts) {
+  const press = (name) => page.getByRole('button', { name, exact: true })
+    .click({ timeout: 10_000 });
+  await step('open the planner from the Spanish mobile homepage', async () => {
+    await waitForText(page, 'Language: English');
+    await clickName(page, 'Language: English');
+    await waitForText(page, 'Español');
+    await clickName(page, 'Español');
+    await waitForText(page, 'Construir mi negocio');
+    assertEqual(await page.locator('html').getAttribute('lang'), 'es', 'Spanish document language');
+    await press('Construir mi negocio');
+    await waitForHash(page, '#/contact');
+    await press('Preparar un plan');
+    await press('Desarrollo de sitios web');
+    await press('Tengo una idea');
+    await editField(page, 'Mi objetivo', 0, '', GOAL);
+    await press('Ver mi plan');
+    await waitForText(page, 'Su plan');
+    assertEqual(posts.length, 0, 'planning must stay local');
+  });
+
+  await step('cancel the edited consultation without recording a lead', async () => {
+    await press(OPEN_FORM);
+    await waitForForm(page);
+    await expectConsents(page, false, false);
+    await editField(page, 'Correo electrónico', 0, '', 'cancelled@example.invalid');
+    await editField(page, '¿Qué le gustaría construir?', 1, DRAFT, 'Descartar este borrador.');
+    await consents(page, 'reply');
+    await expectConsents(page, true, false);
+    await consents(page, 'marketing');
+    await expectConsents(page, true, true);
+    await press('Cancelar');
+    await waitForTextGone(page, SUBMIT);
+    await waitForText(page, OPEN_FORM);
+    assertEqual(posts.length, 0, 'opening and cancelling a draft must not submit it');
+  });
+}
+
 /** POST a payload from the page, so the browser supplies the same-origin Origin. */
 async function post(page, payload) {
   return page.evaluate(async ({ url, body }) => {
@@ -451,7 +531,8 @@ async function post(page, payload) {
 }
 
 async function main() {
-  assertEqual(process.argv.length, SERVICE ? 3 : 2, 'usage: node enquiry.mjs [--service]');
+  assertEqual(process.argv.length, SERVICE || CONSULTATION ? 3 : 2,
+    'usage: node enquiry.mjs [--service|--consultation]');
   console.log(`Enquiry journey for ${SUBJECT} against ${ORIGIN}`);
 
   await step('preflight: the intake server is accepting enquiries', async () => {
@@ -467,7 +548,7 @@ async function main() {
     assertEqual(listing.checkout, false, 'checkout');
     assertEqual(Array.isArray(listing.products) ? listing.products.length : -1, 9, 'product count');
     assertTrue(
-      listing.products.some((product) => product.slug === (SERVICE ? 'marketing' : SUBJECT)),
+      listing.products.some((product) => product.slug === (SERVICE ? 'marketing' : 'appforge')),
       'expected product missing from catalogue',
     );
     assertTrue(listing.enquirySubjects.includes(SUBJECT), `catalogue cannot accept ${SUBJECT}`);
@@ -475,7 +556,7 @@ async function main() {
 
   const browser = await launchBrowser();
   const context = await browser.newContext({
-    viewport: { width: 1440, height: 1000 },
+    viewport: CONSULTATION ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
     serviceWorkers: 'block',
   });
 
@@ -514,17 +595,19 @@ async function main() {
       posts.push({ url: request.url(), body });
     });
 
-    const entry = SERVICE ? '/services' : `/products/${SUBJECT}`;
-    await step(`a deep link to ${entry} lands on its Flutter route`, async () => {
+    const entry = CONSULTATION ? '/' : SERVICE ? '/services' : `/products/${SUBJECT}`;
+    await step(`open ${entry} in the compiled website`, async () => {
       const response = await page.goto(`${ORIGIN}${entry}`, {
         waitUntil: 'domcontentloaded',
       });
       assertTrue(response !== null, 'no navigation response');
-      await waitForHash(page, `#${entry}`);
+      if (!CONSULTATION) await waitForHash(page, `#${entry}`);
       await enableSemantics(page);
     });
 
-    if (SERVICE) {
+    if (CONSULTATION) {
+      await planWebsite(page, posts);
+    } else if (SERVICE) {
       await step('choose the marketing service from the directory', async () => {
         await page.getByRole('button', { name: /View Marketing and customer acquisition/i })
           .click({ timeout: 10_000 });
@@ -532,7 +615,7 @@ async function main() {
       });
     }
 
-    await step(`the detail page exposes ${OPEN_FORM}`, async () => {
+    await step(`the page exposes ${OPEN_FORM}`, async () => {
       await waitForText(page, OPEN_FORM);
     });
 
@@ -558,6 +641,11 @@ async function main() {
     });
 
     await step('the form accepts a fictional email and brief', async () => {
+      if (CONSULTATION) {
+        await editField(page, 'Correo electrónico', 0, '', EMAIL);
+        await editField(page, '¿Qué le gustaría construir?', 1, DRAFT, BRIEF);
+        return;
+      }
       await typeInto(page, 'Email', EMAIL, 0);
       await typeInto(page, 'What would you like to build?', BRIEF, 1);
     });
@@ -599,20 +687,20 @@ async function main() {
       }, {times: 1});
       try {
         await clickName(page, SUBMIT);
-        await waitForText(page, 'Recording…', 5000);
-        assertEqual((await controlDisabled(page, 'Recording…')).disabled, true, 'busy submit');
-        await clickName(page, 'Recording…');
-        assertTrue(!(await semanticsText(page)).includes('Enquiry recorded.'), 'no early receipt');
+        await waitForText(page, RECORDING, 5000);
+        assertEqual((await controlDisabled(page, RECORDING)).disabled, true, 'busy submit');
+        await clickName(page, RECORDING);
+        assertTrue(!(await semanticsText(page)).includes(CONFIRMATION), 'no early receipt');
       } finally {
         release.resolve();
       }
-      await waitForText(page, 'Connection interrupted');
+      await waitForText(page, CONSULTATION ? 'Conexión interrumpida' : 'Connection interrupted');
       assertEqual(posts.length, 1, 'one POST despite repeated activation and lost response');
       await expectConsents(page, true, SERVICE);
       assertEqual(committed.status, 202, 'first response');
       assertEqual(committed.data.status, 'recorded', 'first commit');
       assertTrue(UUID.test(committed.data.receipt), 'first receipt must be a UUID');
-      assertTrue(!(await semanticsText(page)).includes('Enquiry recorded.'), 'no false confirmation');
+      assertTrue(!(await semanticsText(page)).includes(CONFIRMATION), 'no false confirmation');
       const state = await controlDisabled(page, SUBMIT);
       assertTrue(state.found && state.disabled === false, 'manual retry remains available');
     });
@@ -658,7 +746,9 @@ async function main() {
     });
 
     await step('the visitor is told the receipt only after the server confirmed it', async () => {
-      await waitForText(page, `Enquiry recorded. Reference ${receipt}`);
+      await waitForText(page, CONSULTATION
+        ? `Consulta registrada. Referencia ${receipt}`
+        : `Enquiry recorded. Reference ${receipt}`);
     });
 
     await step('replaying the identical payload returns the same receipt', async () => {
