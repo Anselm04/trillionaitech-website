@@ -9,6 +9,7 @@ import 'industry_directory.dart';
 import 'purchase_link_stub.dart'
     if (dart.library.js_interop) 'purchase_link_web.dart';
 import 'product_plans.dart';
+import 'test_checkout.dart' show sandboxCheckout;
 import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
@@ -912,6 +913,11 @@ class ProductScreen extends StatelessWidget {
           label: Text(LocaleScope.stringsOf(context).action('allProducts', 'All products')),
         ),
         const SizedBox(height: 8),
+        if (sandboxCheckout && Uri.base.queryParameters['checkout'] == 'test-return')
+          BodyText(s.isSpanish ? 'Prueba finalizada. Este regreso no confirma un pago ni concede acceso.'
+              : 'Back from test checkout. Returning does not prove payment or grant access.'),
+        if (sandboxCheckout && Uri.base.queryParameters['checkout'] == 'test-cancel')
+          BodyText(s.isSpanish ? 'Pago de prueba cancelado.' : 'Test checkout cancelled.'),
         StageBadge(s.status(product.stage == 'planned' ? 'planned' : 'inDevelopment', product.stageLabel)),
         const SizedBox(height: 12),
         _PageHeading(
