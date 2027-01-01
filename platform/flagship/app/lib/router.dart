@@ -24,18 +24,6 @@ typedef SiteHomeBuilder = Widget Function(
 /// Opens the enquiry form. Same shape as the shell's callback.
 typedef SiteEnquire = Future<void> Function(String slug, String name);
 
-/// Add a leading slash and drop a trailing one, so `products/appforge`,
-/// `/products/appforge/` and `/products/appforge` are the same route.
-String _normalisePath(String path) {
-  String out = path.trim();
-  if (out.isEmpty) return '/';
-  if (!out.startsWith('/')) out = '/$out';
-  while (out.length > 1 && out.endsWith('/')) {
-    out = out.substring(0, out.length - 1);
-  }
-  return out;
-}
-
 /// Turns a browser URL into a route path, and a route path back into a URL.
 ///
 /// Deep links may arrive as `/products/appforge` (path strategy) or
@@ -47,8 +35,8 @@ class PathInformationParser extends RouteInformationParser<String> {
   Future<String> parseRouteInformation(RouteInformation routeInformation) async {
     final Uri uri = routeInformation.uri;
     final String fragment = uri.fragment;
-    if (fragment.startsWith('/')) return _normalisePath(fragment);
-    return _normalisePath(uri.path);
+    if (fragment.startsWith('/')) return normalisePath(fragment);
+    return normalisePath(uri.path);
   }
 
   @override
@@ -90,7 +78,7 @@ class FlagshipRouterDelegate extends RouterDelegate<String>
   /// Navigate to [path]. A missing leading slash is added, so callers can pass
   /// either `products/appforge` or `/products/appforge`.
   void go(String path) {
-    final String next = _normalisePath(path);
+    final String next = normalisePath(path);
     if (next == _path) return;
     _path = next;
     notifyListeners();
@@ -98,7 +86,7 @@ class FlagshipRouterDelegate extends RouterDelegate<String>
 
   @override
   Future<void> setNewRoutePath(String configuration) async {
-    final String next = _normalisePath(configuration);
+    final String next = normalisePath(configuration);
     if (next == _path) return;
     _path = next;
     notifyListeners();
