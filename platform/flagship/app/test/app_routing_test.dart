@@ -31,7 +31,7 @@ Future<void> _boot(WidgetTester tester, Widget app) async {
   await tester.pump(const Duration(milliseconds: 100));
 }
 
-/// The appearance, language and menu controls, wherever the header puts them.
+/// The search, appearance, language and menu controls, wherever the header puts them.
 Finder _headerButtons() => find.descendant(
       of: find.byType(SiteHeader),
       matching: find.byType(IconButton),
@@ -51,13 +51,13 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    testWidgets('keeps 44px targets for appearance, language and menu',
+    testWidgets('keeps 44px targets for search, appearance, language and menu',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 900));
       await _boot(tester, _app(_delegate()));
       final Finder buttons = _headerButtons();
-      expect(buttons, findsNWidgets(3));
-      for (int i = 0; i < 3; i++) {
+      expect(buttons, findsNWidgets(4));
+      for (int i = 0; i < 4; i++) {
         final Size size = tester.getSize(buttons.at(i));
         expect(size.width, greaterThanOrEqualTo(44.0), reason: 'button $i');
         expect(size.height, greaterThanOrEqualTo(44.0), reason: 'button $i');

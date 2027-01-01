@@ -211,6 +211,55 @@ async function qualifyViewport(browser, origin, viewport) {
       await waitForText(page, 'Register interest');
     }, seen);
 
+    await step(`${viewport.name}: search recovers from no matches and opens the correct product`, async () => {
+      await page.goto(`${origin}/services`, { waitUntil: 'domcontentloaded' });
+      await enableSemantics(page);
+      await waitForHash(page, '#/services');
+      await clickName(page, 'Search');
+      await waitForAccessibleName(page, 'Close search');
+      await page.keyboard.type('zznoresults88');
+      await waitForText(page, 'Nothing matches that yet.', 5000);
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('AppForge');
+      await waitForTextGone(page, 'Nothing matches that yet.', 5000);
+      await page.keyboard.press('Enter');
+      await waitForHash(page, '#/products/appforge');
+      await waitForTextGone(page, 'Close search', 5000);
+      await waitForText(page, 'Register interest');
+      // Let the browser finish retiring the Flutter editing layer.
+      await page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      try {
+        await assertFitsViewport(page, 'search result');
+      } catch (error) {
+        const edges = await page.evaluate(() => [...document.querySelectorAll('*')]
+          .map(node => [node.tagName, node.getBoundingClientRect().right])
+          .filter(([,right]) => right > innerWidth + 1).slice(0, 8));
+        throw new Error(`${error.message} (right edges: ${JSON.stringify(edges)})`);
+      }
+    }, seen);
+
+    await step(`${viewport.name}: switch and reset example plans, then open the matching service`, async () => {
+      await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+      await enableSemantics(page);
+      await waitForText(page, 'From a rough idea to a working plan');
+      const button = name => page.getByRole('button', { name, exact: true });
+      await button('Bakery').click({ timeout: 7000 });
+      await waitForText(page, 'a bake list and a pickup schedule', 5000);
+      await button('Mobile mechanic').click({ timeout: 7000 });
+      await waitForText(page, 'which machines need a return visit', 5000);
+      await waitForTextGone(page, 'a bake list and a pickup schedule', 5000);
+      await button('Reset').click({ timeout: 7000 });
+      await waitForTextGone(page, 'which machines need a return visit', 5000);
+      assertEqual(await button('Explore mobile app development').count(), 0, 'reset clears the service link');
+      await button('Joinery workshop').click({ timeout: 7000 });
+      await waitForText(page, 'one approved job sheet linked to the quote', 5000);
+      await assertFitsViewport(page, 'example plan');
+      await button('Explore business automation').click({ timeout: 7000 });
+      await waitForHash(page, '#/services/business-automation');
+      await waitForText(page, 'Discuss this service');
+    }, seen);
+
     await step(`${viewport.name}: general business enquiries keep product choice open`, async () => {
       await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
       await enableSemantics(page);
