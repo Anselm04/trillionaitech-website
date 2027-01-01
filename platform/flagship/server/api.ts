@@ -12,6 +12,25 @@ if (slugs.size!==9 || products.length!==9 || products.some(p=>!p.name || !p.tagl
   !/^[a-z][a-z0-9-]+$/.test(p.slug) || !['planned','in_development'].includes(p.stage))) {
   throw Error('Invalid catalogue');
 }
+/*
+ * Enquiry subjects.
+ *
+ * The public site lets a visitor enquire about a product, a commissionable
+ * service, or "not sure yet". Validating only against the nine product slugs
+ * rejected every service enquiry as an unknown product, so a visitor who asked
+ * about website development could never submit. The allowlist is explicit and
+ * versioned in enquiry-subjects.json rather than inferred, so the accepted set
+ * is reviewable and cannot drift silently. Every catalogue slug must appear in
+ * it, and an unlisted value is still refused before storage.
+ */
+const subjectRows: string[] = JSON.parse(
+  readFileSync(new URL('../enquiry-subjects.json', import.meta.url),'utf8')).subjects;
+const subjects = new Set(subjectRows);
+if (subjects.size!==subjectRows.length ||
+  subjectRows.some(s=>!/^[a-z][a-z0-9-]+$/.test(s)) ||
+  [...slugs].some(s=>!subjects.has(s)) || !subjects.has('not-sure')) {
+  throw Error('Invalid enquiry subjects');
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validText = (s:unknown):s is string => typeof s==='string' && !/[\p{Cc}\p{Cs}]/u.test(s);
 
@@ -25,7 +44,7 @@ async function parse(req:IncomingMessage):Promise<Lead|null> {
   }
   const b=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(parts)));
   if(!b || typeof b!=='object' || Object.keys(b).sort().join(',')!=='brief,email,marketing,product,reply,requestId'
-    || !validText(b.requestId) || !uuid.test(b.requestId) || !slugs.has(b.product)
+    || !validText(b.requestId) || !uuid.test(b.requestId) || !subjects.has(b.product)
     || b.reply!==true || typeof b.marketing!=='boolean' || !validText(b.email)
     || b.email.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)
     || typeof b.brief!=='string' || !validText(b.brief.replace(/[\r\n\t]/g,' '))
@@ -33,8 +52,19 @@ async function parse(req:IncomingMessage):Promise<Lead|null> {
   return {...b,brief:b.brief.trim()};
 }
 
+// Flutter web uses the hash URL strategy. Only redirect published pages.
+// Services have a separate namespace (marketing is also a product).
+const publicPages = new Set([
+  '/ecosystem', '/products', '/services', '/solutions', '/industries',
+  '/portfolio', '/about', '/faq', '/contact', '/privacy', '/terms',
+  ...products.map(p => '/products/' + p.slug),
+  ...['website-development', 'website-redesign', 'mobile-apps', 'custom-software',
+      'game-development', 'business-automation', 'marketing', 'security-review']
+    .map(slug => '/services/' + slug)
+]);
+
 export function website(store?:Store, origin?:string, webRoot?:string) {
-  const listing=JSON.stringify({version:1,acceptingEnquiries:!!store,checkout:false,products});
+  const listing=JSON.stringify({version:1,acceptingEnquiries:!!store,checkout:false,products,enquirySubjects:subjectRows});
   const etag='"'+createHash('sha256').update(listing).digest('hex')+'"';
   const attempts=new Map<string,number>();
   let reset=Date.now()+600000, inFlight=0;
@@ -49,7 +79,17 @@ export function website(store?:Store, origin?:string, webRoot?:string) {
       if(req.headers['if-none-match']===etag){res.writeHead(304);res.end();return;}
       res.end(listing);return;
     }
-    if(webRoot && req.method==="GET" && req.url && !req.url.startsWith("/api/"))return serve(webRoot,req.url,res);
+    if(webRoot && req.method==="GET" && req.url && !req.url.startsWith("/api/")) {
+      const index = req.url.indexOf('?');
+      const path = (index < 0 ? req.url : req.url.slice(0, index)).replace(/\/$/, '');
+      if (publicPages.has(path)) {
+        const query = index < 0 ? '' : req.url.slice(index).replaceAll('#', '%23');
+        res.writeHead(302, { Location: '/' + query + '#' + path, 'X-Robots-Tag': 'noindex, nofollow' });
+        res.end();
+        return;
+      }
+      return serve(webRoot,req.url,res);
+    }
     if(req.url!=='/api/v1/enquiries')return send(404,{error:'not_found'});
     if(req.method!=='POST')return send(405,{error:'post_only'});
     if(!store)return send(503,{error:'intake_closed'});

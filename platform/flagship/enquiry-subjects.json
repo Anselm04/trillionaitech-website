@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "note": "Explicit allowlist of enquiry subjects. The nine product slugs come from catalogue.json; the service slugs and 'not-sure' are the additional subjects the public site can submit. Anything not listed here is rejected with 422 and never stored.",
+  "subjects": [
+    "appforge",
+    "marketing",
+    "manager",
+    "testlab",
+    "trillionengine",
+    "audit",
+    "observability",
+    "education",
+    "trillionos-security",
+    "not-sure",
+    "website-development",
+    "website-redesign",
+    "mobile-apps",
+    "custom-software",
+    "game-development",
+    "business-automation",
+    "security-review"
+  ]
+}

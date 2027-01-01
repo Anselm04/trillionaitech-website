@@ -1,0 +1,1446 @@
+import 'package:flutter/material.dart';
+
+import 'content.dart';
+
+/// Opens the enquiry form for a product or service.
+typedef EnquireCallback = Future<void> Function(String slug, String name);
+
+const Color _navy = Color(0xFF061121);
+const Color _navyDeep = Color(0xFF0B1C32);
+const Color _ivory = Color(0xFFFFF7EB);
+const Color _gold = Color(0xFFEDBC57);
+const Color _goldDeep = Color(0xFFB77A24);
+
+/// Gold that reads against the current surface.
+Color goldOn(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? _gold : _goldDeep;
+
+/// Reduce any URL to a route the router understands.
+///
+/// Strips a query string and fragment, forces a leading slash, and removes a
+/// trailing slash so `/products/` and `/products` are the same page.
+String normalisePath(String raw) {
+  var path = raw.trim();
+  if (path.isEmpty) return '/';
+
+  final int hash = path.indexOf('#');
+  if (hash >= 0) path = path.substring(0, hash);
+
+  final int query = path.indexOf('?');
+  if (query >= 0) path = path.substring(0, query);
+
+  if (!path.startsWith('/')) path = '/$path';
+
+  while (path.length > 1 && path.endsWith('/')) {
+    path = path.substring(0, path.length - 1);
+  }
+
+  return path.isEmpty ? '/' : path;
+}
+
+/// The path the browser opened, so a deep link lands on the right page.
+String initialPath() {
+  final Uri base = Uri.base;
+  final String fragment = base.fragment;
+  if (fragment.startsWith('/')) return normalisePath(fragment);
+  return normalisePath(base.path);
+}
+
+/// The illustrative workflow shown on the solutions page.
+const List<String> _workflow = <String>[
+  'Customer enquiry',
+  'Quote prepared',
+  'Quote accepted',
+  'Job scheduled',
+  'Team notified',
+  'Work completed',
+  'Invoice prepared',
+  'Customer follow-up',
+];
+
+// ---------------------------------------------------------------- shell
+
+/// The site frame: header, current page, footer.
+///
+/// Routing is held in state rather than delegated to a navigator, so a deep
+/// link, a refresh and a header tap all resolve through the same function.
+class FlagshipShell extends StatefulWidget {
+  const FlagshipShell({
+    super.key,
+    required this.homeBuilder,
+    required this.enquire,
+  });
+
+  final WidgetBuilder homeBuilder;
+  final EnquireCallback enquire;
+
+  @override
+  State<FlagshipShell> createState() => _FlagshipShellState();
+}
+
+class _FlagshipShellState extends State<FlagshipShell> {
+  String _path = '/';
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _path = initialPath();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _go(String path) {
+    final String next = normalisePath(path);
+    if (next != _path) {
+      setState(() => _path = next);
+    }
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget page = _path == '/'
+        ? widget.homeBuilder(context)
+        : screenFor(_path, _go, widget.enquire);
+
+    return Scaffold(
+      body: Column(
+        children: <Widget>[
+          _Header(current: _path, go: _go),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scroll,
+              child: Column(
+                children: <Widget>[
+                  page,
+                  _Footer(go: _go),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Resolve a route to its screen.
+///
+/// `/` is handled by the shell, so it is not routed here. An unknown product or
+/// service slug returns the not-found screen rather than a blank page.
+Widget screenFor(String path, ValueChanged<String> go, EnquireCallback enquire) {
+  final String route = normalisePath(path);
+
+  if (route == '/ecosystem') return EcosystemScreen(go: go);
+  if (route == '/products') return ProductsScreen(go: go);
+  if (route == '/services') return ServicesScreen(go: go);
+  if (route == '/solutions') return SolutionsScreen(go: go);
+  if (route == '/industries') return IndustriesScreen(go: go);
+  if (route == '/portfolio') return PortfolioScreen(go: go);
+  if (route == '/about') return AboutScreen(go: go);
+  if (route == '/faq') return const FaqScreen();
+  if (route == '/contact') return ContactScreen(enquire: enquire);
+  if (route == '/privacy') return const LegalScreen.privacy();
+  if (route == '/terms') return const LegalScreen.terms();
+
+  if (route.startsWith('/products/')) {
+    final Product? product =
+        productBySlug(route.substring('/products/'.length));
+    if (product == null) return const NotFoundScreen();
+    return ProductScreen(product: product, go: go, enquire: enquire);
+  }
+
+  if (route.startsWith('/services/')) {
+    final Service? service =
+        serviceBySlug(route.substring('/services/'.length));
+    if (service == null) return const NotFoundScreen();
+    return ServiceScreen(service: service, go: go, enquire: enquire);
+  }
+
+  return const NotFoundScreen();
+}
+
+// --------------------------------------------------------------- header
+
+class _Header extends StatelessWidget {
+  const _Header({required this.current, required this.go});
+
+  final String current;
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _navy,
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final bool wide = constraints.maxWidth >= 900;
+            return Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 32 : 14,
+                vertical: 10,
+              ),
+              child: Row(
+                children: <Widget>[
+                  _BrandMark(onTap: () => go('/')),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: wide
+                        ? _NavRow(current: current, go: go)
+                        : const SizedBox.shrink(),
+                  ),
+                  if (!wide) _MenuButton(current: current, go: go),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _gold, width: 1.5),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: <Color>[Color(0xFFF3D28C), _goldDeep],
+                ),
+              ),
+              child: const Text(
+                'TA',
+                style: TextStyle(
+                  color: _navy,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text(
+              'TrillionAI Tech',
+              style: TextStyle(
+                color: _ivory,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.current, required this.go});
+
+  final String current;
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 2,
+      runSpacing: 2,
+      children: <Widget>[
+        for (final NavItem item in navRoutes)
+          _NavButton(item: item, active: current == item.path, go: go),
+      ],
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({
+    required this.item,
+    required this.active,
+    required this.go,
+  });
+
+  final NavItem item;
+  final bool active;
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: () => go(item.path),
+      style: TextButton.styleFrom(
+        foregroundColor: active ? _gold : _ivory.withAlpha(220),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      child: Text(item.label),
+    );
+  }
+}
+
+class _MenuButton extends StatelessWidget {
+  const _MenuButton({required this.current, required this.go});
+
+  final String current;
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Open menu',
+      iconSize: 28,
+      color: _ivory,
+      icon: const Icon(Icons.menu),
+      onPressed: () {
+        showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: _navyDeep,
+          isScrollControlled: true,
+          builder: (BuildContext sheetContext) {
+            return SafeArea(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final NavItem item in <NavItem>[
+                      ...navRoutes,
+                      ...footerRoutes,
+                    ])
+                      ListTile(
+                        title: Text(
+                          item.label,
+                          style: TextStyle(
+                            color: current == item.path ? _gold : _ivory,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          go(item.path);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+// --------------------------------------------------------------- footer
+
+class _Footer extends StatelessWidget {
+  const _Footer({required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _navy,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'TrillionAI Tech',
+            style: TextStyle(
+              color: _ivory,
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Built in New Zealand. Designed for the world.',
+            style: TextStyle(color: _ivory.withAlpha(180), fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            children: <Widget>[
+              for (final NavItem item in <NavItem>[
+                ...navRoutes,
+                ...footerRoutes,
+              ])
+                TextButton(
+                  onPressed: () => go(item.path),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _ivory.withAlpha(200),
+                    minimumSize: const Size(0, 44),
+                  ),
+                  child: Text(
+                    item.label,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            publicEmail,
+            style: TextStyle(color: _gold, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '\u00A9 ${DateTime.now().year} TrillionAI Tech',
+            style: TextStyle(color: _ivory.withAlpha(140), fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------- shared pieces
+
+/// A page column with a readable measure.
+class PageBody extends StatelessWidget {
+  const PageBody({super.key, required this.children, this.maxWidth = 1100});
+
+  final List<Widget> children;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Eyebrow extends StatelessWidget {
+  const Eyebrow(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        color: goldOn(context),
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 2.4,
+      ),
+    );
+  }
+}
+
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 26, bottom: 12),
+      child: Text(
+        text,
+        style: Theme.of(context)
+            .textTheme
+            .headlineSmall
+            ?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class BodyText extends StatelessWidget {
+  const BodyText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+      ),
+    );
+  }
+}
+
+class BulletList extends StatelessWidget {
+  const BulletList(this.items, {super.key});
+
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final String item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.only(top: 7, right: 10),
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: goldOn(context),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    item,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(height: 1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class StageBadge extends StatelessWidget {
+  const StageBadge(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: goldOn(context).withAlpha(150)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: goldOn(context),
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.6,
+        ),
+      ),
+    );
+  }
+}
+
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor),
+        color: Theme.of(context).cardColor,
+      ),
+      child: child,
+    );
+
+    if (onTap == null) return content;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: content,
+    );
+  }
+}
+
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: _gold,
+        foregroundColor: _navy,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+      child: Text(label),
+    );
+  }
+}
+
+class OutlineButton extends StatelessWidget {
+  const OutlineButton({super.key, required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+      child: Text(label),
+    );
+  }
+}
+
+// -------------------------------------------------------------- screens
+
+class EcosystemScreen extends StatelessWidget {
+  const EcosystemScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('Ecosystem'),
+        const SizedBox(height: 10),
+        Text(
+          'One ecosystem, nine products',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'TrillionAI Tech is building an intelligent ecosystem intended to help '
+          'a business create, build, test, launch, market, manage, automate, '
+          'protect, monitor and grow. Each product covers one part of that work, '
+          'and they are designed to be used together or on their own.',
+        ),
+        const BodyText(
+          'Seven products are in development and two are planned. Nothing is available for purchase '
+          'yet.',
+        ),
+        const SectionHeading('The ten stages'),
+        for (final LifecycleStage stage in lifecycleStages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    stage.step,
+                    style: TextStyle(
+                      color: goldOn(context),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        stage.name,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        stage.description,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SectionHeading('The nine products'),
+        for (final Product p in products)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Panel(
+              onTap: () => go(p.path),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          p.name,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      StageBadge(p.stageLabel),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    p.tagline,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class ProductsScreen extends StatelessWidget {
+  const ProductsScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('Products'),
+        const SizedBox(height: 10),
+        Text(
+          'Nine products and their availability',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'Every product listed here is being built. None is for sale, certified '
+          'or released, and no release date has been set. Open any product to '
+          'read what it is intended to do.',
+        ),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final int columns = constraints.maxWidth >= 900
+                ? 3
+                : (constraints.maxWidth >= 600 ? 2 : 1);
+            const double gap = 16;
+            final double width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: <Widget>[
+                for (final Product p in products)
+                  SizedBox(
+                    width: width,
+                    child: Panel(
+                      onTap: () => go(p.path),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          StageBadge(p.stageLabel),
+                          const SizedBox(height: 10),
+                          Text(
+                            p.name,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            p.tagline,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Read more',
+                            style: TextStyle(
+                              color: goldOn(context),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class ProductScreen extends StatelessWidget {
+  const ProductScreen({
+    super.key,
+    required this.product,
+    required this.go,
+    required this.enquire,
+  });
+
+  final Product product;
+  final ValueChanged<String> go;
+  final EnquireCallback enquire;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        TextButton(
+          onPressed: () => go('/products'),
+          child: const Text('\u2190 All products'),
+        ),
+        const SizedBox(height: 8),
+        StageBadge(product.stageLabel),
+        const SizedBox(height: 12),
+        Text(
+          product.name,
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          product.tagline,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: goldOn(context),
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+        const SizedBox(height: 18),
+        BodyText(product.summary),
+        const SectionHeading('Intended capabilities'),
+        BulletList(product.capabilities),
+        const SectionHeading('Example use case'),
+        BodyText(product.useCase),
+        const SectionHeading('Availability'),
+        BodyText(
+          '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
+          'and no release date has been set. Register interest and we will '
+          'contact you when there is something to show you.',
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: <Widget>[
+            PrimaryButton(
+              label: 'Register interest',
+              onPressed: () => enquire(product.slug, product.name),
+            ),
+            OutlineButton(
+              label: 'Ask a question',
+              onPressed: () => go('/contact'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class ServicesScreen extends StatelessWidget {
+  const ServicesScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('Services'),
+        const SizedBox(height: 10),
+        Text(
+          'What you can commission today',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'These are the services available now. The products described '
+          'elsewhere on this site are still in development.',
+        ),
+        const SizedBox(height: 12),
+        for (final Service s in services)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Panel(
+              onTap: () => go(s.path),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    s.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    s.summary,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Read more',
+                    style: TextStyle(
+                      color: goldOn(context),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class ServiceScreen extends StatelessWidget {
+  const ServiceScreen({
+    super.key,
+    required this.service,
+    required this.go,
+    required this.enquire,
+  });
+
+  final Service service;
+  final ValueChanged<String> go;
+  final EnquireCallback enquire;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        TextButton(
+          onPressed: () => go('/services'),
+          child: const Text('\u2190 All services'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          service.name,
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        BodyText(service.summary),
+        const SectionHeading('What a typical project includes'),
+        BulletList(service.includes),
+        const SectionHeading('How pricing is worked out'),
+        const BodyText(
+          'No figure is published, because the honest answer depends on the '
+          'work. These are the things that move the number:',
+        ),
+        BulletList(service.moves),
+        const SizedBox(height: 8),
+        const BodyText(
+          'You get a written scope and cost before any work starts.',
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: <Widget>[
+            PrimaryButton(
+              label: 'Discuss this service',
+              onPressed: () => enquire(service.slug, service.name),
+            ),
+            OutlineButton(
+              label: 'See all services',
+              onPressed: () => go('/services'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class SolutionsScreen extends StatelessWidget {
+  const SolutionsScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('Solutions'),
+        const SizedBox(height: 10),
+        Text(
+          'How the ecosystem fits a real business',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'One job, followed from the first enquiry to the follow-up. This is an '
+          'illustration of the intended flow, not a live product.',
+        ),
+        const SectionHeading('An illustrative workflow'),
+        for (int i = 0; i < _workflow.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: goldOn(context).withAlpha(150)),
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: TextStyle(
+                      color: goldOn(context),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      _workflow[i],
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SectionHeading('Human oversight'),
+        const BulletList(oversightNotes),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: <Widget>[
+            PrimaryButton(
+              label: 'Discuss your business',
+              onPressed: () => go('/contact'),
+            ),
+            OutlineButton(
+              label: 'See the industries',
+              onPressed: () => go('/industries'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class IndustriesScreen extends StatelessWidget {
+  const IndustriesScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('Industries'),
+        const SizedBox(height: 10),
+        Text(
+          'Any business. Every ambition.',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'These are examples of the work the ecosystem is intended to support, '
+          'not a list of limits. If your industry is not here, say so in an '
+          'enquiry and describe the problem instead.',
+        ),
+        const SizedBox(height: 12),
+        for (final Industry industry in industries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    industry.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    industry.detail,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        PrimaryButton(
+          label: 'Describe your business',
+          onPressed: () => go('/contact'),
+        ),
+      ],
+    );
+  }
+}
+
+class PortfolioScreen extends StatelessWidget {
+  const PortfolioScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('Portfolio'),
+        const SizedBox(height: 10),
+        Text(
+          'Design concepts',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'Everything below is original design concept work, not delivered '
+          'client projects. They show the standard of craft you can expect, and '
+          'they are labelled as concepts rather than presented as a client list.',
+        ),
+        const SizedBox(height: 12),
+        for (final PortfolioConcept concept in portfolioConcepts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Panel(
+              onTap: () => go('/services/${concept.serviceSlug}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  StageBadge(concept.kind),
+                  const SizedBox(height: 10),
+                  Text(
+                    concept.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    concept.description,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+        PrimaryButton(
+          label: 'Build something like this',
+          onPressed: () => go('/contact'),
+        ),
+      ],
+    );
+  }
+}
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('About'),
+        const SizedBox(height: 10),
+        Text(
+          'A small studio, building practical software',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        for (final String paragraph in aboutParagraphs) BodyText(paragraph),
+        const SectionHeading('How the work is approached'),
+        const BulletList(oversightNotes),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: <Widget>[
+            PrimaryButton(
+              label: 'Start a conversation',
+              onPressed: () => go('/contact'),
+            ),
+            OutlineButton(
+              label: 'See the ecosystem',
+              onPressed: () => go('/ecosystem'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class FaqScreen extends StatelessWidget {
+  const FaqScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      children: <Widget>[
+        const Eyebrow('FAQ'),
+        const SizedBox(height: 10),
+        Text(
+          'Questions, answered honestly',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 18),
+        for (final Faq faq in faqs)
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 12),
+              title: Text(
+                faq.question,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              children: <Widget>[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    faq.answer,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(height: 1.55),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class ContactScreen extends StatelessWidget {
+  const ContactScreen({super.key, required this.enquire});
+
+  final EnquireCallback enquire;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      maxWidth: 820,
+      children: <Widget>[
+        const Eyebrow('Contact'),
+        const SizedBox(height: 10),
+        Text(
+          'Tell us what slows you down',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'Describe the job you are still doing twice, or the part of the day '
+          'that takes too long. A short, plain description is more useful than a '
+          'specification.',
+        ),
+        const BodyText(
+          'No time is reserved until it has been confirmed with you directly.',
+        ),
+        const SizedBox(height: 16),
+        PrimaryButton(
+          label: 'Send an enquiry',
+          onPressed: () => enquire('not-sure', 'Not sure yet'),
+        ),
+        const SectionHeading('Prefer to email us directly?'),
+        SelectableText(
+          publicEmail,
+          style: TextStyle(
+            color: goldOn(context),
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class LegalScreen extends StatelessWidget {
+  const LegalScreen.privacy({super.key}) : isPrivacy = true;
+  const LegalScreen.terms({super.key}) : isPrivacy = false;
+
+  final bool isPrivacy;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Section> sections =
+        isPrivacy ? privacySections : termsSections;
+
+    return PageBody(
+      maxWidth: 820,
+      children: <Widget>[
+        Eyebrow(isPrivacy ? 'Privacy' : 'Terms'),
+        const SizedBox(height: 10),
+        Text(
+          isPrivacy ? 'Privacy policy' : 'Terms of use',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'Draft. This page describes only what the website currently does and '
+          'must be reviewed by the business owner before publication.',
+        ),
+        for (final Section section in sections) ...<Widget>[
+          SectionHeading(section.title),
+          BodyText(section.body),
+        ],
+        const SectionHeading('Contact'),
+        SelectableText(
+          publicEmail,
+          style: TextStyle(
+            color: goldOn(context),
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class NotFoundScreen extends StatelessWidget {
+  const NotFoundScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return PageBody(
+      maxWidth: 720,
+      children: <Widget>[
+        const Eyebrow('Not found'),
+        const SizedBox(height: 10),
+        Text(
+          'That page is not here',
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        const BodyText(
+          'The address may have changed, or the link may be out of date. The '
+          'products and services pages are the best place to start again.',
+        ),
+      ],
+    );
+  }
+}

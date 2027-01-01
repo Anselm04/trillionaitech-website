@@ -1,0 +1,577 @@
+/// URL routing for the flagship website.
+///
+/// The site is one [Navigator] whose single page is rebuilt from the current
+/// path, so a deep link, a refresh and the browser back button all land on the
+/// same page. The header and footer live in [SiteShell], which wraps every
+/// screen, so they are present on every route.
+library;
+
+import 'package:flutter/material.dart';
+
+import 'content.dart';
+import 'screens.dart';
+
+/// Builds the home page, given a way to navigate.
+///
+/// The home page needs `go` so a hero tile can open the product page it names.
+/// The shell cannot supply it, because the shell is built *by* the router.
+typedef SiteHomeBuilder = Widget Function(
+    BuildContext context, ValueChanged<String> go);
+
+/// Opens the enquiry form. Same shape as the shell's callback.
+typedef SiteEnquire = Future<void> Function(String slug, String name);
+
+/// Add a leading slash and drop a trailing one, so `products/appforge`,
+/// `/products/appforge/` and `/products/appforge` are the same route.
+String _normalisePath(String path) {
+  String out = path.trim();
+  if (out.isEmpty) return '/';
+  if (!out.startsWith('/')) out = '/$out';
+  while (out.length > 1 && out.endsWith('/')) {
+    out = out.substring(0, out.length - 1);
+  }
+  return out;
+}
+
+/// Turns a browser URL into a route path, and a route path back into a URL.
+///
+/// Deep links may arrive as `/products/appforge` (path strategy) or
+/// `/#/products/appforge` (hash strategy). Both resolve to the same route.
+class PathInformationParser extends RouteInformationParser<String> {
+  const PathInformationParser();
+
+  @override
+  Future<String> parseRouteInformation(RouteInformation routeInformation) async {
+    final Uri uri = routeInformation.uri;
+    final String fragment = uri.fragment;
+    if (fragment.startsWith('/')) return _normalisePath(fragment);
+    return _normalisePath(uri.path);
+  }
+
+  @override
+  RouteInformation? restoreRouteInformation(String configuration) =>
+      RouteInformation(uri: Uri.parse(configuration));
+}
+
+/// Owns the current route and keeps the browser URL in step.
+///
+/// [RouterDelegate] requires a [Listenable], so this extends [ChangeNotifier]:
+/// [notifyListeners] is what tells the [Router] to rebuild after [go].
+class FlagshipRouterDelegate extends RouterDelegate<String>
+    with ChangeNotifier {
+  FlagshipRouterDelegate({
+    required this.navigatorKey,
+    required this.homeBuilder,
+    required this.enquire,
+    required this.onThemeToggle,
+  });
+
+  /// The Navigator this delegate drives.
+  ///
+  /// The app keeps this key so the enquiry dialog can reach the overlay, which
+  /// is why the delegate builds the Navigator rather than MaterialApp.router.
+  final GlobalKey<NavigatorState> navigatorKey;
+
+  final SiteHomeBuilder homeBuilder;
+  final SiteEnquire enquire;
+  final VoidCallback onThemeToggle;
+
+  String _path = '/';
+
+  /// The route currently shown.
+  String get currentPath => _path;
+
+  @override
+  String? get currentConfiguration => _path;
+
+  /// Navigate to [path]. A missing leading slash is added, so callers can pass
+  /// either `products/appforge` or `/products/appforge`.
+  void go(String path) {
+    final String next = _normalisePath(path);
+    if (next == _path) return;
+    _path = next;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setNewRoutePath(String configuration) async {
+    final String next = _normalisePath(configuration);
+    if (next == _path) return;
+    _path = next;
+    notifyListeners();
+  }
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+        key: navigatorKey,
+        pages: <Page<void>>[
+          MaterialPage<void>(
+            // A constant key keeps one page and updates it in place, so the
+            // shell keeps its scroll controller and the URL stays in step.
+            key: const ValueKey<String>('flagship-site'),
+            child: SiteShell(
+              current: _path,
+              go: go,
+              homeBuilder: homeBuilder,
+              enquire: enquire,
+              onThemeToggle: onThemeToggle,
+            ),
+          ),
+        ],
+        onDidRemovePage: (Page<Object?> page) {},
+      );
+
+  @override
+  Future<bool> popRoute() async {
+    final NavigatorState? navigator = navigatorKey.currentState;
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+      return true;
+    }
+    if (_path == '/') return false;
+    go('/');
+    return true;
+  }
+}
+
+/// The frame every page sits in: header, the page itself, then the footer.
+class SiteShell extends StatefulWidget {
+  const SiteShell({
+    super.key,
+    required this.current,
+    required this.go,
+    required this.homeBuilder,
+    required this.enquire,
+    required this.onThemeToggle,
+  });
+
+  final String current;
+  final ValueChanged<String> go;
+  final SiteHomeBuilder homeBuilder;
+  final SiteEnquire enquire;
+  final VoidCallback onThemeToggle;
+
+  @override
+  State<SiteShell> createState() => _SiteShellState();
+}
+
+class _SiteShellState extends State<SiteShell> {
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(SiteShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new route starts at the top, the way a real page load would.
+    if (oldWidget.current != widget.current && _scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: dark ? const Color(0xff061121) : const Color(0xfff7f4ed),
+      body: Column(
+        children: <Widget>[
+          SiteHeader(
+            current: widget.current,
+            go: widget.go,
+            onThemeToggle: widget.onThemeToggle,
+          ),
+          Expanded(
+            child: Scrollbar(
+              controller: _scroll,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                child: Column(
+                  children: <Widget>[
+                    // `/` is the home page and is not routed through
+                    // screenFor, which returns a not-found screen for it.
+                    if (widget.current == '/')
+                      widget.homeBuilder(context, widget.go)
+                    else
+                      screenFor(widget.current, widget.go, widget.enquire),
+                    SiteFooter(go: widget.go),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The site header: brand, primary navigation, appearance and language.
+class SiteHeader extends StatelessWidget {
+  const SiteHeader({
+    super.key,
+    required this.current,
+    required this.go,
+    required this.onThemeToggle,
+  });
+
+  final String current;
+  final ValueChanged<String> go;
+  final VoidCallback onThemeToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: dark ? const Color(0xff061121) : const Color(0xfff7f4ed),
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final bool wide = box.maxWidth >= 900;
+            // The full wordmark needs room. Below that the short form keeps the
+            // brand legible without pushing the controls off a phone screen.
+            final bool fullWordmark = box.maxWidth >= 620;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: box.maxWidth >= 1200 ? 32 : 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      if (wide) ...<Widget>[
+                        SiteBrand(go: go),
+                        const Spacer(),
+                        Flexible(child: _NavRow(current: current, go: go)),
+                        const SizedBox(width: 8),
+                      ] else
+                        // On a phone the brand is the only thing that can give
+                        // way, so it flexes and ellipsises while the controls
+                        // keep their 44px targets.
+                        Flexible(
+                          child: SiteBrand(
+                            go: go,
+                            wordmark: fullWordmark
+                                ? 'TRILLIONAI TECH / NEW ZEALAND'
+                                : 'TRILLIONAI TECH',
+                          ),
+                        ),
+                      SiteThemeButton(onPressed: onThemeToggle),
+                      SiteLanguageButton(),
+                      if (!wide) _MenuButton(current: current, go: go),
+                    ],
+                  ),
+                ),
+                Container(
+                  height: 1,
+                  color:
+                      dark ? const Color(0x33edbc57) : const Color(0x3372500f),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The approved gold monogram and wordmark, which returns to the home page.
+class SiteBrand extends StatelessWidget {
+  const SiteBrand({
+    super.key,
+    required this.go,
+    this.wordmark = 'TRILLIONAI TECH / NEW ZEALAND',
+  });
+
+  final ValueChanged<String> go;
+
+  /// The wordmark text. Shortened on narrow screens so the header never
+  /// overflows; the monogram still carries the brand.
+  final String wordmark;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'TrillionAI Tech, home',
+        child: InkWell(
+          onTap: () => go('/'),
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Image.asset(
+                  'assets/brand/monogram.png',
+                  width: 40,
+                  height: 38,
+                  excludeFromSemantics: true,
+                  errorBuilder: (BuildContext context, Object error,
+                          StackTrace? stack) =>
+                      const SizedBox(width: 40, height: 38),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    wordmark,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      letterSpacing: 1.6,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.current, required this.go});
+
+  final String current;
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 2,
+        runSpacing: 2,
+        children: <Widget>[
+          for (final NavItem item in navRoutes)
+            _NavButton(
+              label: item.label,
+              selected: current == item.path,
+              onPressed: () => go(item.path),
+            ),
+        ],
+      );
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          foregroundColor: selected ? scheme.primary : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            decoration: selected ? TextDecoration.underline : null,
+            decorationColor: scheme.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuButton extends StatelessWidget {
+  const _MenuButton({required this.current, required this.go});
+
+  final String current;
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Open menu',
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        padding: EdgeInsets.zero,
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          isScrollControlled: true,
+          builder: (BuildContext sheet) => SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (final NavItem item in navRoutes)
+                    ListTile(
+                      title: Text(item.label),
+                      selected: current == item.path,
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        go(item.path);
+                      },
+                    ),
+                  const Divider(),
+                  for (final NavItem item in footerRoutes)
+                    ListTile(
+                      title: Text(item.label),
+                      selected: current == item.path,
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        go(item.path);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        icon: const Icon(Icons.menu),
+      );
+}
+
+/// Switches between the light and dark appearance.
+class SiteThemeButton extends StatelessWidget {
+  const SiteThemeButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    return IconButton(
+      onPressed: onPressed,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      padding: EdgeInsets.zero,
+      tooltip:
+          dark ? 'Switch to light appearance' : 'Switch to dark appearance',
+      icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+    );
+  }
+}
+
+/// Opens the language sheet.
+class SiteLanguageButton extends StatelessWidget {
+  const SiteLanguageButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Language: English',
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        padding: EdgeInsets.zero,
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (BuildContext sheet) => const SiteLanguageSheet(),
+        ),
+        icon: const Icon(Icons.translate),
+      );
+}
+
+/// The languages the site actually publishes.
+///
+/// Only English is listed. Translating the site is real work, and offering a
+/// language that has not been translated would be a promise the site cannot
+/// keep, so this list grows only when a translation ships.
+class SiteLanguageSheet extends StatelessWidget {
+  const SiteLanguageSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('Language', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              const Text(
+                  'Only English is published so far. Other languages are added '
+                  'as each translation is finished.'),
+              const SizedBox(height: 12),
+              ListTile(
+                key: const ValueKey<String>('language-en'),
+                leading: const Icon(Icons.check),
+                title: const Text('English'),
+                subtitle: const Text('New Zealand'),
+                selected: true,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// The site footer: legal links, contact and the current year.
+class SiteFooter extends StatelessWidget {
+  const SiteFooter({super.key, required this.go});
+
+  final ValueChanged<String> go;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xff0b1c32) : const Color(0xfffff7eb),
+        border: Border(
+          top: BorderSide(
+            color: dark ? const Color(0x33edbc57) : const Color(0x3372500f),
+          ),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                  '\u00a9 ${DateTime.now().year} TrillionAI Tech. '
+                  'Built in New Zealand.'),
+              Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  for (final NavItem item in footerRoutes)
+                    TextButton(
+                      onPressed: () => go(item.path),
+                      child: Text(item.label),
+                    ),
+                  TextButton(
+                    onPressed: () => go('/contact'),
+                    child: const Text('Contact'),
+                  ),
+                ],
+              ),
+              Text(publicEmail),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
