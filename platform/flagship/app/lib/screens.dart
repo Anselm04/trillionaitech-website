@@ -8,6 +8,7 @@ import 'contact_email.dart';
 import 'industry_directory.dart';
 import 'purchase_link_stub.dart'
     if (dart.library.js_interop) 'purchase_link_web.dart';
+import 'product_plans.dart';
 import 'service_finder.dart';
 import 'i18n/locale_scope.dart';
 
@@ -865,6 +866,7 @@ class ProductsScreen extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 12),
+                          PlanSummaryLine(slug: p.slug),
                           Text(
                             copy.action('readMore', 'Read more'),
                             style: TextStyle(
@@ -929,6 +931,9 @@ class ProductScreen extends StatelessWidget {
         BulletList(copy?.capabilities ?? product.capabilities),
         SectionHeading(s.heading('useCase', 'Example use case')),
         BodyText(copy?.useCase ?? product.useCase),
+        SectionHeading(s.isSpanish ? 'Compare los planes' : 'Compare plans'),
+        PlanComparisonButton(slug: product.slug),
+        const SizedBox(height: 8),
         SectionHeading(s.heading('availability', 'Availability')),
         BodyText(
           s.isTranslated ? 'Este producto aún no está a la venta y no tiene fecha de lanzamiento. Para registrar su interés, escriba a $publicEmail.' : '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '

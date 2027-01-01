@@ -132,14 +132,14 @@ void main() {
     testWidgets('the appearance survives navigation', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1440, 900));
       await _boot(tester, const FlagshipApp());
-      // The app opens dark, so the control offers the light appearance.
-      expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.light_mode_outlined));
-      await tester.pumpAndSettle();
+      // The app opens light, so the control offers the dark appearance.
       expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.dark_mode_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
       await tester.tap(find.descendant(of: find.byType(SiteHeader), matching: find.text('About')));
       await tester.pump();
-      expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
       await tester.binding.setSurfaceSize(null);
     });
   });

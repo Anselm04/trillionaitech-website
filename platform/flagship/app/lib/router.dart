@@ -211,7 +211,8 @@ class _SiteShellState extends State<SiteShell> {
   @override
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
+    final rtl = localeOption(LocaleScope.stringsOf(context).localeCode).rtl;
+    final page = Scaffold(
       backgroundColor: dark ? const Color(0xff061121) : const Color(0xfff7f4ed),
       body: SkipToContent(
         label: LocaleScope.stringsOf(context).isSpanish
@@ -239,6 +240,10 @@ class _SiteShellState extends State<SiteShell> {
           ),
         ),
       ),
+    );
+    return Directionality(
+      textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: page,
     );
   }
 }
@@ -560,7 +565,7 @@ class _SearchButtonState extends State<_SearchButton> {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: LocaleScope.stringsOf(context).isSpanish ? 'Buscar' : 'Search',
+        tooltip: LocaleScope.stringsOf(context).a11y('search', 'Search'),
         constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         padding: EdgeInsets.zero,
         onPressed: _openSearch,
@@ -590,13 +595,14 @@ class SiteThemeButton extends StatelessWidget {
   }
 }
 
-/// Opens the language sheet.
+/// Opens the searchable picker without widening the compact mobile header.
 class SiteLanguageButton extends StatelessWidget {
   const SiteLanguageButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final SiteStrings s = LocaleScope.stringsOf(context);
+    final s = LocaleScope.stringsOf(context);
+    final locale = localeOption(s.localeCode);
     return IconButton(
       tooltip: '${s.a11y('changeLanguage', 'Language')}: ${s.languageName}',
       constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -606,71 +612,186 @@ class SiteLanguageButton extends StatelessWidget {
         showDragHandle: true,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (BuildContext sheet) => const SingleChildScrollView(
-          child: SiteLanguageSheet(),
+        builder: (BuildContext sheet) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+          child: const SiteLanguageSheet(),
         ),
       ),
-      icon: const Icon(Icons.translate),
+      icon: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: StadiumBorder(
+              side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            ),
+          ),
+          child: SizedBox(
+            width: 40,
+            height: 30,
+            child: Center(
+              child: FittedBox(
+                child: Text('${locale.flag} ${locale.code.toUpperCase()}',
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// The languages the site actually publishes.
-///
-/// The list comes from `supportedLocales`, the same registry the lookup layer
-/// and the preference layer use, so the picker cannot offer a language the site
-/// cannot render. Choosing one switches the page immediately and remembers the
-/// choice; if storage refuses, the page still switches for this visit and the
-/// sheet says so rather than pretending it was saved.
-class SiteLanguageSheet extends StatelessWidget {
+/// One scroll area keeps all controls reachable with a keyboard or large text.
+class SiteLanguageSheet extends StatefulWidget {
   const SiteLanguageSheet({super.key});
 
   @override
+  State<SiteLanguageSheet> createState() => _SiteLanguageSheetState();
+}
+
+class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
+  final _search = TextEditingController();
+  bool _selecting = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _select(LocaleController controller, String code) async {
+    if (_selecting) return;
+    _selecting = true;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final route = ModalRoute.of(context);
+    final saved = await controller.select(code);
+    if (!mounted || route?.isCurrent != true) return;
+    Navigator.of(context).maybePop();
+    if (!saved) {
+      messenger?.showSnackBar(SnackBar(
+        content: Text(controller.strings.a11y(
+            'languageNotSaved', 'Language changed for this visit only.')),
+      ));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final LocaleController controller = LocaleScope.of(context);
-    final SiteStrings s = controller.strings;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(s.a11y('changeLanguage', 'Language'),
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-                s.isTranslated
-                    ? 'Los textos que aún no se hayan traducido se mostrarán en inglés.'
-                    : 'Text without a Spanish translation appears in English.'),
-            const SizedBox(height: 12),
-            for (final LocaleOption option in supportedLocales)
-              ListTile(
-                key: ValueKey<String>('language-${option.code}'),
-                leading: Icon(option.code == controller.code
-                    ? Icons.check
-                    : Icons.translate),
-                title: Text(option.name),
-                subtitle: ExcludeSemantics(
-                  child: Text(option.code == "en" ? "New Zealand" : option.englishName),
-                ),
-                selected: option.code == controller.code,
-                onTap: () async {
-                  final ScaffoldMessengerState? messenger =
-                      ScaffoldMessenger.maybeOf(context);
-                  final NavigatorState navigator = Navigator.of(context);
-                  final bool saved = await controller.select(option.code);
-                  if (!context.mounted) return;
-                   navigator.maybePop();
-                  if (!saved) {
-                    messenger?.showSnackBar(SnackBar(
-                        content: Text(controller.strings.a11y(
-                            'languageNotSaved',
-                            'Language changed for this visit only.'))));
-                  }
+    final controller = LocaleScope.of(context);
+    final s = controller.strings;
+    final matches = supportedLocales.where((o) => o.matches(_search.text)).toList();
+    return Directionality(
+      textDirection: localeOption(s.localeCode).rtl
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.a11y('changeLanguage', 'Language'),
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('language-search'),
+                controller: _search,
+                autocorrect: false,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) {
+                  if (matches.length == 1) _select(controller, matches.single.code);
                 },
+                decoration: InputDecoration(
+                  labelText: s.a11y('findLanguage', 'Find a language'),
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                          onPressed: () => setState(_search.clear),
+                          icon: const Icon(Icons.clear),
+                        ),
+                ),
               ),
-          ],
+              const SizedBox(height: 8),
+              Text(s.a11y('languageFallback',
+                  'Some languages cover the homepage and navigation. Other content appears in English.')),
+              const SizedBox(height: 12),
+              if (matches.isEmpty)
+                Text(s.a11y('noLanguage', 'No matching language.'))
+              else
+                LayoutBuilder(builder: (context, box) {
+                  final twoColumns = box.maxWidth >= 480 &&
+                      MediaQuery.textScalerOf(context).scale(16) <= 20;
+                  final width = twoColumns ? (box.maxWidth - 12) / 2 : box.maxWidth;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      for (final option in matches)
+                        SizedBox(
+                          width: width,
+                          child: _choice(context, option, controller),
+                        ),
+                    ],
+                  );
+                }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _choice(BuildContext context, LocaleOption option, LocaleController controller) {
+    final selected = option.code == controller.code;
+    final scheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant),
+    );
+    void pick() => _select(controller, option.code);
+    return Semantics(
+      key: ValueKey<String>('language-${option.code}'),
+      button: true,
+      selected: selected,
+      label: option.name,
+      excludeSemantics: true,
+      onTap: pick,
+      child: Material(
+        color: selected ? scheme.primary.withAlpha(20) : scheme.surface,
+        shape: shape,
+        child: InkWell(
+          onTap: pick,
+          customBorder: shape,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Text(option.flag,
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(option.name,
+                          textDirection: option.rtl ? TextDirection.rtl : TextDirection.ltr,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(option.code == 'en' ? 'New Zealand' : option.englishName,
+                          textDirection: TextDirection.ltr,
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                if (selected) Icon(Icons.check, color: scheme.primary),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -691,7 +812,7 @@ class SiteFooter extends StatelessWidget {
     // closing line is translated too, so a Spanish visitor does not meet a
     // stray English sentence under the links.
     final String builtIn =
-        s.isTranslated ? 'Hecho en Nueva Zelanda.' : 'Built in New Zealand.';
+        s.a11y('origin', 'Built in New Zealand.');
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(

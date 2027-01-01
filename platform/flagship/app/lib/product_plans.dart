@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'contact_email.dart' show PublicEnquiry;
 import 'i18n/locale_scope.dart';
 
 /// Brand palette, repeated locally so this module can be used from the home
@@ -20,7 +21,7 @@ const Color _navy = Color(0xFF061121);
 const Color _navyDeep = Color(0xFF0B1C32);
 const Color _ivory = Color(0xFFFFF7EB);
 const Color _gold = Color(0xFFEDBC57);
-const Color _goldDeep = Color(0xFFB77A24);
+const Color _goldDeep = Color(0xFF795318);
 const Color _lineDark = Color(0x59EDBC57);
 const Color _lineLight = Color(0x66B77A24);
 const Color _mutedDark = Color(0xFFC3CFDE);
@@ -143,29 +144,29 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
       PlanTier(
           name: 'Starter',
           price: r'$149',
-          allowanceEn: '1M monthly token maximum · 2 campaigns',
-          allowanceEs: 'Máximo de 1M de tokens al mes · 2 campañas',
+          allowanceEn: '1M monthly token maximum · 2 campaigns · 3 agents',
+          allowanceEs: 'Máximo de 1M de tokens al mes · 2 campañas · 3 agentes',
           bestForEn: 'One business running a couple of campaigns',
           bestForEs: 'Un negocio con un par de campañas'),
       PlanTier(
           name: 'Growth',
           price: r'$399',
-          allowanceEn: '5M monthly token maximum · 10 campaigns',
-          allowanceEs: 'Máximo de 5M de tokens al mes · 10 campañas',
+          allowanceEn: '5M monthly token maximum · 10 campaigns · 8 agents',
+          allowanceEs: 'Máximo de 5M de tokens al mes · 10 campañas · 8 agentes',
           bestForEn: 'A growing team with regular campaigns',
           bestForEs: 'Un equipo en crecimiento con campañas habituales'),
       PlanTier(
           name: 'Agency',
           price: r'$999',
-          allowanceEn: '15M monthly token maximum · 25 campaigns',
-          allowanceEs: 'Máximo de 15M de tokens al mes · 25 campañas',
+          allowanceEn: '15M monthly token maximum · 25 campaigns · 14 agents',
+          allowanceEs: 'Máximo de 15M de tokens al mes · 25 campañas · 14 agentes',
           bestForEn: 'An agency managing several clients',
           bestForEs: 'Una agencia con varios clientes'),
       PlanTier(
           name: 'Enterprise',
           price: r'$2,499',
-          allowanceEn: '50M monthly token maximum · 100 campaigns',
-          allowanceEs: 'Máximo de 50M de tokens al mes · 100 campañas',
+          allowanceEn: '50M monthly token maximum · 100 campaigns · 50 agents',
+          allowanceEs: 'Máximo de 50M de tokens al mes · 100 campañas · 50 agentes',
           bestForEn: 'High-volume marketing across many brands',
           bestForEs: 'Marketing de alto volumen para muchas marcas'),
     ],
@@ -413,49 +414,41 @@ String _productName(String slug) {
   return slug;
 }
 
-/// A compact, non-interactive price summary for one product.
-///
-/// Used on the home cards and the product listing, where the surrounding
-/// surface is already tappable and a second button inside it would nest two
-/// actions. The full comparison opens from the product page.
+/// The home price tag opens its own comparison without an intermediate page.
 class PlanSummaryLine extends StatelessWidget {
-  const PlanSummaryLine({super.key, required this.slug});
-
+  const PlanSummaryLine({super.key, required this.slug, this.interactive = false});
   final String slug;
+  final bool interactive;
 
   @override
   Widget build(BuildContext context) {
-    final ProductPlans? plans = productPlans[slug];
+    final plans = productPlans[slug];
     if (plans == null) return const SizedBox.shrink();
-    final s = LocaleScope.stringsOf(context);
-    final bool spanish = s.isTranslated;
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final Color ink = dark ? _ivory : _navy;
-    final Color muted = dark ? _mutedDark : _mutedLight;
-    final String first = plans.tiers.first.price;
-    final String last = plans.tiers.last.price;
-    final String range = plans.tiers.length == 1 ? first : '$first – $last';
-    final String count =
-        spanish ? '${plans.tiers.length} planes' : '${plans.tiers.length} plans';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          '$count · $range',
-          style: TextStyle(
-            color: ink,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            height: 1.35,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          planBasisLabel(plans.basis, spanish),
-          style: TextStyle(color: muted, fontSize: 12, height: 1.35),
-        ),
-      ],
+    final es = LocaleScope.stringsOf(context).isSpanish;
+    final paid = plans.tiers.firstWhere((t) => t.price != r'$0');
+    final free = plans.tiers.first.price == r'$0';
+    final approx = plans.basis == PlanBasis.indicative;
+    final prefix = free ? (es ? 'Gratis · ' : 'Free · ') : '';
+    final label = es ? '${prefix}Desde US${paid.price}/mes' : '${prefix}From US${paid.price}/mo';
+    final detail = approx ? (es ? 'Estimado' : 'Estimate') : (es ? 'Referencia' : 'Reference');
+    final text = Text('$label · $detail', style: TextStyle(
+      color: _goldOn(context), fontSize: 13, fontWeight: FontWeight.w700, height: 1.35));
+    if (!interactive) return text;
+    return OutlinedButton(
+      key: ValueKey('price-$slug'),
+      onPressed: () => showPlanComparison(context, slug),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        side: BorderSide(color: _goldOn(context).withAlpha(125)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min, children: [
+          text,
+          Text(es ? 'Ver planes →' : 'View plans →',
+            style: TextStyle(color: _goldOn(context), fontSize: 12)),
+        ]),
     );
   }
 }
@@ -525,7 +518,7 @@ class PlanComparisonDialog extends StatelessWidget {
         side: BorderSide(color: dark ? _lineDark : _lineLight),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: 1100),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -588,15 +581,19 @@ class PlanComparisonDialog extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    for (final PlanTier tier in plans.tiers)
-                      _TierCard(
-                        tier: tier,
-                        spanish: spanish,
-                        gold: gold,
-                        ink: ink,
-                        muted: muted,
-                        dark: dark,
-                      ),
+                    LayoutBuilder(builder: (context, box) {
+                      final scale = MediaQuery.textScalerOf(context).scale(16);
+                      final cols = scale > 20 || box.maxWidth < 580 ? 1
+                          : box.maxWidth < 900 ? 2 : 3;
+                      return Wrap(spacing: 12, runSpacing: 6, children: [
+                        for (final tier in plans.tiers)
+                          SizedBox(width: (box.maxWidth - 12 * (cols - 1)) / cols,
+                            child: _TierCard(
+                              slug: slug, tier: tier, spanish: spanish, gold: gold,
+                              ink: ink, muted: muted, dark: dark,
+                            )),
+                      ]);
+                    }),
                     if (plans.note(spanish).isNotEmpty) ...<Widget>[
                       const SizedBox(height: 4),
                       Text(
@@ -654,6 +651,7 @@ class PlanComparisonDialog extends StatelessWidget {
 /// One tier, as its own card: price, unit limit and who it is for.
 class _TierCard extends StatelessWidget {
   const _TierCard({
+    required this.slug,
     required this.tier,
     required this.spanish,
     required this.gold,
@@ -662,6 +660,7 @@ class _TierCard extends StatelessWidget {
     required this.dark,
   });
 
+  final String slug;
   final PlanTier tier;
   final bool spanish;
   final Color gold;
@@ -671,6 +670,8 @@ class _TierCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final product = products.firstWhere((product) => product.slug == slug);
+    final capabilities = LocaleScope.stringsOf(context).product(slug)?.capabilities ?? product.capabilities;
     final Widget name = Text(
       tier.name,
       style: TextStyle(
@@ -703,7 +704,7 @@ class _TierCard extends StatelessWidget {
         children: <Widget>[
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              if (constraints.maxWidth >= 380) {
+              if (constraints.maxWidth >= 380 && MediaQuery.textScalerOf(context).scale(16) <= 20) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -732,6 +733,42 @@ class _TierCard extends StatelessWidget {
           Text(
             tier.bestFor(spanish),
             style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          Text(spanish ? 'Funciones previstas' : 'Planned features',
+              style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13)),
+          for (final feature in capabilities)
+            Padding(padding: const EdgeInsets.only(top: 5), child: Text('• $feature',
+              style: TextStyle(color: muted, fontSize: 13, height: 1.35))),
+          const SizedBox(height: 10),
+          Text(spanish ? 'Sin recargas automáticas. Los extras requieren aprobación.'
+              : 'No automatic top-ups. Extras require approval.',
+              style: TextStyle(color: muted, fontSize: 12.5)),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: ValueKey('choose-$slug-${tier.name}'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: gold),
+            onPressed: () => showDialog<void>(context: context, builder: (context) =>
+              AlertDialog(
+                scrollable: true,
+                title: Text('${product.name} · ${tier.name}'),
+                content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${tier.price} · ${planBasisLabel(productPlans[slug]!.basis, spanish)}'),
+                    const SizedBox(height: 8),
+                    Text(tier.allowance(spanish)),
+                    const SizedBox(height: 12),
+                    Text(spanish ? 'Los pagos aún no están abiertos. Puede consultar este plan por correo. No se ha hecho ningún cargo.'
+                        : 'Payments are not open yet. You can ask us about this plan by email. No charge has been made.'),
+                  ]),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(context), child: Text(spanish ? 'Volver' : 'Back')),
+                  FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) =>
+                      PublicEnquiry(topic: '${product.name} · ${tier.name}')),
+                    child: Text(spanish ? 'Consultar este plan' : 'Ask about this plan')),
+                ],
+              )),
+            child: Text(spanish ? 'Elegir plan' : 'Choose plan'),
           ),
         ],
       ),

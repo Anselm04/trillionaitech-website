@@ -10,13 +10,11 @@ Widget _host(Widget child, {LocaleController? controller, double textScale = 1.0
   return LocaleScope(
     controller: controller ?? LocaleController(),
     child: MaterialApp(
-      home: Builder(
-        builder: (BuildContext context) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: Scaffold(body: SingleChildScrollView(child: child)),
-        ),
+      builder: (context, navigator) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: navigator!,
       ),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
     ),
   );
 }
@@ -89,12 +87,26 @@ void main() {
     )));
     await tester.pumpAndSettle();
 
-    expect(find.text(r'5 plans · $0 – From $2,499'), findsOneWidget);
-    expect(find.text('Reference pricing · USD per month'), findsOneWidget);
+    expect(find.text(r'Free · From US$79/mo · Reference'), findsOneWidget);
+    expect(find.text('View plans →'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('view-appforge')), findsOneWidget);
     expect(find.textContaining('Buy'), findsNothing);
     expect(find.textContaining('Subscribe'), findsNothing);
     expect(find.textContaining('Checkout'), findsNothing);
+    final tag = find.byKey(const ValueKey('price-appforge'));
+    await tester.ensureVisible(tag);
+    await tester.pumpAndSettle();
+    await tester.tap(tag);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlanComparisonDialog), findsOneWidget);
+    expect(find.text('Choose plan'), findsNWidgets(5));
+    final choose = find.byKey(const ValueKey('choose-appforge-Starter'));
+    await tester.ensureVisible(choose);
+    await tester.pumpAndSettle();
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+    expect(find.text('AppForge · Starter'), findsOneWidget);
+    expect(find.textContaining('No charge has been made'), findsOneWidget);
   });
 
   testWidgets('product detail opens the full comparison with every tier',

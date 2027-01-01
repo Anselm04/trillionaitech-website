@@ -27,13 +27,13 @@ enum Appearance {
 
 /// Holds the visitor's appearance and remembers it between visits.
 ///
-/// Dark is the default because the site's identity is the midnight navy canvas.
-/// Light is used only when the visitor has asked for it, and the choice is
-/// remembered only when storage actually accepted it.
+/// Light is the default: the site opens on its warm ivory daylight design
+/// whatever the device is set to, and dark is kept for visitors who ask for
+/// it. The choice is remembered only when storage actually accepted it.
 class AppearanceController extends ChangeNotifier {
   AppearanceController({
     AppearanceStore? store,
-    Appearance fallback = Appearance.dark,
+    Appearance fallback = Appearance.light,
   })  : _store = store ?? platformAppearanceStore,
         _fallback = fallback,
         _value = fallback;
@@ -49,8 +49,8 @@ class AppearanceController extends ChangeNotifier {
 
   /// Read the remembered choice.
   ///
-  /// A missing, unreadable or unrecognised value falls back to dark rather than
-  /// throwing, so a corrupted entry cannot stop the site rendering.
+  /// A missing, unreadable or unrecognised value falls back to light rather
+  /// than throwing, so a corrupted entry cannot stop the site rendering.
   Appearance load() {
     final Appearance next = Appearance.parse(_read()) ?? _fallback;
     if (next != _value) {

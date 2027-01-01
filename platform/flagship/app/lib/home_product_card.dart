@@ -157,7 +157,7 @@ class HomeProductCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      PlanSummaryLine(slug: slug),
+                      PlanSummaryLine(slug: slug, interactive: true),
                       const SizedBox(height: 14),
                       Wrap(
                         spacing: 10,

@@ -96,7 +96,7 @@ test("the Flutter bootstrap, base placeholder and brand are intact", () => {
   assert.match(html, /<base href="\$FLUTTER_BASE_HREF">/);
   assert.match(html, /<script src="flutter_bootstrap\.js" async><\/script>/);
   assert.match(html, /<title>TrillionAI Tech — New Zealand<\/title>/);
-  assert.match(html, /background:#061121/);
+  assert.match(html, /background:#fbf6ec/);
   assert.match(html, /#edbc57/);
 });
 

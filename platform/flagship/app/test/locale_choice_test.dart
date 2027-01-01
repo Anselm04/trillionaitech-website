@@ -18,16 +18,16 @@ import 'package:trillionai_flagship/i18n/locales.dart';
 
 void main() {
   group('the registry of published languages', () {
-    test('English and Spanish are the languages this build renders', () {
+    test('English and Spanish remain available', () {
       expect(isSupportedLocale('en'), isTrue);
       expect(isSupportedLocale('es'), isTrue);
     });
 
     test('a language with no translation is not offered', () {
       // The site must not list a language it cannot actually render.
-      expect(isSupportedLocale('de'), isFalse);
-      expect(isSupportedLocale('ja'), isFalse);
-      expect(isSupportedLocale('mi'), isFalse);
+      expect(isSupportedLocale('zz'), isFalse);
+      expect(isSupportedLocale('invalid'), isFalse);
+      expect(isSupportedLocale('xx'), isFalse);
       expect(isSupportedLocale(''), isFalse);
     });
 
@@ -77,7 +77,7 @@ void main() {
       expect(LocalePreference.normalise(''), 'en');
       expect(LocalePreference.normalise('   '), 'en');
       expect(LocalePreference.normalise('klingon'), 'en');
-      expect(LocalePreference.normalise('de'), 'en');
+      expect(LocalePreference.normalise('zz'), 'en');
     });
 
     test('falls back to English for a corrupt stored value', () {

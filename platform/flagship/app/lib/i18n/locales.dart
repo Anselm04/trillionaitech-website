@@ -1,60 +1,78 @@
-// The single registry of languages this build can actually render.
-//
-// One list, imported by the lookup layer, the picker and the tests. If a
-// language is not here it is not offered, because offering a language that
-// resolves to English tells the visitor their language is supported when it is
-// not. Adding a language is a deliberate act: translate first, then add it here.
-
-/// English (New Zealand) is the source language and the fallback.
+/// English (New Zealand) is the source language and fallback.
 const String defaultLocaleCode = 'en';
 
-/// One selectable language.
+/// A flag is a visual hint. Always identify a language by name as well.
 class LocaleOption {
   const LocaleOption({
     required this.code,
     required this.name,
     required this.englishName,
+    required this.flag,
+    this.rtl = false,
   });
 
-  /// BCP 47 language tag, as stored and compared.
   final String code;
-
-  /// The language's own name, which is what a picker should show.
   final String name;
-
-  /// The English name, so search and screen readers can match "Spanish".
   final String englishName;
+  final String flag;
+  final bool rtl;
+
+  bool matches(String query) {
+    final needle = _fold(query.trim());
+    return needle.isEmpty ||
+        _fold(name).contains(needle) ||
+        _fold(englishName).contains(needle) ||
+        code == needle;
+  }
+
+  static String _fold(String value) {
+    const groups = {
+      'a': 'āáàâäã',
+      'e': 'ēéèêë',
+      'i': 'īíìîï',
+      'o': 'ōóòôöõ',
+      'u': 'ūúùûü',
+      'n': 'ñ',
+      'c': 'ç',
+    };
+    var result = value.toLowerCase();
+    for (final group in groups.entries) {
+      for (final character in group.value.split('')) {
+        result = result.replaceAll(character, group.key);
+      }
+    }
+    return result;
+  }
 }
 
-/// Every language with complete interface copy.
-///
-/// Two entries today. This is not a limitation to apologise for — it is the
-/// honest count of what has been translated and reviewed.
+/// English and Spanish include detailed pages. Other entries have translated
+/// navigation, landing copy and availability labels with explicit fallback.
 const List<LocaleOption> supportedLocales = <LocaleOption>[
-  LocaleOption(code: 'en', name: 'English', englishName: 'English'),
-  LocaleOption(code: 'es', name: 'Español', englishName: 'Spanish'),
+  LocaleOption(code: 'en', name: 'English', englishName: 'English', flag: '🇳🇿'),
+  LocaleOption(code: 'es', name: 'Español', englishName: 'Spanish', flag: '🇪🇸'),
+  LocaleOption(code: 'mi', name: 'Te reo Māori', englishName: 'Māori', flag: '🇳🇿'),
+  LocaleOption(code: 'ar', name: 'العربية', englishName: 'Arabic', flag: '🇸🇦', rtl: true),
+  LocaleOption(code: 'zh', name: '简体中文', englishName: 'Chinese (Simplified)', flag: '🇨🇳'),
+  LocaleOption(code: 'fr', name: 'Français', englishName: 'French', flag: '🇫🇷'),
+  LocaleOption(code: 'de', name: 'Deutsch', englishName: 'German', flag: '🇩🇪'),
+  LocaleOption(code: 'hi', name: 'हिन्दी', englishName: 'Hindi', flag: '🇮🇳'),
+  LocaleOption(code: 'it', name: 'Italiano', englishName: 'Italian', flag: '🇮🇹'),
+  LocaleOption(code: 'ja', name: '日本語', englishName: 'Japanese', flag: '🇯🇵'),
+  LocaleOption(code: 'ko', name: '한국어', englishName: 'Korean', flag: '🇰🇷'),
+  LocaleOption(code: 'pt', name: 'Português', englishName: 'Portuguese', flag: '🇧🇷'),
 ];
 
-/// The codes, in display order.
 List<String> get supportedLocaleCodes =>
     supportedLocales.map((locale) => locale.code).toList(growable: false);
 
-/// True when this build can render the language.
 bool isSupportedLocale(String code) =>
     supportedLocales.any((locale) => locale.code == code);
 
-/// The language's own name, or English when the code is unknown.
-String localeDisplayName(String code) {
-  for (final locale in supportedLocales) {
-    if (locale.code == code) return locale.name;
-  }
-  return 'English';
-}
+LocaleOption localeOption(String code) => supportedLocales.firstWhere(
+      (locale) => locale.code == code,
+      orElse: () => supportedLocales.first,
+    );
 
-/// The English name, for search and assistive technology.
-String localeEnglishName(String code) {
-  for (final locale in supportedLocales) {
-    if (locale.code == code) return locale.englishName;
-  }
-  return 'English';
-}
+String localeDisplayName(String code) => localeOption(code).name;
+
+String localeEnglishName(String code) => localeOption(code).englishName;
