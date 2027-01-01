@@ -1,20 +1,48 @@
-/**
- * TrillionAI Tech — Cloudflare flagship serving adapter.
- *
- * Wraps the existing live Worker handler (passed in unchanged) and answers
- * only the selected apex routes of the flagship release. Everything else —
- * www, /index.html, the shop, protected courses, downloads, callbacks,
- * policies, sitemap and unlisted paths — is handed to the existing handler
- * with the exact Request, env and ctx it would have received.
- *
- * The route decision is the one in ../browser/domain-plan.mjs planRoutes().
- * The manifest, the catalogue rows and the enquiry subjects are injected by
- * the assembly step (assemble.mjs); nothing here reads the filesystem, the
- * network or a secret. When a binding is absent the route fails closed with
- * JSON 503 rather than falling through to the shop's /index.html.
- */
-
+// Public release boundary. Only receipt, customer and policy requests may
+// reach the existing private guard. An unknown path must never fall through
+// to its static origin. Local domain rehearsals keep their own old fixtures.
 import { domain, planRoutes } from '../browser/domain-plan.mjs';
+
+const CUSTOMER_FILES = new Set([
+  '/api/stripe-webhook', '/privacy.html', '/terms.html', '/refunds.html',
+  '/affiliate-disclosure.html', '/disclosure.html', '/styles.css',
+  '/assets/mark.svg', '/assets/favicon.svg', '/assets/logo.svg',
+]);
+const CUSTOMER_PREFIXES = ['/downloads/r/', '/courses/', '/assets/course-starter/', '/.well-known/'];
+const RETIRED = /^\/(?:shop|store|index(?:\.html)?|learn|free|ai-business-starter-kit\.html|404\.html|assets\/hero-trillionai\.svg|app\.js|boot\.js|domain-plan\.mjs)(?:\/|$)/i;
+const ENTRY = '<script type="module" src="/storefront-entry.mjs"></script>';
+const FALLBACK = `<div id="startup" class="preview" role="status">
+  <h1>TrillionAI Tech</h1>
+  <p>Any business. Every ambition. One intelligent ecosystem.</p>
+  <p>Loading the website…</p>
+  <p id="slow" hidden>Taking longer than expected? <a href="/" style="color:inherit">Try again</a>
+  or <a href="mailto:hello@trillionaitech.com" style="color:inherit">email our team</a>.</p>
+</div>
+<script>
+  const startup = document.getElementById('startup');
+  const slow = setTimeout(() => document.getElementById('slow').hidden = false, 12000);
+  window.addEventListener('flutter-first-frame', () => {
+    clearTimeout(slow);
+    startup.remove();
+  }, { once: true });
+</script>
+<script src="flutter_bootstrap.js" async></script>`;
+const META = 'Explore TrillionAI Tech’s nine software products and custom development services in New Zealand. Compare plans and discuss your project with our team.';
+
+function publicShell(source) {
+  if (source.split(ENTRY).length !== 2) throw new Error('invalid bootstrap');
+  return source.replace(ENTRY, FALLBACK)
+    .replace('content="noindex,nofollow"', 'content="index,follow"')
+    .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g, '$1' + META + '"')
+    .replace('TrillionAI Tech — preview build', 'TrillionAI Tech — New Zealand');
+}
+
+const RESOURCES = new Map([
+  ['/robots.txt', ['text/plain', 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /downloads/\nDisallow: /courses/\nSitemap: https://' + domain + '/sitemap.xml\n']],
+  ['/sitemap.xml', ['application/xml', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://' + domain + '/</loc></url></urlset>']],
+  // Older cached documents still request this module. Never navigate away.
+  ['/storefront-entry.mjs', ['text/javascript', "const s=document.createElement('script');s.src='/flutter_bootstrap.js';s.async=true;document.head.appendChild(s);"]],
+]);
 
 const ASSET_ORIGIN = 'https://assets.invalid';
 const HOMEPAGE_ASSET = '/flagship-home.html';
@@ -207,18 +235,25 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
   function decide(request) {
     const url = new URL(request.url);
     const host = request.headers.get('host') ?? url.host;
-    if (host !== domain) return { kind: 'legacy' };
+    if (host !== domain && host !== 'www.' + domain) return { kind: 'notFound' };
 
     const path = url.pathname;
     const method = request.method;
+    if (RETIRED.test(path)) return { kind: 'gone' };
+    if (CUSTOMER_FILES.has(path) || CUSTOMER_PREFIXES.some(prefix => path.startsWith(prefix))) {
+      return { kind: 'legacy' };
+    }
+    if (RESOURCES.has(path) && (method === 'GET' || method === 'HEAD')) {
+      return { kind: 'resource', path };
+    }
     const trimmed = path.replace(/\/$/, '');
 
     if ((method === 'GET' || method === 'HEAD') && publicPages.has(trimmed)) {
       return { kind: 'redirect', path: trimmed, query: url.search.replaceAll('#', '%23') };
     }
 
-    const decision = owner({ host, method, target: path, candidate: true });
-    if (decision === 'existing') return { kind: 'legacy' };
+    const decision = owner({ host: domain, method, target: path, candidate: true });
+    if (decision === 'existing') return { kind: 'notFound' };
     if (decision === 'reject') return { kind: 'notFound' };
 
     if (path === '/api/v1/catalogue') return { kind: 'catalogue' };
@@ -252,14 +287,17 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
     const headers = {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
-      'x-robots-tag': 'noindex, nofollow',
+      'x-robots-tag': 'index, follow',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'x-frame-options': 'SAMEORIGIN',
+      'permissions-policy': 'camera=(), microphone=(), geolocation=()',
       'x-content-type-options': 'nosniff',
     };
     if (request.method === 'HEAD') {
       await upstream.body?.cancel();
       return new Response(null, { status: 200, headers });
     }
-    return new Response(upstream.body, { status: 200, headers });
+    return new Response(publicShell(await upstream.text()), { status: 200, headers });
   }
 
   async function serveFile(request, env, path) {
@@ -337,7 +375,18 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
 
   async function handle(route, request, env) {
     switch (route.kind) {
+      case 'resource': {
+        const [type, body] = RESOURCES.get(route.path);
+        return new Response(request.method === 'HEAD' ? null : body, {
+          headers: { 'cache-control': 'no-cache', 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff' },
+        });
+      }
+      case 'gone':
+        return new Response(request.method === 'HEAD' ? null : 'Gone', {
+          status: 410, headers: { ...NO_STORE, 'content-type': 'text/plain; charset=utf-8' },
+        });
       case 'notFound':
+        if (request.method === 'HEAD') return new Response(null, { status: 404, headers: NO_STORE });
         return json(404, { error: 'not_found' });
       case 'redirect':
         return new Response(null, {

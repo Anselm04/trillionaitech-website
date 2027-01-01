@@ -84,7 +84,7 @@ function fakeAssets(files) {
 }
 
 const ASSET_FILES = {
-  '/flagship-home.html': '<!doctype html><title>TrillionAI Tech</title>',
+  '/flagship-home.html': '<!doctype html><title>TrillionAI Tech</title><script type="module" src="/storefront-entry.mjs"></script>',
   '/main.dart.js': 'console.log("flutter");',
   '/flutter_bootstrap.js': '/* bootstrap */',
   '/version.json': '{"version":"1.0.0"}',
@@ -113,14 +113,14 @@ function build(overrides = {}) {
 
 const request = (url, init) => new Request(url, init);
 
-test('serves the apex homepage from the assets binding and keeps noindex', async () => {
+test('serves the apex homepage from the assets binding with indexable metadata and recovery', async () => {
   const { handler, legacy, assets, env } = build();
   const response = await handler.fetch(request('https://trillionaitech.com/'), env, {});
   assert.equal(response.status, 200);
-  assert.equal(await response.text(), ASSET_FILES['/flagship-home.html']);
+  const shell = await response.text(); assert.match(shell, /flutter-first-frame/); assert.match(shell, /flutter_bootstrap/); assert.doesNotMatch(shell, /storefront-entry/);
   assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.deepEqual(assets.requested, [{ path: '/flagship-home.html', method: 'GET' }]);
   assert.equal(legacy.calls.length, 0);
@@ -130,10 +130,10 @@ test('serves the apex homepage from the assets binding and keeps noindex', async
   assert.equal(await head.text(), '');
 });
 
-test('serves only the allowlisted files and the two browser modules', async () => {
+test('serves allowlisted files and blocks unknown file paths', async () => {
   const { handler, legacy, env } = build();
   for (const path of ['/main.dart.js', '/flutter_bootstrap.js', '/version.json',
-    '/assets/assets/brand/hero.jpg', '/domain-plan.mjs', '/storefront-entry.mjs']) {
+    '/assets/assets/brand/hero.jpg']) {
     const response = await handler.fetch(request('https://trillionaitech.com' + path), env, {});
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('cache-control'), 'private, no-cache', path);
@@ -142,32 +142,48 @@ test('serves only the allowlisted files and the two browser modules', async () =
   }
   assert.equal(legacy.calls.length, 0);
 
-  for (const path of ['/flagship-home.html', '/assets/other.png', '/index.html', '/main.dart.js.map']) {
+  for (const path of ['/flagship-home.html', '/assets/other.png', '/main.dart.js.map', '/anything']) {
     const response = await handler.fetch(request('https://trillionaitech.com' + path), env, {});
-    assert.equal(response.status, 200, path);
-    assert.equal(response.headers.get('x-legacy'), 'yes', path);
+    assert.equal(response.status, 404, path);
   }
-  assert.equal(legacy.calls.length, 4);
+  assert.equal(legacy.calls.length, 0);
 });
 
-test('hands www, the shop and protected paths to the legacy handler untouched', async () => {
+test('both public hosts permanently retire sales pages and the bookmark redirect', async () => {
+  const { handler, legacy, env } = build();
+  for (const host of [DOMAIN, 'www.' + DOMAIN]) {
+    const get = (path, method = 'GET') => handler.fetch(request('https://' + host + path, { method }), env, {});
+    for (const path of ['/index.html', '/INDEX', '/shop', '/store/', '/SHOP/offer', '/learn/article.html',
+      '/free/ai-business-clarity-check.html', '/ai-business-starter-kit.html', '/app.js', '/boot.js', '/domain-plan.mjs']) {
+      for (const method of ['GET', 'HEAD', 'POST']) {
+        const response = await get(path + '?ref=old', method);
+        assert.equal(response.status, 410, path);
+        assert.equal(response.headers.get('location'), null);
+        assert.equal(await response.text(), method === 'HEAD' ? '' : 'Gone');
+      }
+    }
+    for (const path of ['/', '/storefront-entry.mjs', '/sitemap.xml', '/robots.txt']) {
+      const response = await get(path);
+      assert.equal(response.status, 200, path);
+      const body = await response.text();
+      assert.doesNotMatch(body, /index\.html|#shop|location\.replace|previousBookmark|\/learn\//);
+      if (path === '/' || path.endsWith('.mjs')) assert.match(body, /flutter_bootstrap\.js/);
+    }
+  }
+  assert.equal(legacy.calls.length, 0);
+});
+
+test('passes only the receipt, policy and verification requests untouched', async () => {
   const { handler, legacy, env } = build();
   const ctx = { waitUntil() {} };
   const cases = [
-    ['https://www.trillionaitech.com/', 'GET'],
-    ['https://www.trillionaitech.com/products/appforge', 'GET'],
-    ['https://trillionaitech.com/index.html', 'GET'],
+    ['https://www.trillionaitech.com/downloads/r/example', 'GET'],
     ['https://trillionaitech.com/api/stripe-webhook', 'POST'],
     ['https://trillionaitech.com/courses/starter-course.js', 'GET'],
     ['https://trillionaitech.com/downloads/r/token', 'GET'],
-    ['https://trillionaitech.com/learn', 'GET'],
-    ['https://trillionaitech.com/sitemap.xml', 'GET'],
-    ['https://trillionaitech.com/robots.txt', 'GET'],
     ['https://trillionaitech.com/privacy.html', 'GET'],
     ['https://trillionaitech.com/refunds.html', 'GET'],
     ['https://trillionaitech.com/.well-known/security.txt', 'GET'],
-    ['https://trillionaitech.com/some-unlisted-page', 'GET'],
-    ['https://trillionaitech.com/', 'POST'],
   ];
   for (const [url, method] of cases) {
     const incoming = request(url, method === 'POST' ? { method, body: 'x' } : undefined);
@@ -201,11 +217,11 @@ test('redirects published pages to the hash route and keeps the query', async ()
   assert.equal(head.status, 302);
 
   const post = await handler.fetch(request('https://trillionaitech.com/about', { method: 'POST', body: 'x' }), env, {});
-  assert.equal(post.headers.get('x-legacy'), 'yes');
+  assert.equal(post.status, 404);
 
   const www = await handler.fetch(request('https://www.trillionaitech.com/about'), env, {});
-  assert.equal(www.headers.get('x-legacy'), 'yes');
-  assert.equal(legacy.calls.length, 2);
+  assert.equal(www.headers.get('location'), '/#/about');
+  assert.equal(legacy.calls.length, 0);
 });
 
 test('rejects unknown API paths instead of forwarding them', async () => {
@@ -455,7 +471,10 @@ test('assembles a Worker module from the real consultant source', async () => {
 
     const home = await worker.default.fetch(request('https://trillionaitech.com/'), env, {});
     assert.equal(home.status, 200);
-    assert.equal(await home.text(), ASSET_FILES['/flagship-home.html']);
+    const shell = await home.text();
+    assert.match(shell, /flutter_bootstrap\.js/);
+    assert.match(shell, /flutter-first-frame/);
+    assert.doesNotMatch(shell, /storefront-entry|#shop/);
 
     const listing = await worker.default.fetch(request('https://trillionaitech.com/api/v1/catalogue'), env, {});
     const body = await listing.json();
