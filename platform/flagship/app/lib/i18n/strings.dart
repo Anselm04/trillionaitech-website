@@ -14,6 +14,7 @@
 
 import '../topic_content.dart';
 import 'es_content.dart';
+import 'detail_translations.dart';
 import 'es_strings.dart';
 import 'landing_translations.dart';
 import 'locales.dart';
@@ -52,7 +53,7 @@ class SiteStrings {
 
   /// A missing key or language always preserves the caller's English text.
   String _local(String key, String fallback) {
-    final value = landingTranslations[localeCode]?[key];
+    final value = detailTranslations[localeCode]?[key] ?? landingTranslations[localeCode]?[key];
     return value == null || value.trim().isEmpty ? fallback : value;
   }
 
@@ -73,7 +74,8 @@ class SiteStrings {
   String pageIntro(String key, String english) => _pick(
       topicIntrosEs, '/$key', _pick(esPageIntros, key, english));
 
-  String heading(String key, String english) => _pick(esHeadings, key, english);
+  String heading(String key, String english) =>
+      _local('heading.$key', _pick(esHeadings, key, english));
 
   String action(String key, String english) =>
       _local('action.$key', _pick(esActions, key, english));
@@ -81,7 +83,8 @@ class SiteStrings {
   String status(String key, String english) =>
       _local('status.$key', _pick(esStatus, key, english));
 
-  String enquiry(String key, String english) => _pick(esEnquiry, key, english);
+  String enquiry(String key, String english) =>
+      _local('enquiry.$key', _pick(esEnquiry, key, english));
 
   /// Accessibility labels. Screen-reader text is content, so it is translated
   /// through the same path as everything else.
