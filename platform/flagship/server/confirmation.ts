@@ -98,7 +98,7 @@ export function prepareTestInbox(root:string):void {
   provision(root).close();
 }
 
-function publish(root:string, key:string, content:string) {
+function publish(root:string, key:string, content:string, alreadyPublished=false) {
   const dest = join(root, 'new', key);
   // Scan new before cur so a reader moving the message can only cause
   // a safe retry. A missing journal requires a unique, byte-exact match.
@@ -113,6 +113,9 @@ function publish(root:string, key:string, content:string) {
       throw Error('unconfirmed');
     return;
   }
+  // A reader can remove journalled mail. Verify any retained copy above,
+  // including interrupted staging links, but never recreate a consumed one.
+  if (alreadyPublished) return;
   const tmp = join(root, 'tmp', key + '.' + randomUUID());
   const fd = openSync(tmp, 'wx', 0o600);
   try {
@@ -137,26 +140,40 @@ export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:
     // Commit the destination and render time before either file is visible.
     // A crash can roll back the delivery marker but never this first claim.
     db.exec('CREATE TABLE IF NOT EXISTS prepared (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL, stamp TEXT NOT NULL) STRICT');
+    db.exec('CREATE TABLE IF NOT EXISTS customer_published (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL, stamp TEXT NOT NULL) STRICT');
     db.prepare(`INSERT OR IGNORE INTO prepared SELECT ?, ?, ?
       WHERE NOT EXISTS (SELECT 1 FROM delivered WHERE receipt=?)`)
       .run(receipt, binding, createdAt ?? new Date().toISOString(), receipt);
 
-    db.exec('BEGIN IMMEDIATE');
-    const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
-    const intent = db.prepare('SELECT binding, stamp FROM prepared WHERE receipt = ?').get(receipt);
-    if ((prior && prior.binding !== binding) || (intent && (intent.binding !== binding ||
-        (createdAt !== undefined && intent.stamp !== createdAt)))) throw Error('conflict');
-    if (!prior) {
+    // An inbox reader may consume the customer message while the team inbox
+    // is unavailable. Commit its own marker first and check both markers
+    // under the lock each time, since another publisher may finish the pair.
+    for (const to of [customer, team]) {
+      db.exec('BEGIN IMMEDIATE');
+      const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
+      const intent = db.prepare('SELECT binding, stamp FROM prepared WHERE receipt = ?').get(receipt);
+      if ((prior && prior.binding !== binding) || (intent && (intent.binding !== binding ||
+          (createdAt !== undefined && intent.stamp !== createdAt)))) throw Error('conflict');
+      if (prior) {
+        db.exec('COMMIT');
+        return;
+      }
       if (!intent) throw Error('unconfirmed');
       const stamp = String(intent.stamp);
-      const event = calendarEvent(slot, stamp);
-      for (const to of [customer, team]) {
-        const key = digest([receipt, to]).slice(0, 40);
-        publish(root, key, message(to, key, slot, stamp, to === team ? undefined : event));
+      const first = db.prepare('SELECT binding, stamp FROM customer_published WHERE receipt = ?').get(receipt);
+      if (first && (first.binding !== binding || first.stamp !== stamp)) throw Error('conflict');
+      const key = digest([receipt, to]).slice(0, 40);
+      if (to === team) {
+        if (!first) throw Error('unconfirmed');
+        publish(root, key, message(to, key, slot, stamp));
+        db.prepare('INSERT INTO delivered VALUES (?, ?)').run(receipt, binding);
+        db.prepare('DELETE FROM customer_published WHERE receipt = ?').run(receipt);
+      } else {
+        publish(root, key, message(to, key, slot, stamp, calendarEvent(slot, stamp)), !!first);
+        if (!first) db.prepare('INSERT INTO customer_published VALUES (?, ?, ?)').run(receipt, binding, stamp);
       }
-      db.prepare('INSERT INTO delivered VALUES (?, ?)').run(receipt, binding);
+      db.exec('COMMIT');
     }
-    db.exec('COMMIT');
   } finally { db.close(); }
 }
 

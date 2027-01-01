@@ -146,3 +146,56 @@ test('a partial publication binds the original recipient, slot and timestamp bef
     assert.match(readFileSync(join(dir,file),'utf8'),/Date: Sun, 20 Dec 2026 10:15:00 \+0000/);
   }
 });
+
+test('recovering a failed team alert never reissues a consumed customer message',t=>{
+  const {calendar,path,db,inbox}=setup(t);
+  mkdirSync(inbox,{mode:0o700});
+  prepareTestInbox(inbox);
+  const request=visitor(), booking=calendar.book(request,inbox);
+  const key=(to:string)=>createHash('sha256').update(JSON.stringify([booking.receipt,to])).digest('hex').slice(0,40);
+  const dir=join(inbox,'new'), team=join(dir,key('team@example.invalid'));
+  writeFileSync(team,'partial',{mode:0o600});
+  assert.deepEqual(recoverConfirmations(calendar,inbox),{saved:0,failed:1});
+  const customer=join(dir,key(request.email));
+  assert.match(readFileSync(customer,'utf8'),/To: qa@example\.invalid\r\n/);
+  unlinkSync(customer); // A Maildir reader consumed it during the team outage.
+  unlinkSync(team);
+  db.exec('UPDATE consultation_mail SET due=0');
+  const reader=new ConsultationCalendar(path);
+  try {
+    assert.deepEqual(recoverConfirmations(reader,inbox),{saved:1,failed:0});
+    assert.deepEqual(recoverConfirmations(reader,inbox),{saved:0,failed:0});
+    assert.deepEqual(readdirSync(dir),[key('team@example.invalid')]);
+    assert.match(readFileSync(team,'utf8'),/To: team@example\.invalid\r\n/);
+    assert.equal(reader.confirmation(booking.receipt,inbox)?.saved,1);
+  } finally {reader.close();}
+});
+
+test('a journal conflict after reservation preserves the same retryable booking',async t=>{
+  const {calendar,inbox}=setup(t);
+  mkdirSync(inbox,{mode:0o700});
+  const request=visitor(), booking=calendar.book(request,inbox);
+  const stamp=calendar.confirmation(booking.receipt,inbox)!.consent_at;
+  deliverTestConfirmation(inbox,booking,request.email,stamp);
+  const journal=new DatabaseSync(join(inbox,'.test-delivery.sqlite'));
+  t.after(()=>journal.close());
+  journal.exec("UPDATE prepared SET stamp='2025-01-01T00:00:00.000Z'");
+  const api=website(undefined,undefined,undefined,calendar,inbox);
+  api.listen(0,'127.0.0.1');
+  await once(api,'listening');
+  t.after(()=>{api.close();api.closeAllConnections();});
+  const addr=api.address();
+  assert.ok(addr && typeof addr!=='string');
+  const origin='http://127.0.0.1:'+addr.port;
+  const post=()=>fetch(origin+'/api/v1/consultation/book',{method:'POST',
+    headers:{origin,'content-type':'application/json'},body:JSON.stringify(request)});
+  const blocked=await post();
+  assert.equal(blocked.status,503);
+  assert.deepEqual(await blocked.json(),{error:'unconfirmed'});
+  assert.deepEqual(calendar.slots(),[]);
+  journal.prepare('UPDATE prepared SET stamp=?').run(stamp);
+  const replay=await post();
+  assert.equal(replay.status,200);
+  assert.equal((await replay.json()).receipt,booking.receipt);
+  assert.equal(readdirSync(join(inbox,'new')).length,2);
+});

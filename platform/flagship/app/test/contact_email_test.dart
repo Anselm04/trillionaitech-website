@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('late clipboard completion keeps the newer email fallback', (tester) async {
+    final copied = Completer<void>();
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') await copied.future;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: ContactEmail(email: publicEmail, openEmail: (_) {}),
+    )));
+    await tester.tap(find.text('Copy email'));
+    await tester.pump();
+    await tester.tap(find.text('Open email app'));
+    await tester.pump();
+    expect(find.textContaining('If no draft opened'), findsOneWidget);
+    copied.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('If no draft opened'), findsOneWidget);
+    expect(find.textContaining('Copied '), findsNothing);
+  });
 
   for (final allowed in [true, false]) {
     testWidgets('copy only on tap, clipboard allowed = $allowed', (tester) async {

@@ -31,16 +31,21 @@ class ContactEmail extends StatefulWidget {
 }
 
 class _ContactEmailState extends State<ContactEmail> {
+  int _revision = 0;
   _Outcome _outcome = _Outcome.idle;
 
   @override
   void didUpdateWidget(ContactEmail oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A different address makes the previous feedback a lie.
-    if (oldWidget.email != widget.email) _outcome = _Outcome.idle;
+    if (oldWidget.email != widget.email) {
+      _revision++;
+      _outcome = _Outcome.idle;
+    }
   }
 
   void _open(PublicMailbox mailbox, ValueChanged<PublicMailbox> launch) {
+    _revision++;
     try {
       launch(mailbox);
     } catch (_) {
@@ -50,6 +55,7 @@ class _ContactEmailState extends State<ContactEmail> {
   }
 
   Future<void> _copy() async {
+    final revision = ++_revision;
     final String address = widget.email.trim();
     if (address.isEmpty) {
       setState(() => _outcome = _Outcome.failed);
@@ -58,13 +64,13 @@ class _ContactEmailState extends State<ContactEmail> {
     try {
       await Clipboard.setData(ClipboardData(text: address));
       // The await can outlive the widget: a dialog closed, a route replaced.
-      if (!mounted || widget.email.trim() != address) return;
+      if (!mounted || revision != _revision) return;
       setState(() => _outcome = _Outcome.copied);
     } catch (_) {
       // A browser refuses clipboard writes without a user gesture, on an
       // insecure origin, or when the permission is denied. Say so plainly and
       // point at the selection that always works rather than pretending.
-      if (!mounted || widget.email.trim() != address) return;
+      if (!mounted || revision != _revision) return;
       setState(() => _outcome = _Outcome.failed);
     }
   }

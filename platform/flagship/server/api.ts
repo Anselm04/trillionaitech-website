@@ -176,9 +176,15 @@ export function website(store?:Store, origin?:string, webRoot?:string, calendar?
         const booked=calendar.book(b,mailRoot);
         // The intent committed with the reservation. If publication fails,
         // either a replay or the server recovery loop can finish it.
-        const stamp=mailRoot ? saveConfirmation(calendar,mailRoot,booked.receipt) : undefined;
-        return send(200,{...booked,mode:'test',ics:calendarEvent(booked,stamp),
-          confirmation:stamp?'local':'disabled'});
+        try {
+          const stamp=mailRoot ? saveConfirmation(calendar,mailRoot,booked.receipt) : undefined;
+          return send(200,{...booked,mode:'test',ics:calendarEvent(booked,stamp),
+            confirmation:stamp?'local':'disabled'});
+        } catch {
+          // A journal conflict is not a slot conflict. The client must retain
+          // this request ID for replay because the booking already committed.
+          return send(503,{error:'unconfirmed'});
+        }
       }catch(e){
         if(e instanceof Error && e.message==='invalid')return send(422,{error:'invalid_request'});
         if(e instanceof Error && ['unavailable','conflict'].includes(e.message))
