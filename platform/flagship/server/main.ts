@@ -1,13 +1,16 @@
 import {fileURLToPath} from 'node:url';
 import { website } from './api.ts';
 import { ConsultationCalendar } from './calendar.ts';
+import { prepareTestInbox } from './confirmation.ts';
 import { resolve, sep } from 'node:path';
 import { realpathSync } from 'node:fs';
 const enabled=process.env.FLAGSHIP_LOCAL_INTAKE==='yes';
 const origin=process.env.FLAGSHIP_ORIGIN;
+// Chat and bookings share this origin even when database intake is off.
+if((enabled || origin!==undefined) && origin!=='http://localhost:8787' && origin!=='http://127.0.0.1:8787')
+  throw Error('Local origin required');
 let pool;
 if(enabled){
-  if(!origin || !/^http:\/\/(localhost|127\.0\.0\.1):[0-9]{1,5}$/.test(origin))throw Error('Local origin required');
   const { Pool }=await import('pg');
   pool=new Pool({host:'127.0.0.1',port:5432,database:'flagship_test',user:'flagship_intake',
     password:process.env.FLAGSHIP_TEST_PASSWORD,max:8,connectionTimeoutMillis:1500,statement_timeout:3000});
@@ -28,6 +31,7 @@ if(process.env.FLAGSHIP_TEST_MAILDIR){
   mailRoot=realpathSync(resolve(process.env.FLAGSHIP_TEST_MAILDIR));
   if(!calendar || mailRoot===realpathSync(web) || mailRoot.startsWith(realpathSync(web)+sep))
     throw Error('Test inbox requires a calendar and a private directory outside the web root');
+  prepareTestInbox(mailRoot);
 }
 const server=website(db?async lead=>{
   const result=await db.query('SELECT flagship.accept_lead($1,$2,$3,$4,$5,$6) AS receipt',

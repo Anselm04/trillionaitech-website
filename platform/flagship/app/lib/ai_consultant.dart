@@ -459,7 +459,15 @@ class _AIConsultantState extends State<AIConsultant> {
     Text(_choice!.localTime),
     const SizedBox(height: 12),
     Text(_t('Booking reference', 'Referencia de reserva')),
-    SelectableText(_receipt!),
+    // A read-only text field can hide its value from Flutter web semantics.
+    // Keep the visible text selectable and expose the complete reference.
+    Semantics(
+      container: true,
+      liveRegion: true,
+      label: _receipt!,
+      excludeSemantics: true,
+      child: SelectionArea(child: Text(_receipt!)),
+    ),
     Wrap(spacing: 8, children: [
       TextButton(onPressed: () => _copy(_receipt!),
           child: Text(_t('Copy reference', 'Copiar referencia'))),

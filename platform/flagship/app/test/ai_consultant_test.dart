@@ -170,6 +170,7 @@ void main() {
       'email': 'visitor@example.invalid', 'name': 'Test Visitor', 'consent': true,
     });
     expect(find.text(_receipt), findsOneWidget);
+    expect(find.bySemanticsLabel(_receipt), findsOneWidget);
     expect(find.text('Test booking recorded.'), findsOneWidget);
     expect(find.text('Confirmation saved to the test inbox. No email was sent externally.'), findsOneWidget);
     expect(find.text('Copy reference'), findsOneWidget);

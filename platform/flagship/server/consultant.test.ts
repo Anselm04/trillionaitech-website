@@ -31,6 +31,64 @@ test('negation, cancellation and unrelated bookings do not trigger a new request
   }
 });
 
+test('status and changes to existing appointments go to a person, never to the slot picker', () => {
+  for (const [message,locale,context] of [
+    ['How do I reschedule my consultation?', 'en'],
+    ['Is my appointment confirmed?', 'en'],
+    ['Can I move my booking?', 'en'],
+    ["I didn't ask to book a consultation", 'en'],
+    ['Is it confirmed?', 'en', 'book'],
+    ['Quiero modificar mi reserva', 'es'],
+    ['¿Está confirmada mi cita?', 'es'],
+    ['Quiero reprogramar una reunión', 'es'],
+    ['¿Se confirmó?', 'es', 'book'],
+  ] as const) {
+    const answer=ask(message,locale,context);
+    assert.equal(answer.action,'human',message);
+    assert.match(answer.reply,contact);
+    assert.doesNotMatch(answer.reply,/slot picker|selector de horarios/);
+  }
+});
+
+test('appointment availability and scheduling follow-ups stay separate from product launches', () => {
+  for (const [message,locale,context] of [
+    ['Do you have any appointments available?', 'en'],
+    ['What times are available?', 'en', 'book'],
+    ['When are you free?', 'en', 'book'],
+    ['Can I get a consultation on a mobile app?', 'en'],
+    ['¿Tienen disponibilidad para una consulta?', 'es'],
+    ['¿Hay citas disponibles mañana?', 'es', 'appforge'],
+    ['¿Qué horarios hay disponibles?', 'es', 'book'],
+    ['¿Puedo reservar una consulta para mi página web?', 'es'],
+    ['¿Cómo reservo una cita?', 'es'],
+    ['¿Tienen horarios disponibles esta semana?', 'es'],
+  ] as const) {
+    const answer=ask(message,locale,context);
+    assert.equal(answer.action,'book',message);
+    assert.match(answer.reply,locale==='es' ? /solo para pruebas/ : /for testing only/);
+  }
+  assert.equal(ask('Is AppForge available now?', 'en','book').context,'appforge');
+  assert.equal(ask('¿Cuándo estará disponible TrillionEngine?', 'es','book').context,'trillionengine');
+  assert.equal(ask('Can I change my website?', 'en','book').context,'website-development');
+  assert.notEqual(ask('Can you build an appointment booking app?').action,'book');
+  assert.notEqual(ask('¿Hay mesas disponibles en el restaurante?').action,'book');
+});
+
+test('a new service quote overrides product context without breaking product price follow-ups', () => {
+  for (const context of ['appforge','products']) {
+    const mobile=ask('How much for a mobile app?', 'en',context);
+    assert.equal(mobile.context,'mobile-apps');
+    assert.match(mobile.reply,/written estimate/);
+    const website=ask('¿Qué precio tiene una página web?', 'es',context);
+    assert.equal(website.context,'website-development');
+    assert.match(website.reply,/presupuesto por escrito/);
+    assert.equal(ask('How much does it cost?', 'en',context).context,context);
+    assert.equal(ask('¿Cuánto cuesta AppForge?', 'es',context).context,'appforge');
+    assert.equal(ask('How much is a consultation?', 'en',context).context,'price');
+    assert.equal(ask('¿Cuánto cuesta una consulta?', 'es',context).context,'price');
+  }
+});
+
 test('service paraphrases distinguish all eight services, including product overlaps', () => {
   for (const [message,topic] of [
     ['I need a website for my business','website-development'],

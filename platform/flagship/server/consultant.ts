@@ -148,25 +148,41 @@ export function consult({message,locale,context}:Question):Answer {
     (slug==='trillionengine' && /\btrillion engine\b/.test(text)) ||
     (slug==='trillionos-security' && /\btrillion os security\b/.test(text)) ||
     (slug!=='marketing' && slug!=='audit' && (' '+text+' ').includes(' '+normalise(slug)+' ')));
-  const negative=/\b(no|not|never|dont|wont|cannot|cant|avoid|without|cancel|cancelar|cancela|sin|nunca|tampoco)\b/.test(text);
-  if (negative && /\b(book|booking|appointment|consultation|call|meeting|schedule|cita|consulta|reservar|reserva|agendar|reunion)\b/.test(text)) {
-    return answer('unknown','No appointment is made or changed here. I can explain services and pricing. To change an existing appointment, email '+email+'.',
-      'Aquí no se crean ni se cambian citas. Puedo explicar servicios y precios. Para cambiar una cita existente, escribe a '+email+'.');
+  const negative=/\b(no|not|never|dont|didnt|wont|cannot|cant|avoid|without|cancel|cancelar|cancela|sin|nunca|tampoco)\b/.test(text);
+  const appointment=/\b(appointments?|consultations?|bookings?|calls?|meetings?|citas?|consultas?|reservas?|reuniones|reunion|llamadas?)\b/.test(text);
+  const followUp=context==='book' && !product && !Object.hasOwn(services,intent) &&
+    !/\b(products?|productos?)\b/.test(text);
+  const existing=/\b(reschedule|change|move|postpone|remove|cancel|confirm|confirmed|confirmation|already booked|status|cambiar|modificar|reprogramar|posponer|anular|cancelar|confirmar|confirmad[ao]|confirmo|confirmacion|ya tengo)\b/.test(text);
+  // This chat cannot inspect or modify an existing booking. A second
+  // booking prompt would be misleading for a status or cancellation request.
+  if (((appointment || followUp) && existing) ||
+      (negative && (appointment || /\b(book|schedule|reservar|agendar)\b/.test(text)))) {
+    return answer('human','This chat cannot confirm, change or cancel appointments. Email '+email+' to check with the team.',
+      'Este chat no puede confirmar, cambiar ni cancelar citas. Escribe a '+email+' para consultar al equipo.', 'human');
   }
   if (intent==='human' || /\b(support|soporte|refund|reembolso|human|persona|agent|agente|email|correo)\b/.test(text)) {
     return answer('human','Email '+email+' to speak with the team. For support, describe the issue without passwords or payment details. This chat sends no email.',
       'Escribe a '+email+' para hablar con el equipo. Para soporte, describe el problema sin contraseñas ni datos de pago. Este chat no envía correos.', 'human');
   }
-  if (!negative && intent==='book' && !/\b(hotel|flight|table|restaurant|tickets?|buy|libro|vuelo|mesa|restaurante|comprar)\b/.test(text)) {
+  const availability=/\b(available|availability|slots?|disponibles?|disponibilidad|horarios?|huecos?|libres?)\b/.test(text);
+  const timeQuestion=!product && /\b(when are you free|are you available tomorrow|what times are available|horarios disponibles)\b/.test(text);
+  const scheduling=appointment && /\b(book|schedule|arrange|get|agendar|reservar|reservo|programar|concertar|solicitar|dar)\b/.test(text);
+  const unrelated=/\b(hotel|flight|table|restaurant|tickets?|buy|libro|vuelo|mesas?|restaurante|comprar|booking (app|system|website|software)|sistema de reservas)\b/.test(text);
+  if (!negative && !unrelated &&
+      (intent==='book' || scheduling || timeQuestion || (availability && (appointment || followUp)))) {
     return answer('book','To request a consultation, email '+email+' with your goal, time zone and preferred times. If shown, the slot picker is for testing only. No time is reserved until the team confirms it directly.',
       'Para solicitar una consulta, escribe a '+email+' con tu objetivo, zona horaria y horarios preferidos. Si aparece el selector de horarios, es solo para pruebas. La cita requiere confirmación directa del equipo.', 'book');
   }
   const pricing=intent==='price' || /\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/.test(text);
-  if (pricing && !product && context==='products') {
+  // A new named service takes precedence over the previous catalogue topic.
+  const topic=pricing ? predict(text.replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
+  const service=Object.hasOwn(services,topic) ? topic : undefined;
+  const useProductContext=!service && !appointment;
+  if (pricing && !product && useProductContext && context==='products') {
     return answer('products','None of the nine products is for sale. No product prices are published. Email '+email+' to register interest.',
       'Ninguno de los nueve productos está a la venta. No se han publicado precios. Escribe a '+email+' para mostrar tu interés.');
   }
-  const item=product ?? (pricing || intent==='availability' || intent==='next'
+  const item=product ?? (useProductContext && (pricing || intent==='availability' || intent==='next')
     ? catalogue.find(([slug])=>slug===context) : undefined);
   if (item) {
     const [slug,name,summary,stage]=item;
@@ -176,8 +192,6 @@ export function consult({message,locale,context}:Question):Answer {
       name+(planned?' está en fase de planificación. ':' está en desarrollo. ')+descriptions[slug]+
       ' No está a la venta. No hay fecha de lanzamiento ni precio publicados. Para mostrar tu interés, escribe a '+email+'.');
   }
-  const topic=pricing ? predict(text.replace(/\b(price|pricing|costs?|how much|quote|precio|cuanto cuesta|presupuesto)\b/g,'')) : intent;
-  const service=Object.hasOwn(services,topic) ? topic : undefined;
   const subject=service ?? prior;
   if (pricing || (intent==='next' && subject)) {
     const details=subject ? services[subject][es?2:1]+' ' : '';

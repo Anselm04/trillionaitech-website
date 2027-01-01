@@ -43,12 +43,29 @@ function message(to:string, key:string, booking:Booking, event?:string):string {
   ].join(crlf);
 }
 
-function privatePath(path:string, directory:boolean) {
+function privatePath(path:string, directory:boolean, staging?:{root:string; key:string}) {
   const stat = lstatSync(path);
-  if ((directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1) ||
+  if ((directory ? !stat.isDirectory() || (stat.mode & 0o700) !== 0o700 : !stat.isFile()) ||
       (stat.mode & 0o077) || (process.getuid && process.getuid() !== stat.uid)) {
     throw Error('unsafe_maildir');
   }
+  if (directory || stat.nlink === 1) return;
+  // A crash after linkSync but before unlinkSync leaves two names for one
+  // complete message. Only remove our own matching temporary hard link.
+  if (staging && stat.nlink === 2) {
+    const tmp = join(staging.root, 'tmp');
+    for (const file of readdirSync(tmp)) {
+      if (!file.startsWith(staging.key + '.') ||
+          !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(file.slice(staging.key.length + 1))) continue;
+      const temp = join(tmp, file);
+      const other = lstatSync(temp);
+      if (other.isFile() && other.dev === stat.dev && other.ino === stat.ino) {
+        unlinkSync(temp);
+        return;
+      }
+    }
+  }
+  throw Error('unsafe_maildir');
 }
 
 function provision(root:string):DatabaseSync {
@@ -64,7 +81,21 @@ function provision(root:string):DatabaseSync {
   try { closeSync(openSync(path, 'wx', 0o600)); }
   catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e; }
   privatePath(path, false);
-  return new DatabaseSync(path);
+  if ((lstatSync(path).mode & 0o600) !== 0o600) throw Error('unsafe_maildir');
+  const db = new DatabaseSync(path);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;');
+    db.exec('CREATE TABLE IF NOT EXISTS delivered (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL) STRICT');
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** Validate the configured inbox and create its journal before offering any slots. */
+export function prepareTestInbox(root:string):void {
+  provision(root).close();
 }
 
 function publish(root:string, key:string, content:string) {
@@ -72,16 +103,16 @@ function publish(root:string, key:string, content:string) {
   // A crash can leave an already published message without a journal entry.
   // Check new before cur to cover the normal Maildir read transition.
   if (lstatSync(dest, {throwIfNoEntry:false})) {
-    privatePath(dest, false);
+    privatePath(dest, false, {root,key});
     return;
   }
   for (const file of readdirSync(join(root, 'cur'))) {
     if (file === key || file.startsWith(key + ':2,')) {
-      privatePath(join(root, 'cur', file), false);
+      privatePath(join(root, 'cur', file), false, {root,key});
       return;
     }
   }
-  const tmp = join(root, 'tmp', randomUUID());
+  const tmp = join(root, 'tmp', key + '.' + randomUUID());
   const fd = openSync(tmp, 'wx', 0o600);
   try {
     try { writeFileSync(fd, content); fsyncSync(fd); }
@@ -104,12 +135,7 @@ export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:
   try {
     // Serialize publishers across processes and keep the receipt after a
     // Maildir reader moves, renames or deletes the files.
-    db.exec(`
-      PRAGMA busy_timeout = 5000;
-      PRAGMA synchronous = FULL;
-      CREATE TABLE IF NOT EXISTS delivered (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL) STRICT;
-      BEGIN IMMEDIATE;
-    `);
+    db.exec('BEGIN IMMEDIATE');
     const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
     if (prior && prior.binding !== binding) throw Error('conflict');
     if (!prior) {
