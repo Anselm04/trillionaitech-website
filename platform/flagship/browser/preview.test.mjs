@@ -31,7 +31,7 @@ function dartList(type, name, source) {
 }
 
 const appStaticRoutes = [
-  ...dartList("String", "appRoutes", content).matchAll(/'([^']*)'/g),
+  ...dartList("String", "appRoutes", content).matchAll(/'(\/[^']*)'/g),
 ].map((match) => match[1]);
 const appProductSlugs = [
   ...dartList("Product", "products", content).matchAll(/slug:\s*'([a-z0-9-]+)'/g),
@@ -51,7 +51,7 @@ const redirects = (() => {
   const start = api.indexOf("const publicPages = new Set([");
   assert.ok(start >= 0, "api.ts no longer declares publicPages");
   const block = api.slice(start, api.indexOf("]);", start));
-  const literals = [...block.matchAll(/'([^']*)'/g)]
+  const literals = [...block.matchAll(/'(\/[^']*)'/g)]
     .map((match) => match[1])
     .filter((path) => !path.endsWith("/"));
   const services = [
