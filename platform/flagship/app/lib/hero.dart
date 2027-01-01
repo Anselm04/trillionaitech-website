@@ -17,9 +17,7 @@ const productSlugs = ['appforge','marketing','manager','testlab','trillionengine
 class _Palette {
   const _Palette({
     required this.canvas,
-    required this.veil,
     required this.washColors,
-    required this.washStops,
     required this.scrim,
     required this.ink,
     required this.body,
@@ -41,9 +39,7 @@ class _Palette {
   });
 
   final Color canvas;
-  final Color veil;
   final List<Color> washColors;
-  final List<double> washStops;
   final Color scrim;
   final Color ink;
   final Color body;
@@ -63,50 +59,43 @@ class _Palette {
   final Color outline;
   final Color outlineText;
 
-  /// True when this appearance paints a solid scrim behind narrow copy.
-  bool get hasScrim => scrim != const Color(0x00000000);
-
   static const _Palette day = _Palette(
     canvas: Color(0xFFFBF6EC),
-    // A very light veil keeps the alpine scene bright and clear instead of
-    // washing it out, so the mountain and lake read behind the right half.
-    veil: Color(0x14FFF7EB),
-    // Solid ivory under the copy column, then a clean fade so the artwork is
-    // untouched across the right half of the hero.
-    washColors: <Color>[Color(0xFFFBF6EC), Color(0xFFFBF6EC), Color(0x00FBF6EC)],
-    washStops: <double>[0, 0.46, 0.70],
-    scrim: Color(0xF7FBF6EC),
+    // Keep the texture behind the type. The summit and lake on the right
+    // get the original image, with no full-screen colour overlay.
+    washColors: <Color>[Color(0xE4FBF6EC), Color(0xC9FBF6EC),
+      Color(0xBFFBF6EC), Color(0x00FBF6EC)],
+    scrim: Color(0xCEFBF6EC),
     ink: Color(0xFF0E1F33),
-    body: Color(0xFF3C4A5C),
-    gold: Color(0xFF72500F),
+    body: Color(0xFF203146),
+    gold: Color(0xFF513409),
     goldFill: Color(0xFFEDBC57),
     onGoldFill: Color(0xFF061121),
-    tile: Color(0xF2FFFDF8),
+    tile: Color(0xC9FFFDF8),
     tileEdge: Color(0x66B8862B),
     tileText: Color(0xFF0E1F33),
-    tileMuted: Color(0xFF5A6675),
+    tileMuted: Color(0xFF29374A),
     core: Color(0xFF72500F),
     coreEdge: Color(0xFF7A4F13),
     coreText: Color(0xFFFFF7EB),
     trace: Color(0x99B8862B),
     traceGlow: Color(0x33EDBC57),
-    shadow: Color(0x1F0E1F33),
+    shadow: Color(0x0F0E1F33),
     outline: Color(0x99B8862B),
     outlineText: Color(0xFF0E1F33),
   );
 
   static const _Palette night = _Palette(
     canvas: Color(0xFF061121),
-    veil: Color(0x00000000),
-    washColors: <Color>[Color(0xF0061121), Color(0xB3061121)],
-    washStops: <double>[0, 1],
-    scrim: Color(0x00000000),
+    washColors: <Color>[Color(0xE0061121), Color(0xD8061121),
+      Color(0xD2061121), Color(0x00061121)],
+    scrim: Color(0xD6061121),
     ink: Colors.white,
     body: Color(0xFFE3E7ED),
     gold: Color(0xFFEDBC57),
     goldFill: Color(0xFFEDBC57),
     onGoldFill: Color(0xFF061121),
-    tile: Color(0xE6112942),
+    tile: Color(0xCD112942),
     tileEdge: Color(0x70EDBC57),
     tileText: Colors.white,
     tileMuted: Color(0xFFE3E7ED),
@@ -115,7 +104,7 @@ class _Palette {
     coreText: Colors.white,
     trace: Color(0x66EDBC57),
     traceGlow: Color(0x22EDBC57),
-    shadow: Color(0x66000000),
+    shadow: Color(0x33000000),
     outline: Color(0xB3FFFFFF),
     outlineText: Colors.white,
   );
@@ -341,19 +330,51 @@ class HeroPanel extends StatelessWidget {
       final bool wide = outer.maxWidth >= 920 && scale <= 20;
       final double minHeight =
           wide ? (outer.maxWidth * 0.555).clamp(560.0, 900.0) : 0.0;
+      // The original ridge sits 17–34% down the photograph. Preserve that
+      // band above the tiles, including when the phone layout grows taller
+      // with translation or text scaling. Never stretch the photo.
+      final photoHeight = outer.maxWidth.clamp(320.0, 660.0).toDouble();
+      final copyEdge = wide
+          ? (31 + ((outer.maxWidth - 110) * 5 / 9).clamp(0.0, 620.0)) / outer.maxWidth
+          : 0.0;
+      final rtl = Directionality.of(context) == TextDirection.rtl;
       return Stack(children: [
         Positioned.fill(child: ColoredBox(color: p.canvas)),
-        Positioned.fill(child: Image.asset('assets/brand/hero.jpg', fit: BoxFit.cover,
-          alignment: Alignment.centerRight, excludeFromSemantics: true)),
-        Positioned.fill(child: ColoredBox(color: p.veil)),
-        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(colors: p.washColors, stops: p.washStops,
-            begin: Alignment.centerLeft, end: Alignment.centerRight)))),
+        Positioned(
+          left: 0, right: 0, top: 0, bottom: wide ? 0 : null,
+          height: wide ? null : photoHeight,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.asset('assets/brand/hero.jpg',
+              key: const ValueKey('hero-alpine-photo'),
+              fit: BoxFit.cover,
+              matchTextDirection: wide && rtl,
+              alignment: wide ? const Alignment(1, -0.56) : const Alignment(0.61, -0.5),
+              excludeFromSemantics: true),
+            DecoratedBox(
+              key: const ValueKey('hero-reading-gradient'),
+              decoration: BoxDecoration(
+                gradient: wide
+                    ? LinearGradient(
+                        colors: p.washColors,
+                        stops: [0, copyEdge * 0.62, copyEdge, copyEdge + 0.13],
+                        begin: AlignmentDirectional.centerStart,
+                        end: AlignmentDirectional.centerEnd,
+                      )
+                    : LinearGradient(
+                        colors: [p.canvas.withAlpha(0), p.canvas],
+                        stops: const [0.50, 1],
+                        begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                      ),
+              ),
+            ),
+          ]),
+        ),
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
-            padding: EdgeInsets.symmetric(
-                horizontal: wide ? 31 : 20, vertical: wide ? 16 : 28),
+            padding: wide
+                ? const EdgeInsets.symmetric(horizontal: 31, vertical: 16)
+                : EdgeInsets.fromLTRB(20, photoHeight * 0.38, 20, 28),
             child: wide
               ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   Expanded(
@@ -367,11 +388,14 @@ class HeroPanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 48),
-                  Expanded(flex: 4, child: _network(context, p)),
+                  Expanded(flex: 4, child: Padding(
+                    padding: EdgeInsets.only(top: minHeight * 0.28),
+                    child: _network(context, p),
+                  )),
                 ])
               : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (p.hasScrim)
-                    Container(
+                  Container(
+                      key: const ValueKey('hero-phone-copy'),
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
@@ -379,9 +403,7 @@ class HeroPanel extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: _copy(context, true, p),
-                    )
-                  else
-                    _copy(context, true, p),
+                    ),
                   const SizedBox(height: 28),
                   _network(context, p),
                 ]),

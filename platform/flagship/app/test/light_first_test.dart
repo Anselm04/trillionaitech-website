@@ -93,7 +93,7 @@ void main() {
     expect(headline.style?.color, Colors.white);
   });
 
-  testWidgets('narrow copy sits on a strong ivory scrim, not the mountain',
+  testWidgets('narrow copy has a translucent ivory surface below the ridge',
       (tester) async {
     await tester.pumpWidget(_hero());
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
       containers.any((Container c) {
         final Decoration? decoration = c.decoration;
         return decoration is BoxDecoration &&
-            decoration.color == const Color(0xF7FBF6EC);
+            decoration.color == const Color(0xCEFBF6EC);
       }),
       isTrue,
       reason: 'phones need a full-width ivory scrim behind the hero copy',
