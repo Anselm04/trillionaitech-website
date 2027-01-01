@@ -1,16 +1,19 @@
 name: Release approved paid courses
 
 on:
-  push:
-    paths:
-      - ".github/workflows/release-approved-courses.yml"
   workflow_dispatch:
+    inputs:
+      confirm_release:
+        description: 'Owner-approved course publication (type RELEASE)'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_release == 'RELEASE'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,9 +77,10 @@ jobs:
         shell: bash
         env:
           UPLOAD_URL: https://trillionai-course-uploader.anselm-perkins.workers.dev/
-          RELEASE_KEY: TRILLION-RELEASE-20261018-A7F3
+          RELEASE_KEY: ${{ secrets.COURSE_RELEASE_KEY }}
         run: |
           set -euo pipefail
+          test -n "$RELEASE_KEY" || { echo 'Missing approved release credential'; exit 1; }
           node <<'NODE'
           const fs = require('fs');
           const path = require('path');

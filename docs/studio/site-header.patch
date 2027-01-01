@@ -1,0 +1,30 @@
+diff --git a/src/components/site/site-header.tsx b/src/components/site/site-header.tsx
+--- a/src/components/site/site-header.tsx
++++ b/src/components/site/site-header.tsx
+@@ -139,3 +139,3 @@
+             outlined pill rather than a second gold block — so the bar never
+-            shows two competing primary actions. It only appears from `md` up;
++            shows two competing primary actions. It only appears from `lg` up;
+             below that the bar is already full and the hero's own button is a
+@@ -146,3 +146,3 @@
+               to="/contact"
+-              className="hidden shrink-0 items-center rounded-full border border-gold/45 px-3.5 py-1.5 text-xs font-semibold text-gold transition-colors hover:border-gold hover:bg-gold/10 md:inline-flex"
++              className="hidden shrink-0 items-center rounded-full border border-gold/45 px-3.5 py-1.5 text-xs font-semibold text-gold transition-colors hover:border-gold hover:bg-gold/10 lg:inline-flex"
+             >
+@@ -157,3 +157,3 @@
+             collapses to a 40px gold target with the label kept for screen
+-            readers. The label returns at `sm`, where there is room for it.
++            readers. The label returns at `lg`, where there is room for it.
+           */}
+@@ -165,3 +165,3 @@
+               "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold font-bold text-ink",
+-              "sm:h-auto sm:w-auto sm:px-5 sm:py-2.5 sm:text-sm",
++              "lg:h-auto lg:w-auto lg:px-5 lg:py-2.5 lg:text-sm",
+               "shadow-[0_4px_18px_rgba(237,188,87,0.35)] transition-all duration-200",
+@@ -170,4 +170,4 @@
+           >
+-            <Sparkles aria-hidden="true" className="h-[18px] w-[18px] sm:hidden" />
+-            <span className="hidden sm:inline">{consultantUi(locale).open}</span>
++            <Sparkles aria-hidden="true" className="h-[18px] w-[18px] lg:hidden" />
++            <span className="hidden lg:inline">{consultantUi(locale).open}</span>
+           </button>
