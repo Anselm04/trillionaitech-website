@@ -4,6 +4,7 @@ import 'package:trillionai_flagship/content.dart';
 import 'package:trillionai_flagship/home_product_card.dart';
 import 'package:trillionai_flagship/i18n/locale_scope.dart';
 import 'package:trillionai_flagship/product_plans.dart';
+import 'package:trillionai_flagship/test_checkout.dart';
 import 'package:trillionai_flagship/screens.dart';
 
 Widget _host(Widget child, {LocaleController? controller, double textScale = 1.0}) {
@@ -88,7 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(r'Free · From US$79/mo · Reference'), findsOneWidget);
-    expect(find.text('View plans →'), findsOneWidget);
+    expect(find.text('View plans'), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('view-appforge')), findsOneWidget);
     expect(find.textContaining('Buy'), findsNothing);
     expect(find.textContaining('Subscribe'), findsNothing);
@@ -106,7 +107,12 @@ void main() {
     await tester.tap(choose);
     await tester.pumpAndSettle();
     expect(find.text('AppForge · Starter'), findsOneWidget);
-    expect(find.textContaining('No charge has been made'), findsOneWidget);
+    if (sandboxCheckout) {
+      expect(find.text('Continue to Stripe (test)'), findsOneWidget);
+    } else {
+      expect(find.textContaining('No charge has been made'), findsOneWidget);
+      expect(find.text('Continue to Stripe (test)'), findsNothing);
+    }
   });
 
   testWidgets('product detail opens the full comparison with every tier',

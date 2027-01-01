@@ -7,7 +7,8 @@
 // verified webhook must reconcile the account, test mode, invoice, recurring
 // price, currency and amount against a durable order. Deduplicate events and
 // invoices transactionally, then handle renewals, refunds and cancellations.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
 
 const plans = [
   ['appforge', 'Starter', 7900], ['appforge', 'Builder', 19900],
@@ -15,7 +16,7 @@ const plans = [
   ['marketing', 'Growth', 39900], ['marketing', 'Agency', 99900],
   ['marketing', 'Enterprise', 249900],
 ] as const;
-const origin = 'https://trillionaitech.com';
+const origin = 'http://127.0.0.1:8787';
 const api = 'https://api.stripe.com/v1';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Env = Readonly<Record<string, string | undefined>>;
@@ -25,6 +26,27 @@ type Entry = {plan: string; expires: number; response: Promise<Result>};
 const closed = (): Failure => ({status:503, body:{error:'checkout_closed'}});
 const failed = (): Failure => ({status:502, body:{error:'checkout_unavailable'}});
 const hash = (value:string) => createHash('sha256').update(value).digest('hex');
+
+// Standalone controlled rehearsal. A fresh test UUID per process is unrelated
+// to customer accounts. Reject other hosts, forwarded traffic and public keys.
+export function localCheckout(env: Env, send: typeof fetch = fetch) {
+  const pass = env.TRILLION_LOCAL_REHEARSAL_PASSWORD;
+  if (env.FLAGSHIP_ORIGIN !== origin || env.TRILLION_CHECKOUT_MODE !== 'test' ||
+      !pass || !/^[a-zA-Z0-9_-]{32,128}$/.test(pass) ||
+      !/^sk_test_[a-zA-Z0-9]{16,192}$/.test(env.STRIPE_TEST_SECRET_KEY ?? '')) {
+    throw Error('Loopback checkout requires an isolated operator login and test credentials');
+  }
+  const expected = Buffer.from('Basic '+Buffer.from('operator:'+pass).toString('base64'));
+  const account = randomUUID();
+  function operator(req: IncomingMessage) {
+    if (req.socket.remoteAddress !== '127.0.0.1' || req.headers.host !== '127.0.0.1:8787' ||
+        req.headers['x-forwarded-for'] || req.headers.forwarded) return false;
+    const actual = Buffer.from(req.headers.authorization ?? '');
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  }
+  return {operator, authenticate:async(req:IncomingMessage)=>operator(req) ? account : null,
+          start:createTestPlanCheckout(env,send)};
+}
 
 export function createTestPlanCheckout(env: Env, send: typeof fetch = fetch) {
   const secret = env.STRIPE_TEST_SECRET_KEY;

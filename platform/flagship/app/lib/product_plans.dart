@@ -447,7 +447,7 @@ class PlanSummaryLine extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min, children: [
           text,
-          Text(es ? 'Ver planes →' : 'View plans →',
+          Text(es ? 'Ver planes' : 'View plans',
             style: TextStyle(color: _goldOn(context), fontSize: 12)),
         ]),
     );

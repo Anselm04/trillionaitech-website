@@ -35,3 +35,15 @@ subscription state to a durable pending order. Deduplicate webhook events and
 invoice grants in one database transaction. Test renewals, retries, cancellation,
 refunds, revocation, tax handling, margin caps and prepaid usage before
 activation. A test-mode result never authorizes a production entitlement.
+
+## Isolated local operator
+
+From a source checkout with the sandbox Flutter build, the Node entrypoint
+selects the test adapter only under the explicit test mode above. Set
+`FLAGSHIP_ORIGIN=http://127.0.0.1:8787` and supply a separate, randomly generated
+32–128 character URL-safe `TRILLION_LOCAL_REHEARSAL_PASSWORD` through the private
+environment. The local server challenges the operator on every request. Use the
+local username `operator`. Never reuse an account password or Stripe credential.
+The customer ID is synthetic, changes on restart and cannot grant access.
+The test success and cancel links return to loopback and have no payment authority.
+Never expose this server to a public network, tunnel or shared proxy.

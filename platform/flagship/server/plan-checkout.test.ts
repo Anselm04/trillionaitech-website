@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createTestPlanCheckout } from './plan-checkout.ts';
+import { createTestPlanCheckout, localCheckout } from './plan-checkout.ts';
 
 const secret = 'sk_'+'test_'+'x'.repeat(24);
 const id = 'price_fixture123';
@@ -77,8 +77,8 @@ test('all seven allowed monthly subscriptions use their exact USD prices and fix
     assert.equal(fields.get('mode'),'subscription');
     assert.equal(fields.get('line_items[0][price]'),id);
     assert.equal(fields.get('line_items[0][quantity]'),'1');
-    assert.equal(fields.get('success_url'),'https://trillionaitech.com/?checkout=test-return#/products/'+slug);
-    assert.equal(fields.get('cancel_url'),'https://trillionaitech.com/?checkout=test-cancel#/products/'+slug);
+    assert.equal(fields.get('success_url'),'http://127.0.0.1:8787/?checkout=test-return#/products/'+slug);
+    assert.equal(fields.get('cancel_url'),'http://127.0.0.1:8787/?checkout=test-cancel#/products/'+slug);
     assert.ok(!String(post.body).includes(account));
   }
 });
@@ -169,4 +169,23 @@ test('the public preview composition cannot initiate a transaction', async t=>{
     {method:'POST',body:JSON.stringify(valid)});
   assert.equal(res.status,503);
   assert.equal((await res.json()).error,'checkout_closed');
+});
+
+test('only the authenticated loopback operator can initiate a sandbox session',async()=>{
+  const {send,calls}=fake();
+  const password=randomUUID();
+  const env={...config,FLAGSHIP_ORIGIN:'http://127.0.0.1:8787',TRILLION_LOCAL_REHEARSAL_PASSWORD:password};
+  const headers={host:'127.0.0.1:8787',authorization:'Basic '+Buffer.from('operator:'+password).toString('base64')};
+  const req=(h:object={},ip='127.0.0.1')=>({socket:{remoteAddress:ip},headers:{...headers,...h}} as import('node:http').IncomingMessage);
+  assert.throws(()=>localCheckout({...env,FLAGSHIP_ORIGIN:'https://trillionaitech.com'},send));
+  assert.throws(()=>localCheckout({...env,TRILLION_LOCAL_REHEARSAL_PASSWORD:''},send));
+  const local=localCheckout(env,send);
+  assert(!local.operator(req({authorization:''})));
+  assert(!local.operator(req({host:'other.invalid'})));
+  assert(!local.operator(req({'x-forwarded-for':'other'})));
+  assert(!local.operator(req({},'192.0.2.20')));
+  const acct=await local.authenticate(req());
+  assert(acct);
+  assert.equal((await local.start(valid,acct)).status,200);
+  assert.equal(calls.length,2);
 });

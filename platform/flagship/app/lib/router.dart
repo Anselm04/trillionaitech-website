@@ -16,6 +16,7 @@ import 'content.dart';
 import 'i18n/locale_scope.dart';
 import 'i18n/locales.dart';
 import 'i18n/strings.dart';
+import 'i18n/native_label.dart' if (dart.library.js_interop) 'i18n/native_label_web.dart';
 import 'screens.dart';
 import 'skip_to_content.dart' show SkipToContent;
 import 'site_search.dart' show pageMetadata, showSiteSearch;
@@ -628,11 +629,12 @@ class SiteLanguageButton extends StatelessWidget {
             width: 40,
             height: 30,
             child: Center(
-              child: FittedBox(
-                child: Text('${locale.flag} ${locale.code.toUpperCase()}',
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                nativeLabel(locale.flag, size: 13, width: 17, color: Theme.of(context).colorScheme.onSurface),
+                Flexible(child: FittedBox(child: Text(locale.code.toUpperCase(),
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              ),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)))),
+              ]),
             ),
           ),
         ),
@@ -771,17 +773,19 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
-                Text(option.flag,
-                    textScaler: TextScaler.noScaling,
-                    style: const TextStyle(fontSize: 22)),
+                SizedBox(width: 30, child: nativeLabel(option.flag,
+                    size: 21, width: 29, color: scheme.onSurface)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(option.name,
-                          textDirection: option.rtl ? TextDirection.rtl : TextDirection.ltr,
-                          style: Theme.of(context).textTheme.titleMedium),
+                      if (const {'en', 'es', 'fr', 'de', 'it', 'pt'}.contains(option.code))
+                        Text(option.name, style: Theme.of(context).textTheme.titleMedium)
+                      else
+                        SizedBox(width: double.infinity, child: nativeLabel(option.name,
+                          size: MediaQuery.textScalerOf(context).scale(16), rtl: option.rtl,
+                          color: scheme.onSurface)),
                       Text(option.code == 'en' ? 'New Zealand' : option.englishName,
                           textDirection: TextDirection.ltr,
                           style: Theme.of(context).textTheme.bodySmall),

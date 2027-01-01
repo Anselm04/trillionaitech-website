@@ -91,6 +91,7 @@ const publicPages = new Set([
 // A trusted server composition root must inject both functions. Never infer a
 // customer from request fields or trust the presence of a browser return URL.
 export type TestCheckout = {
+  operator?: (req: IncomingMessage) => boolean;
   authenticate: (req: IncomingMessage) => Promise<string | null>;
   start: (input: unknown, accountId:string) => Promise<
     {status:200; body:{url:string; testMode:true}} |
@@ -118,6 +119,10 @@ export function website(store?:Store, origin?:string, webRoot?:string, calendar?
     // responses, errors and conditional responses as well as on the HTML.
     res.setHeader('X-Robots-Tag','noindex, nofollow');
     const send=(status:number,body:object)=>{res.writeHead(status);res.end(JSON.stringify(body));};
+    if (testCheckout?.operator && !testCheckout.operator(req)) {
+      res.setHeader('WWW-Authenticate','Basic realm="Local payment rehearsal"');
+      return send(401,{error:'operator_required'});
+    }
     const read = req.method === 'GET' || req.method === 'HEAD';
     if(read && req.url?.split('?', 1)[0] === '/robots.txt'){
       res.setHeader('Content-Type','text/plain; charset=utf-8');
