@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -12,8 +12,22 @@ import { buildCloudflareRelease, verifyCloudflareRelease } from '../platform/fla
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BROWSER = join(REPO, 'platform/flagship/browser');
+const SERVER = join(REPO, 'platform/flagship/server');
 const BUILDER = join(BROWSER, 'cloudflare-package.mjs');
 const run = promisify(execFile);
+
+/** The server files the preview packager requires; the fixture copies them verbatim. */
+const SERVER_FILES = Object.freeze([
+  'main.ts',
+  'api.ts',
+  'calendar.ts',
+  'confirmation.ts',
+  'consultant.ts',
+  'planner.ts',
+  'static.ts',
+  'package.json',
+  'package-lock.json',
+]);
 
 const SHELL = `<!doctype html>
 <html lang="en-NZ">
@@ -31,16 +45,17 @@ const SHELL = `<!doctype html>
 </html>
 `;
 
+// The real catalogue slugs: trillionengine and trillionos-security, not engine/security.
 const PRODUCTS = [
   ['appforge', 'AppForge', 'Build apps', 'in_development'],
   ['marketing', 'TrillionAI Marketing', 'Reach customers', 'in_development'],
   ['manager', 'TrillionAI Manager', 'Run operations', 'in_development'],
   ['testlab', 'TrillionAI TestLab', 'Verify software', 'in_development'],
-  ['engine', 'TrillionEngine', 'Create games', 'planned'],
+  ['trillionengine', 'TrillionEngine', 'Create games', 'planned'],
   ['audit', 'TrillionAI Audit', 'Audit systems', 'in_development'],
   ['observability', 'TrillionAI Observability', 'Watch reliability', 'in_development'],
   ['education', 'TrillionAI Education', 'Learn with AI', 'planned'],
-  ['security', 'TrillionOS-Security', 'Protect systems', 'in_development'],
+  ['trillionos-security', 'TrillionOS-Security', 'Protect systems', 'in_development'],
 ];
 
 const BUILD_FILES = {
@@ -66,6 +81,8 @@ const ROUTE_FILES = [
   '/version.json',
 ];
 
+const HERO_FILE = 'app/build/web/assets/assets/brand/hero.jpg';
+
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 async function writeTree(root, files) {
@@ -82,16 +99,19 @@ async function fixture(overrides = {}) {
   const repo = join(root, 'repo');
   const flagship = join(repo, 'platform/flagship');
 
+  // The real server files the preview packager requires, copied verbatim so the
+  // fixture matches the repository layout. overrides.flagship can replace any.
+  for (const name of SERVER_FILES) {
+    const target = join(flagship, 'server', name);
+    await mkdir(dirname(target), { recursive: true });
+    await copyFile(join(SERVER, name), target);
+  }
+
   await writeTree(flagship, {
     'catalogue.json': JSON.stringify(overrides.products ?? PRODUCTS),
     'enquiry-subjects.json': JSON.stringify({
       subjects: [...PRODUCTS.map((row) => row[0]), 'not-sure', 'website-development'],
     }),
-    'server/main.ts': "import { website } from './api.ts';\nexport const root = new URL('../app/build/web', import.meta.url);\n",
-    'server/api.ts': "import { serve } from './static.ts';\nexport const catalogue = new URL('../catalogue.json', import.meta.url);\nexport const subjects = new URL('../enquiry-subjects.json', import.meta.url);\n",
-    'server/static.ts': 'export function serve() { return null; }\n',
-    'server/package.json': '{"name":"flagship-server-fixture"}\n',
-    'server/package-lock.json': '{"lockfileVersion":3}\n',
     ...(overrides.flagship ?? {}),
   });
 
@@ -105,6 +125,21 @@ async function fixture(overrides = {}) {
 
   await writeTree(join(flagship, 'app/build/web'), overrides.build ?? BUILD_FILES);
   return { root, repo, flagship, dest: join(root, 'out') };
+}
+
+async function editManifest(dest, edit) {
+  const path = join(dest, 'release-manifest.json');
+  const manifest = JSON.parse(await readFile(path, 'utf8'));
+  edit(manifest);
+  await writeFile(path, JSON.stringify(manifest, null, 2) + '\n');
+  return manifest;
+}
+
+function recomputeTotals(manifest) {
+  manifest.totals = {
+    files: manifest.files.length,
+    bytes: manifest.files.reduce((sum, file) => sum + (Number.isInteger(file.bytes) ? file.bytes : 0), 0),
+  };
 }
 
 test('builds an inert, deterministic package from the staged web output', async () => {
@@ -228,6 +263,131 @@ test('verification reports tampering, unlisted files and a lost homepage', async
   }
 });
 
+test('verification rejects unsafe, duplicate and conflicting manifest paths before reading files', async () => {
+  const fx = await fixture();
+  try {
+    await buildCloudflareRelease({ sourceRoot: fx.flagship, dest: fx.dest });
+    // A file outside the package that a traversal path would reach if it were read.
+    await writeFile(join(fx.root, 'outside.txt'), 'outside');
+
+    await editManifest(fx.dest, (manifest) => {
+      const first = manifest.files[0];
+      manifest.files.push(
+        { path: '../outside.txt', bytes: 7, sha256: sha256('outside') },
+        { path: '/etc/passwd', bytes: 1, sha256: 'a'.repeat(64) },
+        { path: 'app/build/web/../escape', bytes: 1, sha256: 'a'.repeat(64) },
+        { path: 'app/build/web\\main.dart.js', bytes: 1, sha256: 'a'.repeat(64) },
+        { ...first },
+        { path: 'app/build/web/main.dart.js/child', bytes: 1, sha256: 'a'.repeat(64) },
+      );
+      recomputeTotals(manifest);
+    });
+
+    const result = await verifyCloudflareRelease(fx.dest);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.includes('unsafe manifest path: ../outside.txt'));
+    assert.ok(result.problems.includes('unsafe manifest path: /etc/passwd'));
+    assert.ok(result.problems.includes('unsafe manifest path: app/build/web/../escape'));
+    assert.ok(result.problems.includes('unsafe manifest path: app/build/web\\main.dart.js'));
+    assert.ok(result.problems.includes('duplicate manifest path: app/build/web/assets/assets/brand/hero.jpg'));
+    assert.ok(result.problems.some((problem) => problem.startsWith('conflicting manifest paths:')));
+    // The traversal target was never opened, so it is not reported as a size or hash mismatch.
+    assert.ok(!result.problems.some((problem) => problem.includes('outside.txt') && !problem.startsWith('unsafe manifest path')));
+  } finally {
+    await rm(fx.root, { recursive: true, force: true });
+  }
+});
+
+test('verification reports missing required files, totals and route mismatches', async () => {
+  const fx = await fixture();
+  try {
+    await buildCloudflareRelease({ sourceRoot: fx.flagship, dest: fx.dest });
+    await rm(join(fx.dest, HERO_FILE));
+    await editManifest(fx.dest, (manifest) => {
+      manifest.files = manifest.files.filter((file) => file.path !== HERO_FILE);
+      manifest.routes.files = manifest.routes.files.filter((route) => route !== '/assets/assets/brand/hero.jpg');
+      manifest.totals.bytes -= 1;
+    });
+
+    const result = await verifyCloudflareRelease(fx.dest);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.includes(`missing required file: ${HERO_FILE}`));
+    assert.ok(result.problems.includes('the route inventory is missing the hero image: /assets/assets/brand/hero.jpg'));
+    assert.ok(result.problems.includes('manifest totals do not match the file count'));
+    assert.ok(result.problems.includes('manifest totals do not match the file sizes'));
+  } finally {
+    await rm(fx.root, { recursive: true, force: true });
+  }
+});
+
+test('verification reports duplicate routes and routes without packaged files', async () => {
+  const fx = await fixture();
+  try {
+    await buildCloudflareRelease({ sourceRoot: fx.flagship, dest: fx.dest });
+    await editManifest(fx.dest, (manifest) => {
+      manifest.routes.files.push('/main.dart.js', '/assets/missing.png');
+    });
+
+    const result = await verifyCloudflareRelease(fx.dest);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.includes('duplicate route in the inventory: /main.dart.js'));
+    assert.ok(result.problems.includes('route inventory names an unpackaged file: /assets/missing.png'));
+  } finally {
+    await rm(fx.root, { recursive: true, force: true });
+  }
+});
+
+test('verification refuses symlinked ancestors instead of reading through them', async () => {
+  const fx = await fixture();
+  try {
+    await buildCloudflareRelease({ sourceRoot: fx.flagship, dest: fx.dest });
+    const assets = join(fx.dest, 'app/build/web/assets');
+    const moved = join(fx.root, 'moved-assets');
+    await rename(assets, moved);
+    await symlink(moved, assets);
+
+    const result = await verifyCloudflareRelease(fx.dest);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.includes('symlinked path: app/build/web/assets'));
+    assert.ok(!result.problems.some((problem) => problem.startsWith('sha256 mismatch')), 'nothing is read through the link');
+  } finally {
+    await rm(fx.root, { recursive: true, force: true });
+  }
+});
+
+test('verification reports invalid entry metadata and missing files', async () => {
+  const fx = await fixture();
+  try {
+    await buildCloudflareRelease({ sourceRoot: fx.flagship, dest: fx.dest });
+    await rm(join(fx.dest, 'app/build/web/version.json'));
+    await editManifest(fx.dest, (manifest) => {
+      const entry = manifest.files.find((file) => file.path === 'app/build/web/main.dart.js');
+      entry.sha256 = 'not-a-hash';
+      const other = manifest.files.find((file) => file.path === 'app/build/web/version.json');
+      other.bytes = -1;
+    });
+
+    const result = await verifyCloudflareRelease(fx.dest);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.includes('invalid sha256 for app/build/web/main.dart.js'));
+    assert.ok(result.problems.includes('invalid size for app/build/web/version.json'));
+
+    // Once the metadata is valid again, the missing file is reported.
+    const clean = await fixture();
+    try {
+      await buildCloudflareRelease({ sourceRoot: clean.flagship, dest: clean.dest });
+      await rm(join(clean.dest, 'app/build/web/version.json'));
+      const missing = await verifyCloudflareRelease(clean.dest);
+      assert.equal(missing.ok, false);
+      assert.ok(missing.problems.includes('missing file: app/build/web/version.json'));
+    } finally {
+      await rm(clean.root, { recursive: true, force: true });
+    }
+  } finally {
+    await rm(fx.root, { recursive: true, force: true });
+  }
+});
+
 test('refuses unsafe destinations', async () => {
   const fx = await fixture();
   try {
@@ -251,7 +411,7 @@ test('refuses unsafe destinations', async () => {
   }
 });
 
-test('refuses symlinks, secrets, collisions, debug output and incomplete builds', async () => {
+test('refuses symlinks, secrets, collisions and incomplete builds, and drops debug output', async () => {
   const symlinked = await fixture();
   try {
     await symlink(
@@ -286,12 +446,15 @@ test('refuses symlinks, secrets, collisions, debug output and incomplete builds'
     await rm(collision.root, { recursive: true, force: true });
   }
 
+  // package-preview.mjs skips debug/ before staging, so it never reaches the release.
   const debug = await fixture({ build: { ...BUILD_FILES, 'debug/extra.js': '// debug' } });
   try {
-    await assert.rejects(
-      buildCloudflareRelease({ sourceRoot: debug.flagship, dest: debug.dest }),
-      /debug output/,
-    );
+    const built = await buildCloudflareRelease({ sourceRoot: debug.flagship, dest: debug.dest });
+    const paths = built.manifest.files.map((file) => file.path);
+    assert.ok(!paths.some((path) => path.includes('debug')), 'debug output is skipped before staging');
+    await assert.rejects(access(join(debug.dest, 'app/build/web/debug/extra.js')), { code: 'ENOENT' });
+    const verified = await verifyCloudflareRelease(debug.dest);
+    assert.equal(verified.ok, true, verified.problems.join('; '));
   } finally {
     await rm(debug.root, { recursive: true, force: true });
   }
