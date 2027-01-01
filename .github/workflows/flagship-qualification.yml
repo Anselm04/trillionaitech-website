@@ -45,6 +45,7 @@ jobs:
           test -x "$CHROME_PATH"
           node --test ../server/static.test.ts ../server/revalidation.test.ts
           node preflight.mjs
+          node --test package-preview.test.mjs
           node --test preview.test.mjs
           node qualify.mjs 2>&1 | tee "$RUNNER_TEMP/flagship.log"
       - name: Map browser error locations to Dart
