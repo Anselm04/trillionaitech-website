@@ -37,6 +37,30 @@ test('existing customers get the digital shop policy without booking or disclosi
   }
 });
 
+test('short contact follow-ups keep the support mailbox only in a purchase conversation', () => {
+  const prior=ask('My download link expired').context;
+  assert.equal(prior,'order-help');
+  for (const [message,locale] of [
+    ['What is the email address?', 'en'], ['Who should I email?', 'en'],
+    ['Email address please', 'en'], ['What’s your support email?', 'en'],
+    ['¿Cuál es su correo electrónico?', 'es'], ['¿A quién debo escribir?', 'es'],
+    ['Correo de soporte, por favor', 'es'],
+  ] as const) {
+    const follow=ask(message,locale,prior);
+    assert.equal(follow.context,'order-help',message);
+    assert.equal(follow.action,'human');
+    assert.ok(follow.reply.includes('support@trillionaitech.com'));
+    assert.notEqual(ask(message,locale).context,'order-help');
+  }
+  for (const message of ['Who should I email about a booking app?',
+    'What is the email address for a consultation?', 'Correo para una nueva web']) {
+    const contactResult=ask(message,'en',prior);
+    assert.equal(contactResult.context,'human',message);
+    assert.match(contactResult.reply,contact);
+    assert.doesNotMatch(contactResult.reply,/support@/);
+  }
+});
+
 test('buyer support does not take over new projects, general questions or appointments', () => {
   for (const [message,target] of [
     ['Build me a new website for paid downloads','website-development'],
@@ -79,6 +103,116 @@ test('negation, cancellation and unrelated bookings do not trigger a new request
   for (const message of ["Don't book me in", 'I do not want a consultation', 'Cancel my appointment',
     'No quiero reservar una cita', 'No agendar una consulta', 'book a hotel', 'Where can I buy a book?']) {
     assert.notEqual(ask(message).action,'book',message);
+  }
+});
+
+test('declining an invitation closes the booking topic without restarting the introduction', () => {
+  for (const [locale,invitation,decline] of [
+    ['en','Can we arrange a call?', 'No, thanks.'],
+    ['en','Book a consultation', 'Not now'],
+    ['en','Book a consultation', 'No, thank you for now'],
+    ['es','Quisiera reservar una cita', 'No gracias'],
+    ['es','Agendar consulta', 'Ahora no'],
+    ['es','Quiero programar una cita', 'No, gracias por ahora'],
+  ] as const) {
+    const open=ask(invitation,locale);
+    assert.equal(open.action,'book',invitation);
+    const result=ask(decline,locale,open.context);
+    assert.equal(result.action,'none',decline);
+    assert.equal(result.context,'declined');
+    assert.match(result.reply,locale==='es' ? /De acuerdo/ : /No problem/);
+    assert.doesNotMatch(result.reply,/websites|webs|@|cancel|reserv|book|hora|slot/i);
+    assert.equal(ask(invitation,locale,result.context).action,'book');
+  }
+  assert.equal(ask('No thanks, how much is a mobile app?', 'en','book').context,'mobile-apps');
+});
+
+test('a visitor asking about a prior appointment needs a status check, not a second appointment', () => {
+  for (const [message,locale,context] of [
+    ['What time is my meeting?', 'en'],
+    ['I have a booking', 'en'],
+    ['I have an appointment', 'en'],
+    ['My appointment was cancelled', 'en'],
+    ['My booking on your website was canceled', 'en'],
+    ['We already booked a call', 'en'],
+    ['The app says my appointment is canceled', 'en'],
+    ['What time did I book?', 'en'],
+    ['I already made a booking', 'en'],
+    ['Can you check my reservation?', 'en'],
+    ['What time is it?', 'en', 'book'],
+    ['I booked a consultation about a mobile app', 'en'],
+    ['¿A qué hora es mi reunión?', 'es'],
+    ['Tengo una reserva', 'es'],
+    ['Mi cita fue cancelada', 'es'],
+    ['Ya reservé una consulta', 'es'],
+    ['¿A qué hora es?', 'es', 'book'],
+    ['Cancelaron mi cita en la web', 'es'],
+  ] as const) {
+    const result=ask(message,locale,context);
+    assert.equal(result.action,'human',message);
+    assert.equal(result.context,'human',message);
+    assert.match(result.reply,locale==='es' ? /no puede confirmar/ : /cannot confirm/);
+    assert.match(result.reply,contact);
+  }
+});
+
+test('booking tools are service enquiries even after an invitation or a product discussion', () => {
+  for (const [message,locale,service] of [
+    ['Can you help my clients book appointments online?', 'en', 'custom-software'],
+    ['I need a website where clients can schedule appointments', 'en', 'website-development'],
+    ['I have a website where customers can book appointments', 'en', 'website-development'],
+    ['A website for bookings', 'en', 'website-development'],
+    ['I need a booking page', 'en', 'website-development'],
+    ['Un formulario de reserva', 'es', 'website-development'],
+    ['I want a booking app with email reminders', 'en', 'mobile-apps'],
+    ['Quiero una app de reservas con recordatorios por correo electrónico', 'es', 'mobile-apps'],
+    ['Build a booking app for a salon', 'en', 'mobile-apps'],
+    ['An app for booking appointments', 'en', 'mobile-apps'],
+    ['Can you build an appointment booking app?', 'en', 'mobile-apps'],
+    ['I want a customer portal for booking', 'en', 'custom-software'],
+    ['Automate my appointment reminders', 'en', 'business-automation'],
+    ['Quiero una web para reservar citas', 'es', 'website-development'],
+    ['Una aplicación de reservas', 'es', 'mobile-apps'],
+    ['Quiero una aplicación móvil para agendar citas', 'es', 'mobile-apps'],
+    ['Un portal donde mis clientes puedan reservar citas', 'es', 'custom-software'],
+    ['Necesito un sistema de reservas', 'es', 'custom-software'],
+    ['Quiero que mis clientes puedan agendar citas', 'es', 'custom-software'],
+    ['Automatizar las reservas de mis clientes', 'es', 'business-automation'],
+  ] as const) {
+    for (const prior of [undefined,'book','products']) {
+      const result=ask(message,locale,prior);
+      assert.equal(result.action,'none',message);
+      assert.equal(result.context,service,message);
+      assert.match(result.reply,locale==='es' ? /citas|reservas/ : /appointments|bookings/);
+      assert.doesNotMatch(result.reply,/slot picker|selector de horarios|@/);
+      const followUp=ask(locale==='es'?'¿Cuánto cuesta?':'How much?',locale,result.context);
+      assert.equal(followUp.context,service);
+      assert.match(followUp.reply,locale==='es'?/presupuesto por escrito/:/written estimate/);
+    }
+  }
+  assert.match(ask('How much to build a booking website?').reply,/written estimate/);
+  assert.match(ask('How much does it cost to book an appointment?').reply,/written estimate/);
+  assert.match(ask('¿Cuánto cuesta una app de reservas?', 'es').reply,/presupuesto por escrito/);
+  assert.equal(ask('Can AppForge build a booking app?').context,'appforge');
+});
+
+test('direct visitor requests to meet about a project still open the consultation options', () => {
+  for (const [message,locale] of [
+    ['Can I have an appointment?', 'en'],
+    ['Please book my appointment', 'en'],
+    ['Can I book a consultation about my booking website?', 'en'],
+    ['Schedule a meeting to discuss a booking app', 'en'],
+    ['I would like a meeting with you to discuss my booking app', 'en'],
+    ['Can I book a call for a quote?', 'en'],
+    ['Please arrange a call about our customer portal', 'en'],
+    ['Book a call to discuss appointment automation', 'en'],
+    ['Quiero agendar mi consulta', 'es'],
+    ['Reservar una cita para hablar de mi sistema de reservas', 'es'],
+    ['Quiero reservar una consulta para mi página web', 'es'],
+  ] as const) {
+    const result=ask(message,locale,'custom-software');
+    assert.equal(result.action,'book',message);
+    assert.match(result.reply,locale==='es'? /solo para pruebas/ : /for testing only/);
   }
 });
 

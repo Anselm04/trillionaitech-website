@@ -195,6 +195,16 @@ jobs:
               AND e.brief='Delayed local response qualification'
               AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
           echo 'PASS: timed-out response and manual retry share one receipt, with four independent pending items'
+      - name: Exercise the compiled AI dialog with real CPU generation and private calendar
+        working-directory: platform/flagship/server
+        run: |
+          set -euo pipefail
+          export CHROME_PATH="$(command -v google-chrome)"
+          export FLAGSHIP_LOCAL_MODEL="$RUNNER_TEMP/SmolLM2-135M-Instruct"
+          bash prepare-planner.sh
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund @huggingface/transformers@3.8.1
+          node --test ../browser/consultation.test.mjs
+
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -263,3 +273,22 @@ jobs:
           export OUTBOX_DISPOSABLE_TEST=yes OUTBOX_FIXTURE_TOKEN="$(openssl rand -hex 32)"
           psql -X -v ON_ERROR_STOP=1 -c "CREATE TABLE flagship.test_marker(token text); INSERT INTO flagship.test_marker VALUES ('$OUTBOX_FIXTURE_TOKEN')"
           node --test outbox/test/integration.test.ts
+
+  local-planner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Qualify constrained generation on CPU with public model weights
+        working-directory: platform/flagship/server
+        run: |
+          set -euo pipefail
+          export FLAGSHIP_LOCAL_MODEL="$RUNNER_TEMP/SmolLM2-135M-Instruct"
+          bash prepare-planner.sh
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund @huggingface/transformers@3.8.1
+          node qualify-planner.ts

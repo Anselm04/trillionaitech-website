@@ -51,6 +51,7 @@ const SERVER_FILES = Object.freeze([
   'calendar.ts',
   'confirmation.ts',
   'consultant.ts',
+  'planner.ts',
   'static.ts',
   'package.json',
   'package-lock.json',
@@ -79,7 +80,7 @@ offline for review.
                  inside the source tree, or if the source tree sits inside it.
 
 Included: app/build/web (without source maps, debug artefacts or dotfiles),
-server/{main.ts,api.ts,calendar.ts,confirmation.ts,consultant.ts,static.ts,package.json,package-lock.json},
+server/{main.ts,api.ts,calendar.ts,confirmation.ts,consultant.ts,planner.ts,static.ts,package.json,package-lock.json},
 catalogue.json and enquiry-subjects.json.
 
 Nothing is uploaded, deployed or sent over the network.`;

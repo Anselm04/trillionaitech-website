@@ -126,3 +126,39 @@ Run `node --test server/recovery.test.ts server/startup.test.ts` from
 `platform/flagship` to verify recovery on disposable data. These checks
 exercise local files only. An external booking or email requires independent
 provider confirmation.
+
+## Test local AI suggestions
+
+The optional CPU model adds a scenario and a follow-up question to a project
+answer. It selects among 18 reviewed combinations per topic by constrained
+token generation. Only a service category and a booking feature flag shape
+the prompt. English and Spanish share the same choices. A local classifier
+handles service routing, pricing, refusals and support. Only the visitor can
+start and confirm a reservation through the separate calendar controls.
+
+From the source checkout on Linux with Node 24, use a disposable directory
+outside the site. Setup downloads public files from Hugging Face at a fixed
+revision and the npm runtime. No account or model API key is used.
+
+```bash
+cd platform/flagship/server
+export FLAGSHIP_LOCAL_MODEL="$(mktemp -d)/SmolLM2-135M-Instruct"
+bash prepare-planner.sh
+npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund @huggingface/transformers@3.8.1
+node qualify-planner.ts
+```
+
+The HTTP check requires actual model output, keeps the calendar closed and
+blocks fetch from the model. Use the same environment for the compiled
+browser test in the source tree. Build Flutter and install browser dependencies
+as described in the browser guide, set CHROME_PATH and run
+`node --test ../browser/consultation.test.mjs` from the server directory.
+The browser checks a visible AI suggestion before the synthetic booking.
+
+Leave FLAGSHIP_LOCAL_MODEL unset for the standard preview. The preview
+package excludes weights and third-party runtime files. When explicitly
+configured, missing or unverified weights stop startup. A busy model,
+an inference error, an invalid answer or a result later than 4.5 seconds
+leaves the initial reply intact. The limit discards late results. It cannot
+interrupt native CPU work. Review latency and resource use on the intended
+host before any activation.

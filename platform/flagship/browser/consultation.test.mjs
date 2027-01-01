@@ -17,7 +17,10 @@ test('a real chat finds a test slot and confirmation reaches both private mailbo
   const calendar=new ConsultationCalendar(file);
   const slot={id:'visit',start:'2099-01-03T00:15:00.000Z',end:'2099-01-03T00:45:00.000Z'};
   calendar.addSlot(slot);
-  const server=website(undefined,undefined,WEB_ROOT,calendar,inbox);
+  const planner=process.env.FLAGSHIP_LOCAL_MODEL
+    ? await (await import('../server/planner.ts')).loadPlanner(process.env.FLAGSHIP_LOCAL_MODEL,WEB_ROOT)
+    : undefined;
+  const server=website(undefined,undefined,WEB_ROOT,calendar,inbox,planner);
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
@@ -57,6 +60,9 @@ test('a real chat finds a test slot and confirmation reaches both private mailbo
   await typeInto(page,'Your question','I need a website for my business',0);
   await press('Send message');
   await waitForText(page,'For a new website');
+  if (planner) await waitForText(page,'Local AI suggestion');
+  assert.deepEqual(calendar.slots(),[slot]);
+  assert.deepEqual(readdirSync(inbox),[]);
   await typeInto(page,'Your question','Book me in',0);
   await press('Send message');
   await waitForText(page,'Choose a time in your local time zone.');
