@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import 'consultation.dart';
 import 'content.dart';
@@ -1392,17 +1391,7 @@ class _PurchaseSupport extends StatefulWidget {
 }
 
 class _PurchaseSupportState extends State<_PurchaseSupport> {
-  bool? _copied;
   bool _showAddress = false;
-
-  Future<void> _copyAddress() async {
-    try {
-      await Clipboard.setData(const ClipboardData(text: purchaseSupportEmail));
-      if (mounted) setState(() => _copied = true);
-    } catch (_) {
-      if (mounted) setState(() => _copied = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1417,27 +1406,7 @@ class _PurchaseSupportState extends State<_PurchaseSupport> {
         BodyText(es
             ? 'Para consultar sobre un pedido o un reembolso, escriba directamente a soporte. No introduzca datos de su pedido en el formulario de prueba. Nunca envíe contraseñas ni datos de tarjetas.'
             : 'For help with an order or a refund, email support directly. Keep order details out of the test form. Never send passwords or card details.'),
-        SelectableText(
-          purchaseSupportEmail,
-          key: const ValueKey('purchase-support-email'),
-          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-          onPressed: _copyAddress,
-          child: Text(es ? 'Copiar correo de soporte' : 'Copy support email'),
-        ),
-        if (_copied != null)
-          Semantics(
-            container: true,
-            liveRegion: true,
-            child: Text(_copied!
-                ? (es ? 'Correo de soporte copiado.' : 'Support email copied.')
-                : (es
-                    ? 'Seleccione y copie la dirección de soporte manualmente.'
-                    : 'Select and copy the support address manually.')),
-          ),
+        const ContactEmail(email: purchaseSupportEmail),
         const SizedBox(height: 8),
         Semantics(
           key: const ValueKey('refund-policy'),
@@ -1491,23 +1460,24 @@ class LegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final es = LocaleScope.stringsOf(context).isTranslated;
+    final es = LocaleScope.stringsOf(context).isSpanish;
     final sections = isPrivacy
         ? (es ? esPrivacySections : privacySections)
-        : termsSections;
+        : (es ? esTermsSections : termsSections);
     return PageBody(
       maxWidth: 820,
       children: <Widget>[
         Eyebrow(es ? (isPrivacy ? 'Privacidad' : 'Términos') : (isPrivacy ? 'Privacy' : 'Terms')),
         const SizedBox(height: 10),
         _PageHeading(
-          isPrivacy ? (es ? 'Política de privacidad' : 'Privacy policy') : 'Terms of use',
+          isPrivacy
+              ? (es ? 'Política de privacidad' : 'Privacy policy')
+              : (es ? 'Términos de uso' : 'Terms of use'),
         ),
         const SizedBox(height: 14),
-        if (es && !isPrivacy)
-          const BodyText('Este borrador en inglés requiere revisión antes de publicarse.'),
-        BodyText(es && isPrivacy
-            ? 'Borrador. El titular de la empresa debe revisar este aviso antes de su publicación.'
+        BodyText(es
+            ? 'Borrador. Esta página describe el funcionamiento actual del sitio. '
+              'El titular de la empresa debe revisarla antes de su publicación.'
             : 'Draft. This page describes only what the website currently does and '
               'must be reviewed by the business owner before publication.'),
         for (final Section section in sections) ...<Widget>[

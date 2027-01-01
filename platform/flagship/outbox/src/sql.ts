@@ -33,21 +33,8 @@ export const OUTBOX_SQL = {
    * another worker is claiming is skipped rather than waited on, so N workers
    * claim N disjoint sets instead of blocking or double-claiming.
    */
-  claimDue: `
-    UPDATE flagship.outbox o
-       SET state = 'processing',
-           attempts = o.attempts + 1,
-           available_at = now() + ($2::int * interval '1 millisecond')
-     WHERE o.receipt IN (
-             SELECT receipt
-               FROM flagship.outbox
-              WHERE state = 'pending' AND available_at <= now()
-              ORDER BY available_at
-              FOR UPDATE SKIP LOCKED
-              LIMIT $1
-           )
-    RETURNING o.receipt, o.attempts
-  `,
+  claimDue: claimSql(false),
+  claimDueExcluding: claimSql(true),
 
   /** Load the enquiry behind each claimed receipt. */
   loadEnquiries: `
@@ -92,3 +79,24 @@ export const OUTBOX_SQL = {
     RETURNING receipt
   `,
 } as const;
+
+// Exclude prior receipts in the locked selection, before incrementing any
+// attempts. A retry can become due while another notification is in flight.
+function claimSql(exclude: boolean): string {
+  return `
+    UPDATE flagship.outbox o
+       SET state = 'processing',
+           attempts = o.attempts + 1,
+           available_at = now() + ($2::int * interval '1 millisecond')
+     WHERE o.receipt IN (
+             SELECT receipt
+               FROM flagship.outbox
+              WHERE state = 'pending' AND available_at <= now()
+                ${exclude ? "AND receipt <> ALL($3::uuid[])" : ""}
+              ORDER BY available_at
+              FOR UPDATE SKIP LOCKED
+              LIMIT $1
+           )
+    RETURNING o.receipt, o.attempts
+  `;
+}

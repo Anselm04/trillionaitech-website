@@ -6,6 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 type Slot = { id:string; start:string; end:string };
 type Booking = Slot & { receipt:string };
 type Request = { slotId:string; requestId:string; email:string; name:string; consent:true };
+type Notice = Booking & {email:string; consent_at:string; saved:number};
+const inboxKey = (root:string) => createHash('sha256').update(resolve(root)).digest('hex');
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -64,6 +66,12 @@ export class ConsultationCalendar {
                  (request_id IS NOT NULL AND fingerprint IS NOT NULL AND receipt IS NOT NULL AND
                   email IS NOT NULL AND name IS NOT NULL AND consent_at IS NOT NULL))
         ) STRICT;
+        CREATE TABLE IF NOT EXISTS consultation_mail (
+          receipt TEXT PRIMARY KEY REFERENCES consultations(receipt),
+          inbox TEXT NOT NULL, saved INTEGER NOT NULL DEFAULT 0 CHECK(saved IN (0,1)),
+          due INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0
+        ) STRICT;
+        CREATE INDEX IF NOT EXISTS pending_mail ON consultation_mail(inbox, due) WHERE saved=0;
       `);
     } catch (error) {
       this.#db.close();
@@ -105,7 +113,7 @@ export class ConsultationCalendar {
     `).all(new Date().toISOString()).map(row => ({ ...row } as Slot));
   }
 
-  book(input:Request):Booking {
+  book(input:Request, mailRoot?:string):Booking {
     if (!input || Object.keys(input).sort().join(',') !== 'consent,email,name,requestId,slotId' ||
         !validId(input.slotId) || input.consent !== true ||
         typeof input.requestId !== 'string' || !uuid.test(input.requestId) ||
@@ -133,18 +141,47 @@ export class ConsultationCalendar {
         RETURNING start, end
       `).get(requestId, fingerprint, receipt, email, name, now, id, now);
       if (!row) throw Error('unavailable');
+      // Only a new reservation made with the private inbox enabled can queue
+      // mail. Never backfill pre-existing or explicitly disabled bookings.
+      if (mailRoot) this.#db.prepare('INSERT INTO consultation_mail(receipt,inbox) VALUES (?,?)')
+        .run(receipt,inboxKey(mailRoot));
       return {id, start:String(row.start), end:String(row.end), receipt};
     });
   }
+
+  confirmation(receipt:string, root:string):Notice|undefined {
+    const row = this.#db.prepare(`
+      SELECT id,start,end,receipt,email,consent_at,saved,inbox
+      FROM consultation_mail JOIN consultations USING(receipt) WHERE receipt=?
+    `).get(receipt);
+    if (!row) return undefined;
+    if (row.inbox!==inboxKey(root)) throw Error('wrong_inbox');
+    return row as Notice;
+  }
+
+  pendingMail(root:string):string[] {
+    return this.#db.prepare(`
+      SELECT receipt FROM consultation_mail WHERE inbox=? AND saved=0 AND due<=?
+      ORDER BY due, receipt LIMIT 16
+    `).all(inboxKey(root),Date.now()).map(row=>String(row.receipt));
+  }
+
+  recordMailAttempt(receipt:string, saved:boolean):void {
+    // A concurrent failure cannot undo another publisher's success.
+    if (saved) this.#db.prepare('UPDATE consultation_mail SET saved=1 WHERE receipt=?').run(receipt);
+    else this.#db.prepare(`UPDATE consultation_mail SET failures=failures+1,
+      due=? + min(300000, 5000 * (1 << min(failures,6))) WHERE receipt=? AND saved=0`)
+      .run(Date.now(),receipt);
+  }
 }
 
-export function calendarEvent(slot:Booking):string {
+export function calendarEvent(slot:Booking, createdAt = new Date().toISOString()):string {
   const { start, end } = checkedSlot(slot);
   if (typeof slot.receipt !== 'string' || !uuid.test(slot.receipt)) throw Error('invalid');
   const stamp = (iso:string) => iso.slice(0, 19).replace(/[-:]/g, '') + 'Z';
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TrillionAI Tech//Consultations//EN',
-    'BEGIN:VEVENT', 'UID:urn:uuid:' + slot.receipt, 'DTSTAMP:' + stamp(new Date().toISOString()),
+    'BEGIN:VEVENT', 'UID:urn:uuid:' + slot.receipt, 'DTSTAMP:' + stamp(utc(createdAt)),
     'DTSTART:' + stamp(start), 'DTEND:' + stamp(end),
     'SUMMARY:TrillionAI Tech consultation (test) - no real appointment',
     'CLASS:PRIVATE', 'STATUS:TENTATIVE', 'TRANSP:TRANSPARENT',

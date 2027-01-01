@@ -68,11 +68,13 @@ enum _View { chat, calendar, details, receipt }
 class _AIConsultantState extends State<AIConsultant> {
   late final http.Client _client = widget.client ?? http.Client();
   final _message = TextEditingController();
+  final _questionFocus = FocusNode(debugLabel: 'Consultant question');
+  final _bookingFocus = FocusNode(debugLabel: 'Open consultation calendar');
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _scroll = ScrollController();
   final _turns = <({String question, String reply})>[];
-  String? _context, _error, _receipt, _ics, _copyFeedback;
+  String? _context, _error, _questionError, _receipt, _ics, _copyFeedback;
   _Json? _pending;
   final _form = GlobalKey<FormState>();
   _View _view = _View.chat;
@@ -94,6 +96,8 @@ class _AIConsultantState extends State<AIConsultant> {
   void dispose() {
     if (widget.client == null) _client.close();
     _message.dispose();
+    _questionFocus.dispose();
+    _bookingFocus.dispose();
     _name.dispose();
     _email.dispose();
     _scroll.dispose();
@@ -127,16 +131,22 @@ class _AIConsultantState extends State<AIConsultant> {
 
   Future<void> _send() async {
     final message = _message.text.trim();
-    if (_busy || message.isEmpty) return;
-    if (message.length > 800) {
-      setState(() => _error = _t('Please shorten your question.',
-          'Acorte su pregunta.'));
+    if (_busy) return;
+    if (message.isEmpty || message.length > 800) {
+      setState(() {
+        _error = null;
+        _questionError = message.isEmpty
+            ? _t('Enter a question.', 'Escriba una pregunta.')
+            : _t('Please shorten your question.', 'Acorte su pregunta.');
+      });
+      _questionFocus.requestFocus();
       return;
     }
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
+      _questionError = null;
     });
     try {
       final data = _read(await _request('chat', {
@@ -182,6 +192,7 @@ class _AIConsultantState extends State<AIConsultant> {
       _view = _View.calendar;
       _busy = true;
       _error = null;
+      _questionError = null;
       _mode = null;
       _choice = null;
       _consent = false;
@@ -210,6 +221,28 @@ class _AIConsultantState extends State<AIConsultant> {
             'El calendario no está disponible. Vuelva a intentarlo o consulte por correo.');
       });
     }
+  }
+
+  void _backToChat() {
+    _name.clear();
+    _email.clear();
+    setState(() {
+      _view = _View.chat;
+      _error = null;
+      _mode = null;
+      _choice = null;
+      _slots = [];
+      _consent = false;
+    });
+    // The calendar replaces the chat controls. Restore focus once the booking
+    // button is mounted again, without opening the phone's software keyboard.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _view != _View.chat) return;
+      final target = _bookingFocus.context;
+      if (target == null) return;
+      _bookingFocus.requestFocus();
+      Scrollable.ensureVisible(target, alignment: 0.5);
+    });
   }
 
   Future<void> _book() async {
@@ -337,21 +370,27 @@ class _AIConsultantState extends State<AIConsultant> {
     TextField(
       key: const ValueKey('ai-message'),
       controller: _message,
+      focusNode: _questionFocus,
       enabled: !_busy,
       minLines: 1,
       maxLines: 4,
       maxLength: 800,
       textInputAction: TextInputAction.send,
+      onChanged: (_) {
+        if (_questionError != null) setState(() => _questionError = null);
+      },
       onSubmitted: (_) => _send(),
       decoration: InputDecoration(
         border: const OutlineInputBorder(),
         labelText: _t('Your question', 'Su pregunta'),
+        errorText: _questionError,
+        errorMaxLines: 3,
       ),
     ),
     Wrap(spacing: 8, runSpacing: 6, children: [
       FilledButton(onPressed: _busy ? null : _send,
           child: Text(_t('Send message', 'Enviar mensaje'))),
-      OutlinedButton(onPressed: _busy ? null : _loadSlots,
+      OutlinedButton(focusNode: _bookingFocus, onPressed: _busy ? null : _loadSlots,
           child: Text(_t('Book consultation', 'Reservar consulta'))),
     ]),
     if (_human) _status(_t('To speak with a person, email the team directly.',
@@ -361,7 +400,7 @@ class _AIConsultantState extends State<AIConsultant> {
   List<Widget> _calendar() => [
     if (_context == 'book' && _turns.isNotEmpty) _status(_turns.last.reply),
     if (_mode != null && _error == null)
-      Text(_slots.isEmpty
+      _status(_slots.isEmpty
           ? _t('No times are available. Try later or email us.',
               'No hay horarios disponibles. Inténtelo más tarde o escríbanos.')
           : _t('Choose a time in your local time zone.',
@@ -530,18 +569,7 @@ class _AIConsultantState extends State<AIConsultant> {
               if (_view != _View.chat && _view != _View.receipt &&
                   !_busy && _pending == null)
                 TextButton(
-                  onPressed: () {
-                    _name.clear();
-                    _email.clear();
-                    setState(() {
-                      _view = _View.chat;
-                      _error = null;
-                      _mode = null;
-                      _choice = null;
-                      _consent = false;
-                    });
-                    _position(bottom: true);
-                  },
+                  onPressed: _backToChat,
                   child: Text(_t('Back to chat', 'Volver al chat')),
                 ),
               const Divider(height: 24),

@@ -1,5 +1,5 @@
 import { serve } from './static.ts';
-import { deliverTestConfirmation, isTestRecipient } from './confirmation.ts';
+import { saveConfirmation, isTestRecipient } from './confirmation.ts';
 import { consult } from './consultant.ts';
 import { type ConsultationCalendar, calendarEvent } from './calendar.ts';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -173,12 +173,18 @@ export function website(store?:Store, origin?:string, webRoot?:string, calendar?
         if(keys!=='consent,email,name,requestId,slotId'||b.consent!==true||!isTestRecipient(b.email)||
            !validText(b.name)||!validText(b.email)||!validText(b.slotId)||!validText(b.requestId))
           return send(422,{error:'invalid_booking'});
-        const booked=calendar.book(b);
-        // Delivery happens after the durable booking. A retry of the same
-        // request can finish interrupted delivery without another reservation.
-        if(mailRoot)deliverTestConfirmation(mailRoot,booked,b.email);
-        return send(200,{...booked,mode:'test',ics:calendarEvent(booked),
-          confirmation:mailRoot?'local':'disabled'});
+        const booked=calendar.book(b,mailRoot);
+        // The intent committed with the reservation. If publication fails,
+        // either a replay or the server recovery loop can finish it.
+        try {
+          const stamp=mailRoot ? saveConfirmation(calendar,mailRoot,booked.receipt) : undefined;
+          return send(200,{...booked,mode:'test',ics:calendarEvent(booked,stamp),
+            confirmation:stamp?'local':'disabled'});
+        } catch {
+          // A journal conflict is not a slot conflict. The client must retain
+          // this request ID for replay because the booking already committed.
+          return send(503,{error:'unconfirmed'});
+        }
       }catch(e){
         if(e instanceof Error && e.message==='invalid')return send(422,{error:'invalid_request'});
         if(e instanceof Error && ['unavailable','conflict'].includes(e.message))

@@ -1,18 +1,12 @@
-// The public contact address, with a one-tap copy.
-//
-// The audited Contact page showed the address as plain selectable text only, so
-// a visitor on a phone had to long-press, drag the selection handles and hope.
-// This keeps the address selectable — the fallback that always works — and adds
-// a Copy email button that touches the clipboard only when it is pressed.
-//
-// Nothing is sent, stored or logged here: `Clipboard.setData` writes to the
-// local clipboard, and the address is passed in by the caller, so this file
-// holds no contact details of its own.
+// Direct email stays under the visitor's control. Opening a draft, writing to
+// the clipboard and manually selecting the address are separate actions.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'content.dart' show PublicMailbox;
 import 'i18n/locale_scope.dart';
+import 'mail_link_stub.dart' if (dart.library.js_interop) 'mail_link_web.dart';
 
 /// English and Spanish for the few strings this widget adds.
 ///
@@ -22,61 +16,88 @@ import 'i18n/locale_scope.dart';
 String _t(bool translated, String english, String spanish) =>
     translated ? spanish : english;
 
-/// What the last copy attempt did. `idle` renders no feedback at all.
-enum _CopyOutcome { idle, copied, failed }
+enum _Outcome { idle, requested, copied, failed }
 
 /// The public contact address, with a Copy email button.
 class ContactEmail extends StatefulWidget {
-  const ContactEmail({super.key, required this.email});
+  const ContactEmail({super.key, required this.email, this.openEmail = openEmailApp});
 
   /// The address to show and copy, for example `hello@trillionaitech.com`.
   final String email;
+  final ValueChanged<PublicMailbox>? openEmail;
 
   @override
   State<ContactEmail> createState() => _ContactEmailState();
 }
 
 class _ContactEmailState extends State<ContactEmail> {
-  _CopyOutcome _outcome = _CopyOutcome.idle;
+  int _revision = 0;
+  _Outcome _outcome = _Outcome.idle;
 
   @override
   void didUpdateWidget(ContactEmail oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A different address makes the previous feedback a lie.
-    if (oldWidget.email != widget.email) _outcome = _CopyOutcome.idle;
+    if (oldWidget.email != widget.email) {
+      _revision++;
+      _outcome = _Outcome.idle;
+    }
+  }
+
+  void _open(PublicMailbox mailbox, ValueChanged<PublicMailbox> launch) {
+    _revision++;
+    try {
+      launch(mailbox);
+    } catch (_) {
+      // A missing handler can also fail silently. Show the fallback either way.
+    }
+    if (mounted) setState(() => _outcome = _Outcome.requested);
   }
 
   Future<void> _copy() async {
+    final revision = ++_revision;
     final String address = widget.email.trim();
     if (address.isEmpty) {
-      setState(() => _outcome = _CopyOutcome.failed);
+      setState(() => _outcome = _Outcome.failed);
       return;
     }
     try {
       await Clipboard.setData(ClipboardData(text: address));
       // The await can outlive the widget: a dialog closed, a route replaced.
-      if (!mounted || widget.email.trim() != address) return;
-      setState(() => _outcome = _CopyOutcome.copied);
+      if (!mounted || revision != _revision) return;
+      setState(() => _outcome = _Outcome.copied);
     } catch (_) {
       // A browser refuses clipboard writes without a user gesture, on an
       // insecure origin, or when the permission is denied. Say so plainly and
       // point at the selection that always works rather than pretending.
-      if (!mounted || widget.email.trim() != address) return;
-      setState(() => _outcome = _CopyOutcome.failed);
+      if (!mounted || revision != _revision) return;
+      setState(() => _outcome = _Outcome.failed);
     }
   }
 
-  String? _feedback(bool translated) {
+  String? _feedback(bool translated, bool support) {
     switch (_outcome) {
-      case _CopyOutcome.idle:
+      case _Outcome.idle:
         return null;
-      case _CopyOutcome.copied:
+      case _Outcome.requested:
+        return _t(translated,
+            'If no draft opened, copy the address and paste it into a new email.',
+            'Si no se abrió un borrador, copie la dirección y péguela en un correo nuevo.');
+      case _Outcome.copied:
+        if (support) {
+          return _t(translated, 'Support email copied.', 'Correo de soporte copiado.');
+        }
         return _t(
           translated,
           'Copied ${widget.email.trim()} to the clipboard.',
           'Se copió ${widget.email.trim()} en el portapapeles.',
         );
-      case _CopyOutcome.failed:
+      case _Outcome.failed:
+        if (support) {
+          return _t(translated,
+              'Select and copy the support address manually.',
+              'Seleccione y copie la dirección de soporte manualmente.');
+        }
         return _t(
           translated,
           'Could not copy automatically. Select the address above and copy it by hand.',
@@ -88,13 +109,22 @@ class _ContactEmailState extends State<ContactEmail> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    final bool translated = LocaleScope.stringsOf(context).isTranslated;
-    final String? feedback = _feedback(translated);
-    final bool copied = _outcome == _CopyOutcome.copied;
+    final bool translated = LocaleScope.stringsOf(context).isSpanish;
+    final mailbox = PublicMailbox.forAddress(widget.email);
+    final launch = widget.openEmail;
+    final support = mailbox == PublicMailbox.purchases;
+    final feedback = _feedback(translated, support);
+    final copied = _outcome == _Outcome.copied;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (mailbox != null && launch != null) ...[
+          Text(_t(translated,
+              'Only the address is filled in. Write, review and send the message yourself.',
+              'Solo se incluye la dirección. Escriba, revise y envíe el mensaje usted mismo.')),
+          const SizedBox(height: 8),
+        ],
         // Wrap rather than Row: at 320px, or at 200% text, the button drops
         // below the address instead of overflowing the card.
         Wrap(
@@ -104,15 +134,26 @@ class _ContactEmailState extends State<ContactEmail> {
           children: <Widget>[
             SelectableText(
               widget.email,
+              key: support ? const ValueKey('purchase-support-email') : null,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurface,
               ),
             ),
+            if (mailbox != null && launch != null)
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: () => _open(mailbox, launch),
+                child: Text(support
+                    ? _t(translated, 'Open email app for support', 'Abrir el correo para soporte')
+                    : _t(translated, 'Open email app', 'Abrir la aplicación de correo')),
+              ),
             TextButton.icon(
               onPressed: _copy,
               icon: const Icon(Icons.copy, size: 18),
-              label: Text(_t(translated, 'Copy email', 'Copiar correo')),
+              label: Text(support
+                  ? _t(translated, 'Copy support email', 'Copiar correo de soporte')
+                  : _t(translated, 'Copy email', 'Copiar correo')),
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, 48),
                 padding: const EdgeInsets.symmetric(
@@ -143,9 +184,9 @@ class _ContactEmailState extends State<ContactEmail> {
                   Icon(
                     copied ? Icons.check_circle_outline : Icons.info_outline,
                     size: 16,
-                    color: copied
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.error,
+                    color: _outcome == _Outcome.failed
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.primary,
                   ),
                   const SizedBox(width: 8),
                   Flexible(
@@ -153,9 +194,9 @@ class _ContactEmailState extends State<ContactEmail> {
                       feedback,
                       style: theme.textTheme.bodySmall?.copyWith(
                         height: 1.4,
-                        color: copied
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.error,
+                        color: _outcome == _Outcome.failed
+                            ? theme.colorScheme.error
+                            : theme.colorScheme.primary,
                       ),
                     ),
                   ),

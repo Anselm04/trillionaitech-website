@@ -641,8 +641,8 @@ class SiteLanguageSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
                 s.isTranslated
-                    ? 'Algunas páginas, incluidos los textos legales, siguen en inglés.'
-                    : 'Some pages, including legal information, are available only in English.'),
+                    ? 'Los textos que aún no se hayan traducido se mostrarán en inglés.'
+                    : 'Text without a Spanish translation appears in English.'),
             const SizedBox(height: 12),
             for (final LocaleOption option in supportedLocales)
               ListTile(

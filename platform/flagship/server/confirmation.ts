@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync,
+  closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync,
   realpathSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { calendarEvent } from './calendar.ts';
+import { calendarEvent, type ConsultationCalendar } from './calendar.ts';
 
 type Booking = Parameters<typeof calendarEvent>[0];
 const team = 'team@example.invalid';
@@ -18,10 +18,10 @@ export function isTestRecipient(email:unknown):email is string {
     email.toLowerCase() !== team;
 }
 
-function message(to:string, key:string, booking:Booking, event?:string):string {
+function message(to:string, key:string, booking:Booking, createdAt:string, event?:string):string {
   const headers = [
     'From: TrillionAI Tech Test <calendar@example.invalid>', 'To: ' + to,
-    'Date: ' + new Date().toUTCString().replace('GMT', '+0000'),
+    'Date: ' + new Date(createdAt).toUTCString().replace('GMT', '+0000'),
     'Message-ID: <' + key + '@example.invalid>',
     'Subject: TEST consultation ' + (event ? 'confirmation' : 'alert') + ' - no real booking',
     'MIME-Version: 1.0', 'Auto-Submitted: auto-generated',
@@ -98,20 +98,24 @@ export function prepareTestInbox(root:string):void {
   provision(root).close();
 }
 
-function publish(root:string, key:string, content:string) {
+function publish(root:string, key:string, content:string, alreadyPublished=false) {
   const dest = join(root, 'new', key);
-  // A crash can leave an already published message without a journal entry.
-  // Check new before cur to cover the normal Maildir read transition.
-  if (lstatSync(dest, {throwIfNoEntry:false})) {
-    privatePath(dest, false, {root,key});
+  // Scan new before cur so a reader moving the message can only cause
+  // a safe retry. A missing journal requires a unique, byte-exact match.
+  const fresh = lstatSync(dest, {throwIfNoEntry:false});
+  const seen = readdirSync(join(root, 'cur')).filter(file => file === key || file.startsWith(key + ':2,'));
+  if (seen.length > 1 || (fresh && seen.length)) throw Error('unconfirmed');
+  if (fresh || seen.length) {
+    const path = fresh ? dest : join(root, 'cur', seen[0]!);
+    privatePath(path, false, {root,key});
+    const expected = Buffer.from(content);
+    if (lstatSync(path).size !== expected.length || !readFileSync(path).equals(expected))
+      throw Error('unconfirmed');
     return;
   }
-  for (const file of readdirSync(join(root, 'cur'))) {
-    if (file === key || file.startsWith(key + ':2,')) {
-      privatePath(join(root, 'cur', file), false, {root,key});
-      return;
-    }
-  }
+  // A reader can remove journalled mail. Verify any retained copy above,
+  // including interrupted staging links, but never recreate a consumed one.
+  if (alreadyPublished) return;
   const tmp = join(root, 'tmp', key + '.' + randomUUID());
   const fd = openSync(tmp, 'wx', 0o600);
   try {
@@ -124,27 +128,76 @@ function publish(root:string, key:string, content:string) {
 }
 
 /** A local test inbox only. No transport, credentials or external recipients. */
-export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:string):void {
+export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:string, createdAt?:string):void {
   if (!mailRoot || !isTestRecipient(email)) throw Error('invalid');
   const {id, start, end, receipt} = booking;
   const slot = {id, start, end, receipt};
-  const event = calendarEvent(slot);
+  calendarEvent(slot, createdAt);
   const customer = email.toLowerCase(), root = resolve(mailRoot);
   const binding = digest([customer, id, start, end]);
   const db = provision(root);
   try {
-    // Serialize publishers across processes and keep the receipt after a
-    // Maildir reader moves, renames or deletes the files.
-    db.exec('BEGIN IMMEDIATE');
-    const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
-    if (prior && prior.binding !== binding) throw Error('conflict');
-    if (!prior) {
-      for (const to of [customer, team]) {
-        const key = digest([receipt, to]).slice(0, 40);
-        publish(root, key, message(to, key, slot, to === team ? undefined : event));
+    // Commit the destination and render time before either file is visible.
+    // A crash can roll back the delivery marker but never this first claim.
+    db.exec('CREATE TABLE IF NOT EXISTS prepared (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL, stamp TEXT NOT NULL) STRICT');
+    db.exec('CREATE TABLE IF NOT EXISTS customer_published (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL, stamp TEXT NOT NULL) STRICT');
+    db.prepare(`INSERT OR IGNORE INTO prepared SELECT ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM delivered WHERE receipt=?)`)
+      .run(receipt, binding, createdAt ?? new Date().toISOString(), receipt);
+
+    // An inbox reader may consume the customer message while the team inbox
+    // is unavailable. Commit its own marker first and check both markers
+    // under the lock each time, since another publisher may finish the pair.
+    for (const to of [customer, team]) {
+      db.exec('BEGIN IMMEDIATE');
+      const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
+      const intent = db.prepare('SELECT binding, stamp FROM prepared WHERE receipt = ?').get(receipt);
+      if ((prior && prior.binding !== binding) || (intent && (intent.binding !== binding ||
+          (createdAt !== undefined && intent.stamp !== createdAt)))) throw Error('conflict');
+      if (prior) {
+        db.exec('COMMIT');
+        return;
       }
-      db.prepare('INSERT INTO delivered VALUES (?, ?)').run(receipt, binding);
+      if (!intent) throw Error('unconfirmed');
+      const stamp = String(intent.stamp);
+      const first = db.prepare('SELECT binding, stamp FROM customer_published WHERE receipt = ?').get(receipt);
+      if (first && (first.binding !== binding || first.stamp !== stamp)) throw Error('conflict');
+      const key = digest([receipt, to]).slice(0, 40);
+      if (to === team) {
+        if (!first) throw Error('unconfirmed');
+        publish(root, key, message(to, key, slot, stamp));
+        db.prepare('INSERT INTO delivered VALUES (?, ?)').run(receipt, binding);
+        db.prepare('DELETE FROM customer_published WHERE receipt = ?').run(receipt);
+      } else {
+        publish(root, key, message(to, key, slot, stamp, calendarEvent(slot, stamp)), !!first);
+        if (!first) db.prepare('INSERT INTO customer_published VALUES (?, ?, ?)').run(receipt, binding, stamp);
+      }
+      db.exec('COMMIT');
     }
-    db.exec('COMMIT');
   } finally { db.close(); }
+}
+
+// Re-read only the consented calendar row. Retrying never takes an address,
+// event time or destination from a new chat message or a visitor's request.
+export function saveConfirmation(calendar:ConsultationCalendar, root:string, receipt:string) {
+  const notice=calendar.confirmation(receipt,root);
+  if (!notice) return undefined;
+  if (!notice.saved) {
+    deliverTestConfirmation(root,notice,notice.email,notice.consent_at);
+    calendar.recordMailAttempt(receipt,true);
+  }
+  return notice.consent_at;
+}
+
+export function recoverConfirmations(calendar:ConsultationCalendar, root:string) {
+  let saved=0, failed=0;
+  for (const receipt of calendar.pendingMail(root)) {
+    try {
+      if (saveConfirmation(calendar,root,receipt)) saved++;
+    } catch {
+      calendar.recordMailAttempt(receipt,false);
+      failed++;
+    }
+  }
+  return {saved,failed};
 }

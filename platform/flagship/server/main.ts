@@ -1,7 +1,7 @@
 import {fileURLToPath} from 'node:url';
 import { website } from './api.ts';
 import { ConsultationCalendar } from './calendar.ts';
-import { prepareTestInbox } from './confirmation.ts';
+import { prepareTestInbox, recoverConfirmations } from './confirmation.ts';
 import { resolve, sep } from 'node:path';
 import { realpathSync } from 'node:fs';
 const enabled=process.env.FLAGSHIP_LOCAL_INTAKE==='yes';
@@ -38,5 +38,17 @@ const server=website(db?async lead=>{
     [lead.requestId,lead.product,lead.email,lead.brief,lead.reply,lead.marketing]);
   return result.rows[0].receipt;
 }:undefined,origin,web,calendar,mailRoot);
+if(calendar && mailRoot){
+  const diary=calendar, inbox=mailRoot;
+  function recover(){
+    try {
+      if (recoverConfirmations(diary,inbox).failed) console.error('Test confirmation pending');
+    } catch { console.error('Test confirmation recovery unavailable'); }
+  }
+  recover();
+  const timer=setInterval(recover,5000);
+  timer.unref();
+  server.once('close',()=>clearInterval(timer));
+}
 server.listen(8787,'127.0.0.1');
 process.once('SIGTERM',()=>server.close(()=>{ calendar?.close(); void db?.end(); }));

@@ -143,8 +143,8 @@ class _ConsultationState extends State<Consultation> {
           SelectableText(draft, key: const ValueKey('consult-draft')),
           const SizedBox(height: 12),
           Text(es
-              ? 'Puede copiar el plan o revisarlo en el formulario. Aún no se ha enviado nada.'
-              : 'Copy your brief or review it in the enquiry form. Nothing has been sent.'),
+              ? 'Para compartir el plan, cópielo y pegue solo lo que desee enviar en un correo a $publicEmail. El formulario es de prueba. Aún no se ha enviado nada.'
+              : 'To share your brief, copy it and paste only what you want to send into an email to $publicEmail. The form is for testing. Nothing has been sent.'),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton(

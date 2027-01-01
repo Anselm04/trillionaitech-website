@@ -13,6 +13,25 @@ const String publicEmail = 'hello@trillionaitech.com';
 const String purchaseSupportEmail = 'support@trillionaitech.com';
 const String refundPolicyUrl = 'https://trillionaitech.com/refunds.html';
 
+/// Only these two public destinations may be handed to an email app. The link
+/// has no query string, so it cannot contain a form value, a brief or a chat.
+enum PublicMailbox {
+  enquiries(publicEmail),
+  purchases(purchaseSupportEmail);
+
+  const PublicMailbox(this.address);
+  final String address;
+
+  Uri get uri => Uri(scheme: 'mailto', path: address);
+
+  static PublicMailbox? forAddress(String address) {
+    for (final mailbox in values) {
+      if (mailbox.address == address) return mailbox;
+    }
+    return null;
+  }
+}
+
 /// A navigation target.
 class NavItem {
   const NavItem(this.label, this.path);
@@ -725,7 +744,9 @@ const List<Section> privacySections = <Section>[
     'Use fictional details only. The test form is normally closed. When '
         'enabled for local testing, it records your email address, chosen '
         'subject, message and consent choices in a local test database. '
-        'For a real enquiry, email $publicEmail directly.',
+        'For a real enquiry, email $publicEmail directly. The email link passes '
+        'only the recipient address to your email app. You choose what to include '
+        'and whether to send it.',
   ),
   Section(
     'Reply and marketing choices',
