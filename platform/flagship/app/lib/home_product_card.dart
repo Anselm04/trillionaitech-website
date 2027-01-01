@@ -84,10 +84,12 @@ class HomeProductCard extends StatelessWidget {
       _planned ? 'planned' : 'inDevelopment',
       _planned ? 'Planned' : 'In development',
     );
-    final String viewLabel = s.isTranslated ? 'Ver $name' : 'View $name';
+    final String viewLabel = s.hasLandingPack
+        ? "${s.action('readMore', 'View')} · $name"
+        : s.isTranslated ? 'Ver $name' : 'View $name';
     final String interestLabel =
         s.action('registerInterest', 'Register interest');
-    final String copy = s.product(slug)?.tagline ?? tagline;
+    final String copy = s.local('card.$slug', s.product(slug)?.tagline ?? tagline);
 
     return Semantics(
       container: true,

@@ -228,6 +228,37 @@ async function qualifyViewport(browser, origin, viewport) {
       return;
     }
 
+    await step(`${viewport.name}: restore the full home navigation after Māori and Arabic`, async () => {
+      for (const [label, language, code, headline] of [
+        ['Te reo Māori', 'Reo: Te reo Māori', 'mi', 'Kotahi te pūnaha atamai.'],
+        ['العربية', 'اللغة: العربية', 'ar', 'منظومة ذكية واحدة.'],
+      ]) {
+        await waitForAccessibleName(page, 'Language: English');
+        await clickName(page, 'Language: English');
+        await waitForAccessibleName(page, label);
+        await clickName(page, label);
+        await waitForText(page, headline);
+        await assertFitsViewport(page, code);
+        await page.reload({waitUntil: 'domcontentloaded'});
+        await enableSemantics(page);
+        await waitForText(page, headline);
+        assertEqual(await page.locator('html').getAttribute('lang'), code, 'language after refresh');
+        await waitForAccessibleName(page, language);
+        await clickName(page, language);
+        await waitForAccessibleName(page, 'English');
+        await clickName(page, 'English');
+        await waitForText(page, 'One intelligent ecosystem.');
+        await waitForAccessibleName(page, 'Language: English');
+        assertEqual(await page.locator('html').getAttribute('lang'), 'en-NZ', 'restored homepage');
+      }
+      if (viewport.width >= WIDE_HEADER) {
+        for (const link of ['Ecosystem', 'Products', 'Services', 'Solutions',
+          'Industries', 'Portfolio', 'About', 'FAQ', 'Contact']) {
+          await waitForAccessibleName(page, link);
+        }
+      }
+    }, seen);
+
     await step(`${viewport.name}: product cards open details with intake closed`, async () => {
       await waitForText(page, 'Explore the Ecosystem');
       await clickName(page, 'Explore the Ecosystem');

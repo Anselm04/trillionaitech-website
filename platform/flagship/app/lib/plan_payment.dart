@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'checkout_stub.dart' if (dart.library.js_interop) 'checkout_web.dart';
 import 'main.dart' show endpoint, freshId;
+import 'i18n/locale_scope.dart';
 import 'test_checkout.dart' show sandboxCheckout;
 
 // Only fixed-price, individually reviewed subscriptions may request a session.
@@ -21,6 +22,8 @@ bool isWebsite(Uri uri) =>
     uri.scheme == 'https' && uri.port == 443 && uri.userInfo.isEmpty &&
     const {'trillionaitech.com', 'www.trillionaitech.com'}.contains(uri.host);
 
+enum PlanBlock implements Exception { signedOut, existingOrder }
+
 /// Only the product server can authorize a sale. An unavailable product
 /// returns null. A malformed or mismatched response is never navigated to.
 Future<Uri?> planPaymentUrl(http.Client client, Uri api, String slug, String tier,
@@ -35,10 +38,14 @@ Future<Uri?> planPaymentUrl(http.Client client, Uri api, String slug, String tie
     ..headers['content-type'] = 'application/json'
     ..body = jsonEncode({'slug': slug, 'tier': tier, 'requestId': requestId});
   final response = await client.send(req).timeout(const Duration(seconds: 12));
-  if (response.statusCode == 503 || response.statusCode == 401 ||
-      response.statusCode == 409) return null;
-  if (response.statusCode != 200 ||
-      response.headers['content-type']?.split(';').first != 'application/json') {
+  if (response.statusCode != 200) {
+    await response.stream.listen(null).cancel();
+    if (response.statusCode == 401) throw PlanBlock.signedOut;
+    if (response.statusCode == 409) throw PlanBlock.existingOrder;
+    if (response.statusCode == 503) return null;
+    throw const FormatException();
+  }
+  if (response.headers['content-type']?.split(';').first != 'application/json') {
     throw const FormatException();
   }
   final body = await response.stream.bytesToString().timeout(const Duration(seconds: 5));
@@ -83,12 +90,23 @@ class _PlanPaymentState extends State<PlanPayment> {
           widget.slug, widget.tier, _requestId);
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (url == null) {
-        setState(() => _message = widget.spanish
+        final s = LocaleScope.stringsOf(context);
+        setState(() => _message = s.local('plan.closed', widget.spanish
             ? 'Este plan aún no está disponible. No se ha hecho ningún cargo.'
-            : 'This plan isn’t available to buy yet. No charge has been made.');
+            : 'This plan isn’t available to buy yet. No charge has been made.'));
         return;
       }
       navigateCheckout(url);
+    } on PlanBlock catch (reason) {
+      if (!mounted) return;
+      setState(() => _message = switch (reason) {
+        PlanBlock.signedOut => widget.spanish
+            ? 'Inicie sesión en el producto antes de pagar.'
+            : 'Sign in to the product before continuing to checkout.',
+        PlanBlock.existingOrder => widget.spanish
+            ? 'Ya existe un pedido. Consulte su suscripción antes de continuar.'
+            : 'An order already exists. Check your subscription before continuing.',
+      });
     } catch (_) {
       if (mounted) setState(() => _message = widget.spanish
           ? 'No se pudo abrir el pago. Vuelva a intentarlo.'

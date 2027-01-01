@@ -162,6 +162,20 @@ class _FlagshipAppState extends State<FlagshipApp> {
         controller: _locale,
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,
+          // Keep the original theme untouched for the two full editions.
+          // Other scripts need a local fallback, including while offline.
+          builder: (context, child) {
+            if (!LocaleScope.stringsOf(context).hasLandingPack) return child!;
+            final theme = Theme.of(context);
+            const fallback = ['TrillionGlobal'];
+            return Theme(
+              data: theme.copyWith(
+                textTheme: theme.textTheme.apply(fontFamilyFallback: fallback),
+                primaryTextTheme: theme.primaryTextTheme.apply(fontFamilyFallback: fallback),
+              ),
+              child: child!,
+            );
+          },
         theme: ThemeData.light().copyWith(
             colorScheme: const ColorScheme.light(primary: Color(0xff72500f)),
             scaffoldBackgroundColor: const Color(0xfff7f4ed)),
@@ -252,10 +266,12 @@ class _FlagshipState extends State<Flagship> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(LocaleScope.stringsOf(context).isTranslated ? 'Productos y disponibilidad' : 'Products and availability',
+                    Text(LocaleScope.stringsOf(context).local('nav.products',
+                            LocaleScope.stringsOf(context).isTranslated ? 'Productos y disponibilidad' : 'Products and availability'),
                         key: catalogue,
                         style: Theme.of(context).textTheme.headlineSmall),
-                    Text(LocaleScope.stringsOf(context).isTranslated ? 'No se aceptan compras. No hay fechas de lanzamiento confirmadas.' : 'Purchases are closed. No launch dates have been set.'),
+                    Text(LocaleScope.stringsOf(context).local('plan.closed',
+                        LocaleScope.stringsOf(context).isTranslated ? 'No se aceptan compras. No hay fechas de lanzamiento confirmadas.' : 'Purchases are closed. No launch dates have been set.')),
                     const SizedBox(height: 20),
                     FutureBuilder<Map<String, dynamic>>(
                         future: response,

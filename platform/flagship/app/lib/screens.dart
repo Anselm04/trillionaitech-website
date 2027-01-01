@@ -1266,43 +1266,48 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final es = LocaleScope.stringsOf(context).isSpanish;
+    final s = LocaleScope.stringsOf(context);
+    final es = s.isSpanish;
     final paragraphs = es ? esAbout : aboutParagraphs;
     return PageBody(
       maxWidth: 800,
       children: <Widget>[
-        Eyebrow(es ? 'Sobre TrillionAI Tech' : 'About TrillionAI Tech'),
+        Eyebrow(s.local('nav.about', es ? 'Sobre TrillionAI Tech' : 'About TrillionAI Tech')),
         const SizedBox(height: 12),
-        _PageHeading(es ? 'Sitios web y aplicaciones para pequeñas empresas'
-            : 'Websites and apps for small businesses'),
+        _PageHeading(s.local('hero.appforgeTagline', es ? 'Sitios web y aplicaciones para pequeñas empresas'
+            : 'Websites and apps for small businesses')),
         const SizedBox(height: 16),
-        BodyText(paragraphs.first),
-        SectionHeading(es ? 'Un ejemplo de un taller de reparaciones' : 'An example from a repair shop'),
-        BodyText(paragraphs[1]),
-        SectionHeading(es ? '¿Qué ofrecemos hoy?' : 'What’s available today?'),
-        BodyText(paragraphs[2]),
+        BodyText(s.hasLandingPack
+            ? "TrillionAI Tech · Palmerston North, New Zealand. ${s.local('about.intro', paragraphs.first)}"
+            : paragraphs.first),
+        SectionHeading(s.local('nav.portfolio', es ? 'Un ejemplo de un taller de reparaciones' : 'An example from a repair shop')),
+        BodyText(s.local('about.repair', paragraphs[1])),
+        SectionHeading(s.local('nav.products', es ? '¿Qué ofrecemos hoy?' : 'What’s available today?')),
+        BodyText(s.hasLandingPack
+            ? "${s.local('about.stage', paragraphs[2])} ${s.local('plan.closed', '')}"
+            : paragraphs[2]),
         const SizedBox(height: 6),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             onPressed: () => go('/products'),
             icon: const Icon(Icons.arrow_forward, size: 18),
-            label: Text(es ? 'Comparar precios de productos' : 'Compare product prices'),
+            label: Text(s.local('about.compare', es ? 'Comparar precios de productos' : 'Compare product prices')),
           ),
         ),
-        SectionHeading(es ? '¿Cómo empezar?' : 'How do I get started?'),
-        BodyText(paragraphs[3]),
+        SectionHeading(s.local('nav.contact', es ? '¿Cómo empezar?' : 'How do I get started?')),
+        BodyText(s.local('hero.attention1', paragraphs[3])),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: es ? 'Cuéntenos su idea' : 'Tell us about your project',
+              label: s.local('about.tell', es ? 'Cuéntenos su idea' : 'Tell us about your project'),
               onPressed: () => go('/contact'),
             ),
             OutlineButton(
-              label: es ? 'Ver servicios' : 'Explore our services',
+              label: s.local('action.allServices', es ? 'Ver servicios' : 'Explore our services'),
               onPressed: () => go('/services'),
             ),
           ],

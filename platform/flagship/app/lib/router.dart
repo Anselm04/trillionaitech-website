@@ -687,63 +687,71 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
           ? TextDirection.rtl
           : TextDirection.ltr,
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(s.a11y('changeLanguage', 'Language'),
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              TextField(
-                key: const ValueKey('language-search'),
-                controller: _search,
-                autocorrect: false,
-                onChanged: (_) => setState(() {}),
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) {
-                  if (matches.length == 1) _select(controller, matches.single.code);
-                },
-                decoration: InputDecoration(
-                  labelText: s.a11y('findLanguage', 'Find a language'),
-                  prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                          onPressed: () => setState(_search.clear),
-                          icon: const Icon(Icons.clear),
+        child: LayoutBuilder(builder: (context, box) {
+          final columns = box.maxWidth - 32 >= 480 &&
+              MediaQuery.textScalerOf(context).scale(16) <= 20 ? 2 : 1;
+          // Build only visible rows, including their native flag elements.
+          return ListView.builder(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            itemCount: 1 + (matches.length + columns - 1) ~/ columns,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                      Text(s.a11y('changeLanguage', 'Language'),
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      TextField(
+                        key: const ValueKey('language-search'),
+                        controller: _search,
+                        autocorrect: false,
+                        onChanged: (_) => setState(() {}),
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) {
+                          if (matches.length == 1) _select(controller, matches.single.code);
+                        },
+                        decoration: InputDecoration(
+                          labelText: s.a11y('findLanguage', 'Find a language'),
+                          prefixIcon: const Icon(Icons.search),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                                  onPressed: () => setState(_search.clear),
+                                  icon: const Icon(Icons.clear),
+                                ),
                         ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(s.a11y('languageFallback',
-                  'Some languages cover the homepage and navigation. Other content appears in English.')),
-              const SizedBox(height: 12),
-              if (matches.isEmpty)
-                Text(s.a11y('noLanguage', 'No matching language.'))
-              else
-                LayoutBuilder(builder: (context, box) {
-                  final twoColumns = box.maxWidth >= 480 &&
-                      MediaQuery.textScalerOf(context).scale(16) <= 20;
-                  final width = twoColumns ? (box.maxWidth - 12) / 2 : box.maxWidth;
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    children: [
-                      for (final option in matches)
-                        SizedBox(
-                          width: width,
-                          child: _choice(context, option, controller),
-                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(s.a11y('languageFallback',
+                          'Some languages cover the homepage and navigation. Other content appears in English.')),
+                      const SizedBox(height: 12),
+                      if (matches.isEmpty)
+                        Text(s.a11y('noLanguage', 'No matching language.')),
+                  ],
+                );
+              }
+              final first = (index - 1) * columns;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < columns; i++) ...[
+                      if (i > 0) const SizedBox(width: 12),
+                      Expanded(child: first + i < matches.length
+                          ? _choice(context, matches[first + i], controller)
+                          : const SizedBox.shrink()),
                     ],
-                  );
-                }),
-            ],
-          ),
-        ),
+                  ],
+                ),
+              );
+            },
+          );
+        }),
       ),
     );
   }
@@ -780,12 +788,11 @@ class _SiteLanguageSheetState extends State<SiteLanguageSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (const {'en', 'es', 'fr', 'de', 'it', 'pt'}.contains(option.code))
-                        Text(option.name, style: Theme.of(context).textTheme.titleMedium)
-                      else
-                        SizedBox(width: double.infinity, child: nativeLabel(option.name,
-                          size: MediaQuery.textScalerOf(context).scale(16), rtl: option.rtl,
-                          color: scheme.onSurface)),
+                      Text(option.name, textDirection: option.rtl
+                          ? TextDirection.rtl : TextDirection.ltr,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontFamilyFallback: const ['TrillionGlobal'],
+                          )),
                       Text(option.code == 'en' ? 'New Zealand' : option.englishName,
                           textDirection: TextDirection.ltr,
                           style: Theme.of(context).textTheme.bodySmall),

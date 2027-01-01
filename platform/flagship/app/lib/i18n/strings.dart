@@ -56,6 +56,11 @@ class SiteStrings {
     return value == null || value.trim().isEmpty ? fallback : value;
   }
 
+  /// Extra labels keep the authored English and Spanish text as fallback.
+  String local(String key, String fallback) => _local(key, fallback);
+
+  bool get hasLandingPack => !isSpanish && landingTranslations.containsKey(localeCode);
+
   // ------------------------------------------------------------- navigation
 
   String nav(String key, String english) =>

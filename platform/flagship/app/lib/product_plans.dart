@@ -426,13 +426,18 @@ class PlanSummaryLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final plans = productPlans[slug];
     if (plans == null) return const SizedBox.shrink();
-    final es = LocaleScope.stringsOf(context).isSpanish;
+    final s = LocaleScope.stringsOf(context);
+    final es = s.isSpanish;
     final paid = plans.tiers.firstWhere((t) => t.price != r'$0');
     final free = plans.tiers.first.price == r'$0';
     final approx = plans.basis == PlanBasis.indicative;
-    final prefix = free ? (es ? 'Gratis · ' : 'Free · ') : '';
-    final label = es ? '${prefix}Desde US${paid.price}/mes' : '${prefix}From US${paid.price}/mo';
-    final detail = approx ? (es ? 'Estimado' : 'Estimate') : (es ? 'Referencia' : 'Reference');
+    final prefix = free ? "${s.local('plan.free', es ? 'Gratis' : 'Free')} · " : '';
+    final label = s.hasLandingPack
+        ? "$prefix${s.local('plan.from', 'From')} US${paid.price} ${s.local('plan.month', '/mo')}"
+        : es ? '${prefix}Desde US${paid.price}/mes' : '${prefix}From US${paid.price}/mo';
+    final detail = approx
+        ? s.local('plan.estimate', es ? 'Estimado' : 'Estimate')
+        : s.local('plan.reference', es ? 'Referencia' : 'Reference');
     final text = Text('$label · $detail', style: TextStyle(
       color: _goldOn(context), fontSize: 13, fontWeight: FontWeight.w700, height: 1.35));
     if (!interactive) return text;
@@ -448,8 +453,10 @@ class PlanSummaryLine extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min, children: [
           text,
-          Text(es ? 'Ver planes' : 'View plans',
-            semanticsLabel: es ? 'Ver planes de ${_productName(slug)}' : 'View plans for ${_productName(slug)}',
+          Text(s.local('plan.view', es ? 'Ver planes' : 'View plans'),
+            semanticsLabel: s.hasLandingPack
+                ? "${s.local('plan.view', 'View plans')} · ${_productName(slug)}"
+                : es ? 'Ver planes de ${_productName(slug)}' : 'View plans for ${_productName(slug)}',
             style: TextStyle(color: _goldOn(context), fontSize: 12)),
         ]),
     );
@@ -489,7 +496,7 @@ class PlanComparisonButton extends StatelessWidget {
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
       ),
-      child: Text(spanish ? 'Ver planes y precios' : 'See plans and prices'),
+      child: Text(s.local('plan.view', spanish ? 'Ver planes y precios' : 'See plans and prices')),
     );
   }
 }
@@ -510,6 +517,9 @@ class PlanComparisonDialog extends StatelessWidget {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color gold = _goldOn(context);
     final Color surface = dark ? _navyDeep : _ivory;
+    final basisLabel = s.hasLandingPack
+        ? "${s.local(plans.basis == PlanBasis.reference ? 'plan.reference' : 'plan.estimate', '')} · USD ${s.local('plan.month', '')}"
+        : planBasisLabel(plans.basis, spanish);
     final Color ink = dark ? _ivory : _navy;
     final Color muted = dark ? _mutedDark : _mutedLight;
 
@@ -536,9 +546,9 @@ class PlanComparisonDialog extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          spanish
+                          s.local('plan.monthly', spanish
                               ? 'Opciones de suscripción'
-                              : 'Subscription options',
+                              : 'Subscription options'),
                           style: TextStyle(
                             color: ink,
                             fontSize: 19,
@@ -563,7 +573,9 @@ class PlanComparisonDialog extends StatelessWidget {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.close),
                     color: ink,
-                    tooltip: spanish ? 'Cerrar planes de ${_productName(slug)}' : 'Close ${_productName(slug)} plans',
+                    tooltip: s.hasLandingPack
+                        ? "${s.action('close', 'Close')} · ${_productName(slug)}"
+                        : spanish ? 'Cerrar planes de ${_productName(slug)}' : 'Close ${_productName(slug)} plans',
                   ),
                 ],
               ),
@@ -575,8 +587,8 @@ class PlanComparisonDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      planBasisLabel(plans.basis, spanish),
-                      semanticsLabel: '${_productName(slug)}. ${planBasisLabel(plans.basis, spanish)}',
+                      basisLabel,
+                      semanticsLabel: '${_productName(slug)}. $basisLabel',
                       style: TextStyle(
                         color: gold,
                         fontSize: 13,
@@ -637,7 +649,7 @@ class PlanComparisonDialog extends StatelessWidget {
                       ),
                     const SizedBox(height: 6),
                     Text(
-                      planNotForSale(spanish),
+                      s.local('plan.closed', planNotForSale(spanish)),
                       style: TextStyle(
                         color: ink,
                         fontSize: 13,
@@ -679,15 +691,18 @@ class _TierCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final product = products.firstWhere((product) => product.slug == slug);
-    final capabilities = LocaleScope.stringsOf(context).product(slug)?.capabilities ?? product.capabilities;
+    final s = LocaleScope.stringsOf(context);
+    final capabilities = s.product(slug)?.capabilities ?? product.capabilities;
     final enterprise = enterpriseContact(tier.name);
     final eligible = monthlyPlanCents[slug]?.containsKey(tier.name) == true;
     final direct = !sandboxCheckout && eligible && isWebsite(Uri.base);
     final buttonStyle = OutlinedButton.styleFrom(
       minimumSize: const Size(0, 48), foregroundColor: gold,
     );
-    final label = Text(spanish ? 'Elegir plan' : 'Choose plan',
-      semanticsLabel: spanish
+    final label = Text(s.local('plan.choose', spanish ? 'Elegir plan' : 'Choose plan'),
+      semanticsLabel: s.hasLandingPack
+          ? "${s.local('plan.choose', 'Choose plan')} ${product.name} ${tier.name}, ${tier.price} USD ${s.local('plan.month', '')}"
+          : spanish
           ? 'Elegir plan ${product.name} ${tier.name}, ${tier.price} USD al mes'
           : 'Choose plan ${product.name} ${tier.name}, ${tier.price} USD per month');
     final Widget name = Text(
@@ -753,7 +768,7 @@ class _TierCard extends StatelessWidget {
             style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
           ),
           const SizedBox(height: 12),
-          Text(spanish ? 'Funciones previstas' : 'Planned features',
+          Text(s.local('plan.features', spanish ? 'Funciones previstas' : 'Planned features'),
               style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 13)),
           for (final feature in capabilities)
             Padding(padding: const EdgeInsets.only(top: 5), child: Text('• $feature',
@@ -790,17 +805,17 @@ class _TierCard extends StatelessWidget {
                     else if (tier.name == 'Free')
                       Text(spanish ? 'El registro gratuito aún no está disponible.'
                           : 'Free sign-up is not open yet.')
-                    else Text(spanish ? 'Este plan aún no está disponible. No se ha hecho ningún cargo.'
-                        : 'This plan isn’t available to buy yet. No charge has been made.'),
+                    else Text(s.local('plan.closed', spanish ? 'Este plan aún no está disponible. No se ha hecho ningún cargo.'
+                        : 'This plan isn’t available to buy yet. No charge has been made.')),
                   ]),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(context), child: Text(spanish ? 'Volver' : 'Back')),
+                  TextButton(onPressed: () => Navigator.pop(context), child: Text(s.local('plan.back', spanish ? 'Volver' : 'Back'))),
                   if (sandboxCheckout && eligible && testPlanAllowed(slug, tier.name))
                     TestCheckoutButton(slug: slug, tier: tier.name, spanish: spanish)
                   else if (enterprise)
                     FilledButton(onPressed: () => showDialog<void>(context: context, builder: (_) =>
                       PublicEnquiry(topic: '${product.name} · ${tier.name}')),
-                    child: Text(spanish ? 'Contactar con Enterprise' : 'Contact Enterprise')),
+                    child: Text(s.local('plan.enterprise', spanish ? 'Contactar con Enterprise' : 'Contact Enterprise'))),
                 ],
               )),
             child: label,

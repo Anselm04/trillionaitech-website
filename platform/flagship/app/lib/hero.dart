@@ -185,7 +185,7 @@ class HeroPanel extends StatelessWidget {
           style: TextButton.styleFrom(foregroundColor: p.gold, minimumSize: const Size(0, 52),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          child: Text(s.isSpanish ? 'Hablar con nuestra IA' : 'Talk to Our AI'),
+          child: Text(s.hero('talk', s.isSpanish ? 'Hablar con nuestra IA' : 'Talk to Our AI')),
         ),
       ]),
     ],
