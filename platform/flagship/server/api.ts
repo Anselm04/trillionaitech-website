@@ -88,7 +88,7 @@ export function website(store?:Store, origin?:string, webRoot?:string) {
         res.end();
         return;
       }
-      return serve(webRoot,req.url,res);
+      return serve(webRoot,req.url,res,req.headers);
     }
     if(req.url!=='/api/v1/enquiries')return send(404,{error:'not_found'});
     if(req.method!=='POST')return send(405,{error:'post_only'});

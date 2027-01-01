@@ -43,6 +43,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           export CHROME_PATH="$(command -v google-chrome)"
           test -x "$CHROME_PATH"
+          node --test ../server/static.test.ts ../server/revalidation.test.ts
           node preflight.mjs
           node --test preview.test.mjs
           node qualify.mjs 2>&1 | tee "$RUNNER_TEMP/flagship.log"
