@@ -54,6 +54,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the original ridge stays clear above the network and phone copy',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [1333.0, 390.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(_host(_hero()));
+      await tester.pumpAndSettle();
+      final photo = find.byKey(const ValueKey('hero-alpine-photo'));
+      final image = tester.widget<Image>(photo);
+      expect((image.image as AssetImage).assetName, 'assets/brand/hero.jpg');
+      expect(image.fit, BoxFit.cover);
+      final frame = tester.getRect(photo);
+      expect(frame.width, width);
+      final wash = tester.widget<DecoratedBox>(
+          find.byKey(const ValueKey('hero-reading-gradient')));
+      final fade = (wash.decoration as BoxDecoration).gradient! as LinearGradient;
+      final row = find.byKey(const ValueKey('hero-tile-marketing'));
+      final tile = tester.widget<Material>(find.ancestor(
+        of: row, matching: find.byType(Material),
+      ).first);
+      expect(tile.color!.a, inInclusiveRange(0.70, 0.85));
+      if (width > 920) {
+        for (final slug in ['marketing', 'manager', 'testlab']) {
+          final item = find.byKey(ValueKey('hero-tile-$slug'));
+          expect(tester.getTopLeft(item).dy - frame.top, greaterThan(frame.height * 0.34));
+        }
+        expect(fade.colors.last.a, 0);
+        expect(fade.stops!.last, lessThan(0.67));
+      } else {
+        final panel = find.byKey(const ValueKey('hero-phone-copy'));
+        expect(tester.getTopLeft(panel).dy - frame.top, greaterThan(frame.height * 0.35));
+        expect(fade.colors.first.a, 0);
+        expect(fade.stops!.first, greaterThan(0.38));
+        expect(tester.getTopLeft(find.text('Any business.\nEvery ambition.')).dy, lessThan(844));
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('desktop hero is capped on very wide monitors',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(2560, 1440);
