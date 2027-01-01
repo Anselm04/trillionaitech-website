@@ -1,0 +1,38 @@
+# TrillionAI Tech website qualification
+
+Use the exact revision being considered for release. The GitHub Flutter site,
+the unpublished Studio draft and the published HighLevel preview are separate
+builds. Record a version and URL for each. A GitHub merge changes neither
+HighLevel surface.
+
+## Reproduce the checks
+
+Use the pinned environment and commands in
+[flagship-qualification.yml](../../.github/workflows/flagship-qualification.yml).
+That workflow checks out the pull request and repeats the qualification
+after merge on a clean checkout of main. For a local preview, follow
+[PREVIEW.md](PREVIEW.md). Tests require disposable data, never a production
+connection. Store the run link, commit, totals and any skips with the review.
+
+| Required result | Where to reproduce | What still requires independent evidence |
+| --- | --- | --- |
+| All nine cards open the right product and stage. Nothing is for sale. | browser/qualify.mjs at 390, 768 and 1440 px, app/test/parity_test.dart | Compare the approved branding and stage labels to the final publication candidate. |
+| Navigation, direct URLs, history, search and empty results recover. | browser/qualify.mjs, tests/flagship-direct-links.test.mjs, app/test/search_navigation_test.dart, app/test/header_skip_test.dart and app/test/routes_test.dart | Check keyboard and screen reader navigation on target devices. |
+| English and Spanish persist. Legal drafts and missing content are understandable. | app/test/locale_choice_test.dart, visitor_information_test.dart and browser/qualify.mjs | Review translations and privacy wording. The broader Studio language menu has not been reproduced in Flutter. |
+| Each service and stage yields a local plan, which can be edited, copied or reset. | app/test/consultation_steps_test.dart, consultation_test.dart and the Chrome planning journey | This guide does not verify live AI, scheduling, quoting or automated follow-up. |
+| A mobile visitor can review a prefilled Spanish brief, cancel and return with no email or consent retained. The saved text matches the edited brief after trimming. | browser/enquiry.mjs --consultation and the independent database checks in the Flutter job | The third test receipt remains queued for local verification only. |
+| Reply consent is required. Product and service marketing have distinct subjects. Updates are optional and off by default. | browser/enquiry.mjs in the default, --service and --consultation modes, app/test/enquiry_subject_test.dart and tests/flagship-enquiry-subjects.test.mjs | Check the exact consent fields in the isolated destination. An opt-in test must not add a real subscriber. |
+| Double activation, timeouts, lost replies, conflicting replays and database restarts preserve the receipt. | app/test/enquiry_network_test.dart, enquiry_retry_test.dart, all three Chrome intake runs and server/qualify-postgres.sh | A recorded receipt means the database accepted the enquiry. It does not prove a provider received it. |
+| Failures retry safely. Concurrent workers cannot overwrite a newer result. | outbox/test/integration.test.ts and outbox/test/record-receipt.test.ts | Verify real provider idempotence and recovery in the isolated location. |
+| One CRM record and one internal alert exist for each independent enquiry. | Follow [the two-case procedure](outbox/README.md#checking-two-isolated-enquiries) and run outbox/src/check-run.ts. | Blocked until the isolated location and test inbox are available. A local fixture is never an external pass. |
+| Preview pages request no indexing or crawling. Titles, descriptions and document language follow the route. | browser/preflight.mjs, browser/qualify.mjs, browser/preview.test.mjs, tests/flagship-direct-links.test.mjs, server/revalidation.test.ts and app/test/document_metadata_test.dart | Verify the final host's page URLs and crawlable HTML separately. Hash navigation and a client-side title do not prove search indexing. |
+
+## Release boundaries
+
+Keep the public warning while delivery remains unverified. Confirm what the
+published server actually does only through a separately authorized, isolated
+copy. Do not test its public submission path with visitor data. Verify every
+promise about sending, booking, prices and availability against the release
+candidate. Preserve closed checkout and crawler protections until separately
+approved. Production integration, publication, DNS and payment changes are
+independent decisions. Passing isolated tests authorizes none of them.

@@ -80,7 +80,12 @@ const BRIEF = CONSULTATION ? `${GOAL} Añadir horarios y precios.` : SERVICE
 const SUBMIT = CONSULTATION ? 'Registrar consulta' : 'Record enquiry';
 const OPEN_FORM = CONSULTATION ? 'Revisar la consulta' : SERVICE ? 'Discuss this service' : 'Register interest';
 const RECORDING = CONSULTATION ? 'Registrando…' : 'Recording…';
-const CONFIRMATION = CONSULTATION ? 'Consulta registrada.' : 'Enquiry recorded.';
+async function expectNoReceipt(page, reason) {
+  const text = await semanticsText(page);
+  for (const notice of ['Enquiry recorded.', 'Consulta registrada.']) {
+    assertTrue(!text.includes(notice), reason);
+  }
+}
 
 /** Native fields Flutter nests inside its semantics tree. */
 const NATIVE_FIELDS = 'flt-semantics input:not([type="checkbox"]), flt-semantics textarea';
@@ -506,6 +511,7 @@ async function planWebsite(page, posts) {
     await press('Cancelar');
     await waitForTextGone(page, SUBMIT);
     await waitForText(page, OPEN_FORM);
+    await expectNoReceipt(page, 'no success after cancelling');
     assertEqual(posts.length, 0, 'opening and cancelling a draft must not submit it');
   });
 }
@@ -690,7 +696,7 @@ async function main() {
         await waitForText(page, RECORDING, 5000);
         assertEqual((await controlDisabled(page, RECORDING)).disabled, true, 'busy submit');
         await clickName(page, RECORDING);
-        assertTrue(!(await semanticsText(page)).includes(CONFIRMATION), 'no early receipt');
+        await expectNoReceipt(page, 'no early receipt');
       } finally {
         release.resolve();
       }
@@ -700,7 +706,7 @@ async function main() {
       assertEqual(committed.status, 202, 'first response');
       assertEqual(committed.data.status, 'recorded', 'first commit');
       assertTrue(UUID.test(committed.data.receipt), 'first receipt must be a UUID');
-      assertTrue(!(await semanticsText(page)).includes(CONFIRMATION), 'no false confirmation');
+      await expectNoReceipt(page, 'no false confirmation');
       const state = await controlDisabled(page, SUBMIT);
       assertTrue(state.found && state.disabled === false, 'manual retry remains available');
     });
@@ -749,6 +755,8 @@ async function main() {
       await waitForText(page, CONSULTATION
         ? `Consulta registrada. Referencia ${receipt}`
         : `Enquiry recorded. Reference ${receipt}`);
+      await waitForTextGone(page, SUBMIT);
+      if (CONSULTATION) await waitForText(page, OPEN_FORM);
     });
 
     await step('replaying the identical payload returns the same receipt', async () => {
