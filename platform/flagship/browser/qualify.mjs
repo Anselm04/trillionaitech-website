@@ -392,6 +392,35 @@ async function qualifyViewport(browser, origin, viewport) {
       seen,
     );
 
+    await step(`${viewport.name}: find a website service, reset and open it`, async () => {
+      await page.goto(`${origin}/solutions`, {waitUntil: 'domcontentloaded'});
+      await enableSemantics(page);
+      await waitForHash(page, '#/solutions');
+      await waitForText(page, 'A new website');
+      await page.getByRole('button', {name:'A new website', exact:true}).click({timeout:7000});
+      await waitForText(page, 'Open this service');
+      await page.getByRole('button', {name:'Reset', exact:true}).click({timeout:7000});
+      await waitForTextGone(page, 'Open this service');
+      await page.getByRole('button', {name:'A new website', exact:true}).click({timeout:7000});
+      await waitForText(page, 'Open this service');
+      await page.getByRole('button', {name:'Open this service', exact:true}).click({timeout:7000});
+      await waitForHash(page, '#/services/website-development');
+      await waitForText(page, 'Discuss this service');
+      await assertFitsViewport(page, 'selected service');
+    }, seen);
+
+    await step(`${viewport.name}: service deep link opens the matching enquiry`, async () => {
+      await page.goto(`${origin}/services/website-development`, {waitUntil:'domcontentloaded'});
+      await enableSemantics(page);
+      await waitForHash(page, '#/services/website-development');
+      await waitForText(page, 'Discuss this service');
+      await clickName(page, 'Discuss this service');
+      await waitForText(page, CLOSED_NOTICE);
+      await waitForText(page, 'Copy email');
+      await clickName(page, 'Close');
+      await waitForTextGone(page, CLOSED_NOTICE);
+    }, seen);
+
     await step(`${viewport.name}: no request left the loopback origin`, async () => {
       assertEqual([...blocked].join(', '), '', 'blocked external origins');
     });
