@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trillionai_flagship/hero.dart';
@@ -8,6 +10,7 @@ import 'package:trillionai_flagship/i18n/locale_scope.dart';
 Widget _host(Widget child) => LocaleScope(
       controller: LocaleController(),
       child: MaterialApp(
+        theme: ThemeData(fontFamily: 'HeroMetrics'),
         home: Scaffold(body: SingleChildScrollView(child: child)),
       ),
     );
@@ -19,6 +22,22 @@ Widget _hero() => HeroPanel(
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    // Flutter's square Ahem test font forces a line break after almost every
+    // word. Measure desktop typography with the SDK's actual proportional font.
+    final root = Platform.environment['FLUTTER_ROOT'];
+    final font = [
+      File('$root/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),
+      File('/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf'),
+      File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),
+      File('/System/Library/Fonts/Supplemental/Arial.ttf'),
+      File('C:/Windows/Fonts/arial.ttf'),
+    ].firstWhere((f) => f.existsSync());
+    final bytes = await font.readAsBytes();
+    await (FontLoader('HeroMetrics')
+      ..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  });
   testWidgets('desktop hero is full-bleed and about 740px tall at 1333px',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1333, 900);
@@ -73,6 +92,7 @@ void main() {
     await tester.pumpWidget(LocaleScope(
       controller: LocaleController(),
       child: MaterialApp(
+        theme: ThemeData(fontFamily: 'HeroMetrics'),
         home: Builder(
           builder: (BuildContext context) => MediaQuery(
             data: MediaQuery.of(context)

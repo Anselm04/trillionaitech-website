@@ -78,7 +78,9 @@ void main() {
     await _press(tester, 'Request a consultation by email');
     expect(requests, isEmpty);
     expect(find.textContaining('time zone'), findsOneWidget);
-    expect(find.text('Open email app'), findsOneWidget);
+    // The VM adapter has no URI launcher. Verify the actual recipient and copy fallback.
+    expect(tester.widget<ContactEmail>(find.byType(ContactEmail)).email, publicEmail);
+    expect(find.text('Copy email'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('ai-message')), 'Book a call');
     await _press(tester, 'Send message');
     expect(requests.single.url.path, '/api/v1/consultation/chat');
