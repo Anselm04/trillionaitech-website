@@ -67,6 +67,10 @@ class SiteStrings {
   /// through the same path as everything else.
   String a11y(String key, String english) => _pick(esA11y, key, english);
 
+  /// Home page hero copy. Brand identifiers are never translated, so only the
+  /// sentences around them are looked up here.
+  String hero(String key, String english) => _pick(esHero, key, english);
+
   // ---------------------------------------------------------------- content
 
   /// Product copy, or null when this locale has none for that slug.

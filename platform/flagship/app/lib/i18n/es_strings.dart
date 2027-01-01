@@ -84,6 +84,12 @@ const Map<String, String> esHeadings = <String, String>{
 
 /// Button and action labels.
 const Map<String, String> esActions = <String, String>{
+  'cancel': 'Cancelar',
+  'recording': 'Registrando…',
+  'record': 'Registrar consulta',
+  'allProducts': 'Todos los productos',
+  'allServices': 'Todos los servicios',
+  'close': 'Cerrar',
   'readMore': 'Leer más',
   'viewProduct': 'Ver producto',
   'viewAll': 'Ver todo',
@@ -126,18 +132,23 @@ const Map<String, String> esEnquiry = <String, String>{
   'service': 'Servicio',
   'message': '¿Qué le gustaría construir?',
   'messageHint': 'Una o dos frases bastan.',
-  'consent': 'Pueden responderme sobre esta consulta.',
+  'consent': 'Autorizo una respuesta únicamente sobre esta consulta.',
   'marketing': 'Envíenme novedades de TrillionAI Tech (opcional).',
   'privacy': 'Al enviar esto, acepta nuestra política de privacidad.',
   'required': 'Obligatorio',
   'optional': 'Opcional',
+  'err422': 'Revise el correo y escriba al menos 10 caracteres.',
+  'err429': 'Límite de solicitudes alcanzado. Espere antes de volver a intentarlo.',
+  'errUnconfirmed': 'Registro sin confirmar. Vuelva a intentarlo sin cambiar los datos.',
+  'errNetwork': 'Conexión interrumpida. Vuelva a intentarlo sin cambiar los datos.',
+  'localOnly': 'Solo para pruebas locales. Use datos ficticios. No se envían correos.',
   'errName': 'Introduzca su nombre.',
   'errEmail': 'Introduzca una dirección de correo válida.',
   'errMessage': 'Cuéntenos brevemente qué necesita.',
   'errConsent': 'Necesitamos su permiso para responder.',
   'errProduct': 'Elija un producto o «Aún no lo sé».',
   'notSure': 'Aún no lo sé',
-  'success': 'Consulta registrada. Referencia',
+  'success': 'Consulta registrada. Referencia {receipt}',
   'failed': 'No se pudo enviar su consulta. Inténtelo de nuevo o escríbanos por correo.',
   'duplicate': 'Esta consulta ya se envió.',
   'charactersRemaining': 'caracteres restantes',
@@ -158,6 +169,7 @@ const Map<String, String> esA11y = <String, String>{
   'statusBadge': 'Estado del producto',
   'opensInNewTab': 'se abre en una pestaña nueva',
   'requiredField': 'campo obligatorio',
+  'languageNotSaved': 'Idioma cambiado solo para esta visita.',
 };
 
 /// Count wording for the enquiry form.
@@ -171,3 +183,24 @@ String esCharactersRemaining(int remaining) {
   if (remaining <= 0) return 'quedan 0 caracteres';
   return 'quedan $remaining caracteres';
 }
+
+/// Home page hero copy.
+///
+/// The brand identifier and the product names are not here: they are
+/// identifiers, and translating them would make the page disagree with the
+/// catalogue and with every other surface that names a product.
+const Map<String, String> esHero = <String, String>{
+  'attention1': 'Usted describe el negocio de sus sueños.',
+  'attention2': 'Nuestra IA lo construye, lo gestiona y lo hace crecer.',
+  'headline1': 'Cualquier negocio.',
+  'headline2': 'Toda ambición.',
+  'headlineItalic': 'Un ecosistema inteligente.',
+  'supporting':
+      'Díganos en lenguaje sencillo qué quiere lograr. Desde la creación y el marketing hasta la gestión y la automatización, todo su ecosistema de negocio trabaja en conjunto.',
+  'closing': 'Desde su primera idea hasta una empresa global.',
+  'primaryCta': 'Construir mi negocio',
+  'secondaryCta': 'Explorar el ecosistema',
+  'appforgeTagline': 'Sitios web, aplicaciones y software a medida',
+  'enquiriesClosed':
+      'Las consultas no están disponibles en esta vista previa. No se recogerá ninguna información.',
+};

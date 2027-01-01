@@ -37,6 +37,13 @@ class LocaleController extends ChangeNotifier {
 
   String _code;
   bool _ready = false;
+  int _generation = 0;
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
+  }
 
   /// The current language code. Always one the registry publishes.
   String get code => _code;
@@ -55,12 +62,14 @@ class LocaleController extends ChangeNotifier {
   /// A store that throws, or a value that is not a language this build
   /// publishes, leaves the site in English rather than failing to start.
   Future<void> restore() async {
+    final request = ++_generation;
     String stored;
     try {
       stored = await _load();
     } catch (_) {
       stored = defaultLocaleCode;
     }
+    if (request != _generation) return;
     final String next = LocalePreference.normalise(stored);
     _ready = true;
     if (next != _code) _code = next;
@@ -73,6 +82,8 @@ class LocaleController extends ChangeNotifier {
   /// changes the page for this visit. The result says whether the choice will
   /// survive a reload.
   Future<bool> select(String code) async {
+    _generation++;
+    _ready = true;
     final String next = LocalePreference.normalise(code);
     if (next != _code) {
       _code = next;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'i18n/locale_scope.dart';
 
 /// Opens the enquiry form for a product or service.
 typedef EnquireCallback = Future<void> Function(String slug, String name);
@@ -853,15 +854,17 @@ class ProductScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = LocaleScope.stringsOf(context);
+    final copy = s.product(product.slug);
     return PageBody(
       children: <Widget>[
         TextButton.icon(
           onPressed: () => go('/products'),
           icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('All products'),
+          label: Text(LocaleScope.stringsOf(context).action('allProducts', 'All products')),
         ),
         const SizedBox(height: 8),
-        StageBadge(product.stageLabel),
+        StageBadge(s.status(product.stage == 'planned' ? 'planned' : 'inDevelopment', product.stageLabel)),
         const SizedBox(height: 12),
         Text(
           product.name,
@@ -872,21 +875,21 @@ class ProductScreen extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          product.tagline,
+          copy?.tagline ?? product.tagline,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: goldOn(context),
                 fontWeight: FontWeight.w600,
               ),
         ),
         const SizedBox(height: 18),
-        BodyText(product.summary),
-        const SectionHeading('Intended capabilities'),
-        BulletList(product.capabilities),
-        const SectionHeading('Example use case'),
-        BodyText(product.useCase),
-        const SectionHeading('Availability'),
+        BodyText(copy?.summary ?? product.summary),
+        SectionHeading(s.heading('capabilities', 'Intended capabilities')),
+        BulletList(copy?.capabilities ?? product.capabilities),
+        SectionHeading(s.heading('useCase', 'Example use case')),
+        BodyText(copy?.useCase ?? product.useCase),
+        SectionHeading(s.heading('availability', 'Availability')),
         BodyText(
-          '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
+          s.isTranslated ? 'Este producto aún no está a la venta y no tiene fecha de lanzamiento.' : '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
           'and no release date has been set. Register interest and we will '
           'contact you when there is something to show you.',
         ),
@@ -896,11 +899,11 @@ class ProductScreen extends StatelessWidget {
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: 'Register interest',
+              label: s.action('registerInterest', 'Register interest'),
               onPressed: () => enquire(product.slug, product.name),
             ),
             OutlineButton(
-              label: 'Ask a question',
+              label: s.isTranslated ? 'Hacer una pregunta' : 'Ask a question',
               onPressed: () => go('/contact'),
             ),
           ],
@@ -986,31 +989,33 @@ class ServiceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = LocaleScope.stringsOf(context);
+    final copy = s.service(service.slug);
     return PageBody(
       children: <Widget>[
         TextButton.icon(
           onPressed: () => go('/services'),
           icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('All services'),
+          label: Text(LocaleScope.stringsOf(context).action('allServices', 'All services')),
         ),
         const SizedBox(height: 8),
         Text(
-          service.name,
+          copy?.title ?? service.name,
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        BodyText(service.summary),
-        const SectionHeading('What a typical project includes'),
-        BulletList(service.includes),
-        const SectionHeading('How pricing is worked out'),
+        BodyText(copy?.summary ?? service.summary),
+        SectionHeading(s.heading('includes', 'What a typical project includes')),
+        BulletList(copy?.includes ?? service.includes),
+        SectionHeading(s.heading('pricing', 'How pricing is worked out')),
         const BodyText(
           'No figure is published, because the honest answer depends on the '
           'work. These are the things that move the number:',
         ),
-        BulletList(service.moves),
+        BulletList(copy?.moves ?? service.moves),
         const SizedBox(height: 8),
         const BodyText(
           'You get a written scope and cost before any work starts.',
@@ -1021,11 +1026,11 @@ class ServiceScreen extends StatelessWidget {
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: 'Discuss this service',
+              label: s.isTranslated ? 'Consultar sobre este servicio' : 'Discuss this service',
               onPressed: () => enquire(service.slug, service.name),
             ),
             OutlineButton(
-              label: 'See all services',
+              label: s.isTranslated ? 'Ver todos los servicios' : 'See all services',
               onPressed: () => go('/services'),
             ),
           ],
@@ -1428,10 +1433,10 @@ class NotFoundScreen extends StatelessWidget {
     return PageBody(
       maxWidth: 720,
       children: <Widget>[
-        const Eyebrow('Not found'),
+        Eyebrow(LocaleScope.stringsOf(context).heading('notFound', 'Not found')),
         const SizedBox(height: 10),
         Text(
-          'That page is not here',
+          LocaleScope.stringsOf(context).heading('notFoundTitle', 'That page is not here'),
           style: Theme.of(context)
               .textTheme
               .displaySmall

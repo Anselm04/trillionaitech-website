@@ -339,6 +339,31 @@ async function qualifyViewport(browser, origin, viewport) {
     );
 
     // ------------------------------------------------------------- isolation
+    await step(
+      `${viewport.name}: switch to Spanish, reload and restore English`,
+      async () => {
+        await page.goto(`${origin}/products/appforge`, { waitUntil: 'domcontentloaded' });
+        await enableSemantics(page);
+        await waitForText(page, 'Register interest');
+        await clickName(page, 'Language: English');
+        await waitForText(page, 'Español');
+        await clickName(page, 'Español');
+        await waitForText(page, 'Registrar interés');
+        await waitForText(page, 'En desarrollo');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await enableSemantics(page);
+        await waitForHash(page, '#/products/appforge');
+        await waitForText(page, 'Registrar interés');
+        await waitForText(page, 'En desarrollo');
+        await clickName(page, 'Cambiar idioma: Español');
+        await waitForText(page, 'English');
+        await clickName(page, 'English');
+        await waitForText(page, 'Register interest');
+        await waitForAccessibleName(page, 'Language: English');
+      },
+      seen,
+    );
+
     await step(`${viewport.name}: no request left the loopback origin`, async () => {
       assertEqual([...blocked].join(', '), '', 'blocked external origins');
     });
@@ -408,3 +433,4 @@ async function main() {
 }
 
 await main();
+
