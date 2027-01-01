@@ -6,7 +6,7 @@
  *   flagship.enquiries(receipt uuid pk, request_id uuid unique, product, email,
  *                      brief, reply_consent, marketing_consent, received_at)
  *   flagship.outbox(receipt uuid pk -> enquiries, state pending|processing|sent|failed,
- *                   attempts int, available_at timestamptz)
+ *                   attempts int, available_at timestamptz, alert_pending boolean)
  *
  * `available_at` carries two meanings, disambiguated by `state`:
  *
@@ -14,7 +14,7 @@
  *   state = 'processing' -> the lease deadline; once passed the row is reclaimable
  *
  * The confirmed schema has no separate lease column, so the lease lives in
- * `available_at`. That is deliberate: it keeps the schema unchanged.
+ * `available_at`. The store manages the pending alert flag internally.
  */
 
 export type OutboxState = "pending" | "processing" | "sent" | "failed";

@@ -23,6 +23,7 @@ export const OUTBOX_SQL = {
     UPDATE flagship.outbox
        SET state = CASE WHEN attempts >= $1 THEN 'failed' ELSE 'pending' END, available_at = now()
      WHERE state = 'processing' AND available_at <= now()
+       AND ($2::boolean OR NOT alert_pending)
     RETURNING receipt
   `,
 
@@ -35,6 +36,7 @@ export const OUTBOX_SQL = {
    */
   claimDue: claimSql(false),
   claimDueExcluding: claimSql(true),
+  claimWithAlert: claimSql(true, true),
 
   /** Load the enquiry behind each claimed receipt. */
   loadEnquiries: `
@@ -56,6 +58,15 @@ export const OUTBOX_SQL = {
     UPDATE flagship.outbox
        SET state = 'sent'
      WHERE receipt = $1 AND state = 'processing' AND attempts = $2
+       AND NOT alert_pending
+    RETURNING receipt
+  `,
+
+  markSentAfterAlert: `
+    UPDATE flagship.outbox
+       SET state = 'sent', alert_pending = false
+     WHERE receipt = $1 AND state = 'processing' AND attempts = $2
+       AND alert_pending
     RETURNING receipt
   `,
 
@@ -82,16 +93,18 @@ export const OUTBOX_SQL = {
 
 // Exclude prior receipts in the locked selection, before incrementing any
 // attempts. A retry can become due while another notification is in flight.
-function claimSql(exclude: boolean): string {
+function claimSql(exclude: boolean, requireAlert = false): string {
   return `
     UPDATE flagship.outbox o
        SET state = 'processing',
+           ${requireAlert ? "alert_pending = true," : ""}
            attempts = o.attempts + 1,
            available_at = now() + ($2::int * interval '1 millisecond')
      WHERE o.receipt IN (
              SELECT receipt
                FROM flagship.outbox
               WHERE state = 'pending' AND available_at <= now()
+                ${requireAlert ? "" : "AND NOT alert_pending"}
                 ${exclude ? "AND receipt <> ALL($3::uuid[])" : ""}
               ORDER BY available_at
               FOR UPDATE SKIP LOCKED

@@ -21,13 +21,13 @@ the duplicate is collapsed by the CRM upserting on `receipt`.
 
 ## Schema it is written against
 
-Confirmed, unchanged:
+The current [server schema](../server/schema.sql) includes a durable alert flag.
 
 ```
 flagship.enquiries(receipt uuid pk, request_id uuid unique, product, email,
                    brief, reply_consent, marketing_consent, received_at)
 flagship.outbox(receipt uuid pk -> enquiries, state pending|processing|sent|failed,
-                attempts int, available_at timestamptz)
+                attempts int, available_at timestamptz, alert_pending boolean)
 ```
 
 There is no lease column, so `available_at` carries two meanings disambiguated by
@@ -113,6 +113,20 @@ Return exactly `{ notificationId, receipt }` for a confirmed notice.
 Both destinations must durably deduplicate by receipt, including after restart.
 A missing or ambiguous response retries the whole job within the attempt limit.
 All workers sharing a queue must use the same delivery configuration.
+
+The first alert-enabled claim sets `alert_pending` atomically with its lease.
+The flag survives timeouts, retries, lease expiry and restarts. A CRM-only
+worker skips these rows, even during recovery. Reconnect an alert-capable
+worker to resume them. Only a matching fenced completion after a confirmed
+alert clears the flag. A database constraint prevents a row with an outstanding
+alert from being marked sent. Failed rows still require operator review.
+
+For an approved upgrade, pause workers, apply the idempotent schema change,
+then upgrade all workers before resuming. A CRM-only role needs SELECT on
+`alert_pending`. Workers confirming alerts also need UPDATE on that column.
+Old rows start with the flag off. Check historical records and the inbox
+independently, since the migration cannot infer a missing notification.
+Use alert-capable workers for every new claim on a queue requiring notices.
 
 With alerts enabled, `batchSize` bounds the number of distinct receipts per
 pass. Only the next job is leased, so earlier CRM or inbox calls cannot use

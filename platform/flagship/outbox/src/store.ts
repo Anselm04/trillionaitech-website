@@ -8,12 +8,14 @@ import type { ClaimedJob, Enquiry, OutboxRow, OutboxState, RetryOutcome } from "
  * what lets the Postgres adapter be swapped for another store later.
  */
 export type OutboxStore = {
-  /** Return abandoned leases to the queue. Resolves with how many were recovered. */
-  recoverExpiredLeases(now: number, maxAttempts?: number): Promise<number>;
-  /** Atomically lease up to `limit` due rows, skipping this pass's earlier receipts. */
-  claimDue(now: number, limit: number, leaseMs: number, exclude?: readonly string[]): Promise<ClaimedJob[]>;
-  /** Record delivery. Resolves `false` when the fence is stale. */
-  markSent(receipt: string, attempt: number): Promise<boolean>;
+  /** CRM-only workers must leave expired alert claims for an inbox-capable worker. */
+  recoverExpiredLeases(now: number, maxAttempts?: number, includeAlerts?: boolean): Promise<number>;
+  /** Atomically lease rows and pin the alert obligation before the first external call. */
+  claimDue(
+    now: number, limit: number, leaseMs: number, exclude?: readonly string[], requireAlert?: boolean,
+  ): Promise<ClaimedJob[]>;
+  /** Only a matching attempt with the required acknowledgements can complete. */
+  markSent(receipt: string, attempt: number, alertConfirmed?: boolean): Promise<boolean>;
   /** Reschedule with backoff, or fail once `maxAttempts` are spent. */
   markRetry(
     receipt: string,
@@ -34,6 +36,7 @@ export type OutboxSeed = {
 };
 
 type MutableRow = {
+  alertPending: boolean;
   state: OutboxState;
   attempts: number;
   availableAt: number;
@@ -58,6 +61,7 @@ export class InMemoryOutboxStore implements OutboxStore {
     for (const seed of seeds) {
       this.#enquiries.set(seed.enquiry.receipt, seed.enquiry);
       this.#rows.set(seed.enquiry.receipt, {
+        alertPending: false,
         state: "pending",
         attempts: 0,
         availableAt: seed.availableAt ?? 0,
@@ -65,10 +69,11 @@ export class InMemoryOutboxStore implements OutboxStore {
     }
   }
 
-  async recoverExpiredLeases(now: number, maxAttempts = 5): Promise<number> {
+  async recoverExpiredLeases(now: number, maxAttempts = 5, includeAlerts = false): Promise<number> {
     if (this.#latency) await Promise.resolve();
     let recovered = 0;
     for (const row of this.#rows.values()) {
+      if (row.alertPending && !includeAlerts) continue;
       if (row.state === "processing" && row.availableAt <= now) {
         row.state = row.attempts >= maxAttempts ? "failed" : "pending";
         row.availableAt = now;
@@ -78,12 +83,15 @@ export class InMemoryOutboxStore implements OutboxStore {
     return recovered;
   }
 
-  async claimDue(now: number, limit: number, leaseMs: number, exclude: readonly string[] = []): Promise<ClaimedJob[]> {
+  async claimDue(
+    now: number, limit: number, leaseMs: number, exclude: readonly string[] = [], requireAlert = false,
+  ): Promise<ClaimedJob[]> {
     if (this.#latency) await Promise.resolve();
 
     const skipped = new Set(exclude);
     const due = [...this.#rows.entries()]
-      .filter(([id, row]) => !skipped.has(id) && row.state === "pending" && row.availableAt <= now)
+      .filter(([id, row]) => !skipped.has(id) && (requireAlert || !row.alertPending) &&
+        row.state === "pending" && row.availableAt <= now)
       .sort((a, b) => a[1].availableAt - b[1].availableAt || a[0].localeCompare(b[0]))
       .slice(0, Math.max(0, limit));
 
@@ -94,6 +102,7 @@ export class InMemoryOutboxStore implements OutboxStore {
       const enquiry = this.#enquiries.get(receipt);
       if (!enquiry) continue;
       row.state = "processing";
+      row.alertPending = requireAlert;
       row.attempts += 1;
       row.availableAt = now + leaseMs;
       claimed.push({ receipt, attempt: row.attempts, enquiry });
@@ -101,9 +110,11 @@ export class InMemoryOutboxStore implements OutboxStore {
     return claimed;
   }
 
-  async markSent(receipt: string, attempt: number): Promise<boolean> {
+  async markSent(receipt: string, attempt: number, alertConfirmed = false): Promise<boolean> {
     const row = this.#rows.get(receipt);
-    if (!row || row.state !== "processing" || row.attempts !== attempt) return false;
+    if (!row || row.state !== "processing" || row.attempts !== attempt ||
+        row.alertPending !== alertConfirmed) return false;
+    row.alertPending = false;
     row.state = "sent";
     return true;
   }

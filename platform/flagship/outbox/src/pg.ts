@@ -54,18 +54,22 @@ export class PgOutboxStore implements OutboxStore {
     this.#query = query;
   }
 
-  async recoverExpiredLeases(_now: number, maxAttempts = 5): Promise<number> {
+  async recoverExpiredLeases(_now: number, maxAttempts = 5, includeAlerts = false): Promise<number> {
     const { rows } = await this.#query<{ receipt: string }>(
       OUTBOX_SQL.recoverExpiredLeases,
-      [maxAttempts],
+      [maxAttempts, includeAlerts],
     );
     return rows.length;
   }
 
-  async claimDue(_now: number, limit: number, leaseMs: number, exclude: readonly string[] = []): Promise<ClaimedJob[]> {
+  async claimDue(
+    _now: number, limit: number, leaseMs: number, exclude: readonly string[] = [], requireAlert = false,
+  ): Promise<ClaimedJob[]> {
+    const statement = requireAlert ? OUTBOX_SQL.claimWithAlert :
+      exclude.length ? OUTBOX_SQL.claimDueExcluding : OUTBOX_SQL.claimDue;
     const claimed = await this.#query<{ receipt: string; attempts: number }>(
-      exclude.length ? OUTBOX_SQL.claimDueExcluding : OUTBOX_SQL.claimDue,
-      exclude.length ? [limit, leaseMs, exclude] : [limit, leaseMs],
+      statement,
+      requireAlert || exclude.length ? [limit, leaseMs, exclude] : [limit, leaseMs],
     );
     if (claimed.rows.length === 0) return [];
 
@@ -82,8 +86,9 @@ export class PgOutboxStore implements OutboxStore {
     return jobs;
   }
 
-  async markSent(receipt: string, attempt: number): Promise<boolean> {
-    const { rows } = await this.#query<{ receipt: string }>(OUTBOX_SQL.markSent, [
+  async markSent(receipt: string, attempt: number, alertConfirmed = false): Promise<boolean> {
+    const statement = alertConfirmed ? OUTBOX_SQL.markSentAfterAlert : OUTBOX_SQL.markSent;
+    const { rows } = await this.#query<{ receipt: string }>(statement, [
       receipt,
       attempt,
     ]);

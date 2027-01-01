@@ -9,6 +9,51 @@ const ack = { recordId: "record-1", receipt };
 const crm = { upsertContact: async () => ack };
 const accepted = { notificationId: "notice-1", receipt };
 
+test("a CRM-only restart skips a missing alert without blocking unrelated work", async () => {
+  for (const failure of ["crm", "alert"]) {
+    const h = harness(dueSeeds(2));
+    const first = await runOutboxBatch({
+      ...h, batchSize: 1, crm: { async upsertContact() {
+        if (failure === "crm") throw new Error("lost CRM response");
+        return ack;
+      } },
+      notifyInternal: async () => { throw new Error("inbox offline"); },
+    });
+    assert.equal(first.retried, 1);
+    h.advance(2_000);
+    const legacy = await runOutboxBatch(h);
+    assert.equal(legacy.claimed, 1);
+    assert.equal(legacy.sent, 1);
+    assert.deepEqual(h.crm.attempts.map(c => c.receipt), [makeReceipt(2)]);
+    assert.equal((await h.store.get(receipt))?.attempts, 1);
+    assert.equal((await h.store.get(receipt))?.state, "pending");
+    let alerts = 0;
+    const restored = await runOutboxBatch({
+      ...h, crm, notifyInternal: async () => { alerts++; return accepted; },
+    });
+    assert.equal(restored.sent, 1);
+    assert.equal(alerts, 1);
+    assert.equal((await h.store.get(receipt))?.attempts, 2);
+  }
+});
+
+test("a crash after an alert claim preserves the obligation across lease recovery", async () => {
+  const h = harness(dueSeeds(1));
+  await h.store.claimDue(h.now(), 1, 1000, [], true);
+  assert.equal(await h.store.markSent(receipt, 1), false);
+  h.advance(1001);
+  const legacy = await runOutboxBatch({ ...h, maxAttempts: 1 });
+  assert.equal(legacy.claimed, 0);
+  assert.equal(legacy.recovered, 0);
+  assert.equal(h.crm.attempts.length, 0);
+  const restored = await runOutboxBatch({
+    ...h, crm, notifyInternal: async () => accepted,
+  });
+  assert.equal(restored.recovered, 1);
+  assert.equal(restored.sent, 1);
+  assert.equal(await h.store.markSent(receipt, 1, true), false);
+});
+
 test("require a confirmed record before dispatching an internal alert", async () => {
   for (const invalid of [
     { contactId: "legacy" }, { ...ack, receipt: makeReceipt(2) },
@@ -75,8 +120,9 @@ test("a late CRM response cannot start an alert after expiry, clock reversal or 
         async upsertContact() {
           if (failure === "reclaimed") {
             // A successor recovered the row while this worker's clock stayed put.
-            await h.store.recoverExpiredLeases(h.now() + 1001);
-            await h.store.claimDue(h.now() + 1001, 1, 1000);
+            await h.store.recoverExpiredLeases(h.now() + 1001, 5, true);
+            const [successor] = await h.store.claimDue(h.now() + 1001, 1, 1000, [], true);
+            assert.equal(successor?.attempt, 2);
           } else {
             h.advance(failure === "expired" ? 1000 : -1);
           }
