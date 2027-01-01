@@ -7,6 +7,40 @@ const ask=(message:string, locale:'en'|'es'='en', context?:string) =>
   consult({message,locale,context});
 const contact=/hello@trillionaitech\.com/;
 
+test('existing customers get the digital shop policy without booking or disclosing data', () => {
+  for (const [message,locale] of [
+    ['How do I get a refund?', 'en'],
+    ['I need help with a previous purchase', 'en'],
+    ['I paid but my download link has stopped working', 'en'],
+    ['My order is missing, contact buyer@example.invalid', 'en'],
+    ['No puedo descargar mi pedido', 'es'],
+    ['El enlace de descarga no funciona', 'es'],
+    ['Quiero un reembolso de mi compra', 'es'],
+  ] as const) {
+    const result=ask(message,locale,'book');
+    assert.equal(result.action,'human',message);
+    assert.equal(result.context,'order-help',message);
+    assert.ok(result.reply.includes('support@trillionaitech.com'));
+    assert.ok(result.reply.includes('https://trillionaitech.com/refunds.html'));
+    assert.match(result.reply,locale==='es'? /no envía correos/ : /sends no email/);
+    assert.doesNotMatch(result.reply,/buyer@example|stripe|slot picker|selector de horarios/);
+  }
+  for (const [question,locale] of [['Who do I contact?','en'],['¿A quién escribo?','es']] as const) {
+    assert.equal(ask(question,locale,'order-help').context,'order-help');
+    assert.notEqual(ask(question,locale).context,'order-help');
+  }
+});
+
+test('buyer support does not take over new projects, general questions or appointments', () => {
+  for (const message of ['Book a consultation','I need a website to accept orders',
+    'Add downloads to my website','What is AppForge?', 'Necesito soporte para AppForge',
+    'Crear una tienda online con descargas', 'I want a quote', 'Can I speak with someone?']) {
+    const result=ask(message,'en','order-help');
+    assert.notEqual(result.context,'order-help',message);
+    assert.doesNotMatch(result.reply,/support@|refunds\.html/);
+  }
+});
+
 test('held-out booking requests give a next step without claiming an appointment', () => {
   for (const [message,locale] of [
     ["I'd like to book a consultation",'en'], ['book me in','en'],

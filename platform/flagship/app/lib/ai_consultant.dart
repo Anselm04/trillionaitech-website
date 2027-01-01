@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'calendar_stub.dart'
     if (dart.library.js_interop) 'calendar_web.dart';
 import 'contact_email.dart';
-import 'content.dart' show publicEmail;
+import 'content.dart' show publicEmail, purchaseSupportEmail;
 import 'i18n/locale_scope.dart';
 import 'main.dart' show endpoint, freshId;
 
@@ -545,7 +545,8 @@ class _AIConsultantState extends State<AIConsultant> {
                   child: Text(_t('Back to chat', 'Volver al chat')),
                 ),
               const Divider(height: 24),
-              const ContactEmail(email: publicEmail),
+              ContactEmail(email: _view == _View.chat && _context == 'order-help'
+                  ? purchaseSupportEmail : publicEmail),
             ]),
           ),
         ),

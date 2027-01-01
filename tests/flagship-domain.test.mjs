@@ -55,6 +55,19 @@ test('old storefront anchors can be preserved without treating new hash routes a
   assert.equal(previousBookmark('/index.html','#shop'),null);
 });
 
+test('the previous purchase contact and policy match the existing storefront', async () => {
+  const shop = await readFile(new URL('../index.html',import.meta.url),'utf8');
+  const content = await readFile(new URL('../platform/flagship/app/lib/content.dart', import.meta.url),'utf8');
+  const address = content.match(/const String purchaseSupportEmail = '([^']+)'/)[1];
+  const policy = new URL(content.match(/const String refundPolicyUrl = '([^']+)'/)[1]);
+  assert.equal(address, 'support@trillionaitech.com');
+  assert.ok(shop.includes('href="mailto:' + address + '"'));
+  assert.equal(policy.href, 'https://' + domain + '/refunds.html');
+  assert.ok(shop.includes('href="' + policy.pathname.slice(1) + '"'));
+  assert.equal(choose(policy.pathname), 'existing');
+  assert.equal(choose(policy.pathname, {candidate:false}), 'existing');
+});
+
 test('the packaged file list cannot register extra API handlers or the shop itself', () => {
   for (const path of ['/api','/api/v1/extra','/api/v1/catalogue','/api/v1/enquiries','/index.html']) {
     assert.throws(()=>planRoutes({pages:[],files:[path]}), /reserved/);

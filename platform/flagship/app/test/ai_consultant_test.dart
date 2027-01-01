@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:trillionai_flagship/ai_consultant.dart';
-import 'package:trillionai_flagship/content.dart' show publicEmail;
+import 'package:trillionai_flagship/content.dart' show publicEmail, purchaseSupportEmail;
 import 'package:trillionai_flagship/hero.dart';
 import 'package:trillionai_flagship/i18n/locale_scope.dart';
 
@@ -59,6 +59,25 @@ Future<void> _form(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the copyable contact follows the current topic only', (tester) async {
+    await _open(tester, MockClient((request) async {
+      final data = jsonDecode(request.body) as Map<String, dynamic>;
+      return data['message'] == 'My download failed'
+          ? _ok({'context': 'order-help', 'action': 'human', 'reply': 'Contact support.'})
+          : _ok({'context': 'website-development', 'action': 'none', 'reply': 'Which pages?'});
+    }));
+    expect(find.text(publicEmail), findsOneWidget);
+    await tester.enterText(_key('ai-message'), 'My download failed');
+    await _press(tester, find.text('Send message'));
+    expect(find.text(purchaseSupportEmail), findsOneWidget);
+    expect(find.text(publicEmail), findsNothing);
+    await tester.enterText(_key('ai-message'), 'A new website');
+    await _press(tester, find.text('Send message'));
+    expect(find.text(publicEmail), findsOneWidget);
+    expect(find.text(purchaseSupportEmail), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('hero opens the consultant without replacing the other actions', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: HeroPanel(onExplore: () {}, onBuild: () {}, onProduct: (_) {}),
