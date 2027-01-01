@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'content.dart';
+import 'i18n/es_pages.dart';
 import 'contact_email.dart';
 import 'industry_directory.dart';
 import 'service_finder.dart';
@@ -663,30 +664,31 @@ class EcosystemScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = LocaleScope.stringsOf(context);
+    final es = copy.isTranslated;
     return PageBody(
       children: <Widget>[
-        const Eyebrow('Ecosystem'),
+        Eyebrow(es ? 'Ecosistema' : 'Ecosystem'),
         const SizedBox(height: 10),
         Text(
-          'One ecosystem, nine products',
+          es ? 'Un ecosistema, nueve productos' : 'One ecosystem, nine products',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
+        BodyText(es ? 'TrillionAI Tech desarrolla herramientas para crear, probar, lanzar, promocionar, gestionar y proteger su negocio. Podrá usarlas juntas o por separado.' :
           'TrillionAI Tech is building an intelligent ecosystem intended to help '
           'a business create, build, test, launch, market, manage, automate, '
           'protect, monitor and grow. Each product covers one part of that work, '
           'and they are designed to be used together or on their own.',
         ),
-        const BodyText(
+        BodyText(es ? 'Siete productos están en desarrollo y dos están planificados. Ninguno está a la venta.' :
           'Seven products are in development and two are planned. Nothing is available for purchase '
           'yet.',
         ),
-        const SectionHeading('The ten stages'),
-        for (final LifecycleStage stage in lifecycleStages)
+        SectionHeading(es ? 'Las diez etapas' : 'The ten stages'),
+        for (final LifecycleStage stage in (es ? esStages : lifecycleStages))
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
             child: Row(
@@ -725,7 +727,7 @@ class EcosystemScreen extends StatelessWidget {
               ],
             ),
           ),
-        const SectionHeading('The nine products'),
+        SectionHeading(es ? 'Los nueve productos' : 'The nine products'),
         for (final Product p in products)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -896,8 +898,7 @@ class ProductScreen extends StatelessWidget {
         SectionHeading(s.heading('availability', 'Availability')),
         BodyText(
           s.isTranslated ? 'Este producto aún no está a la venta y no tiene fecha de lanzamiento.' : '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
-          'and no release date has been set. Register interest and we will '
-          'contact you when there is something to show you.',
+          'and no release date has been set. To register interest, email $publicEmail.',
         ),
         const SizedBox(height: 20),
         Wrap(
@@ -1018,13 +1019,13 @@ class ServiceScreen extends StatelessWidget {
         SectionHeading(s.heading('includes', 'What a typical project includes')),
         BulletList(copy?.includes ?? service.includes),
         SectionHeading(s.heading('pricing', 'How pricing is worked out')),
-        const BodyText(
+        BodyText(s.isTranslated ? 'El precio depende del alcance del proyecto y de estos factores.' :
           'No figure is published, because the honest answer depends on the '
           'work. These are the things that move the number:',
         ),
         BulletList(copy?.moves ?? service.moves),
         const SizedBox(height: 8),
-        const BodyText(
+        BodyText(s.isTranslated ? 'Antes de empezar, recibirá por escrito el alcance del trabajo y el coste.' :
           'You get a written scope and cost before any work starts.',
         ),
         const SizedBox(height: 20),
@@ -1055,6 +1056,7 @@ class SolutionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = LocaleScope.stringsOf(context);
+    final es = copy.isTranslated;
     return PageBody(
       children: <Widget>[
         Eyebrow(copy.nav('solutions', 'Solutions')),
@@ -1069,11 +1071,11 @@ class SolutionsScreen extends StatelessWidget {
         const SizedBox(height: 14),
         ServiceFinder(go: go),
         const SizedBox(height: 24),
-        const BodyText(
+        BodyText(es ? 'Este ejemplo muestra cómo podría avanzar un trabajo desde la consulta inicial hasta el seguimiento. El producto aún no está operativo.' :
           'One job, followed from the first enquiry to the follow-up. This is an '
           'illustration of the intended flow, not a live product.',
         ),
-        const SectionHeading('An illustrative workflow'),
+        SectionHeading(es ? 'Ejemplo de flujo de trabajo' : 'An illustrative workflow'),
         for (int i = 0; i < _workflow.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -1102,7 +1104,7 @@ class SolutionsScreen extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 3),
                     child: Text(
-                      _workflow[i],
+                      es ? esWorkflow[i] : _workflow[i],
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ),
@@ -1110,19 +1112,19 @@ class SolutionsScreen extends StatelessWidget {
               ],
             ),
           ),
-        const SectionHeading('Human oversight'),
-        const BulletList(oversightNotes),
+        SectionHeading(es ? 'Supervisión humana' : 'Human oversight'),
+        BulletList(es ? esOversight : oversightNotes),
         const SizedBox(height: 20),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: 'Discuss your business',
+              label: es ? 'Hablemos de su empresa' : 'Discuss your business',
               onPressed: () => go('/contact'),
             ),
             OutlineButton(
-              label: 'See the industries',
+              label: es ? 'Ver sectores' : 'See the industries',
               onPressed: () => go('/industries'),
             ),
           ],
@@ -1237,32 +1239,33 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final es = LocaleScope.stringsOf(context).isTranslated;
     return PageBody(
       children: <Widget>[
-        const Eyebrow('About'),
+        Eyebrow(es ? 'Nosotros' : 'About'),
         const SizedBox(height: 10),
         Text(
-          'A small studio, building practical software',
+          es ? 'Un pequeño estudio que crea software práctico' : 'A small studio, building practical software',
           style: Theme.of(context)
               .textTheme
               .displaySmall
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        for (final String paragraph in aboutParagraphs) BodyText(paragraph),
-        const SectionHeading('How the work is approached'),
-        const BulletList(oversightNotes),
+        for (final String paragraph in (es ? esAbout : aboutParagraphs)) BodyText(paragraph),
+        SectionHeading(es ? 'Cómo trabajamos' : 'How the work is approached'),
+        BulletList(es ? esOversight : oversightNotes),
         const SizedBox(height: 20),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: 'Start a conversation',
+              label: es ? 'Iniciar una conversación' : 'Start a conversation',
               onPressed: () => go('/contact'),
             ),
             OutlineButton(
-              label: 'See the ecosystem',
+              label: es ? 'Ver el ecosistema' : 'See the ecosystem',
               onPressed: () => go('/ecosystem'),
             ),
           ],
@@ -1375,10 +1378,11 @@ class LegalScreen extends StatelessWidget {
     final List<Section> sections =
         isPrivacy ? privacySections : termsSections;
 
+    final es = LocaleScope.stringsOf(context).isTranslated;
     return PageBody(
       maxWidth: 820,
       children: <Widget>[
-        Eyebrow(isPrivacy ? 'Privacy' : 'Terms'),
+        Eyebrow(es ? (isPrivacy ? 'Privacidad' : 'Términos') : (isPrivacy ? 'Privacy' : 'Terms')),
         const SizedBox(height: 10),
         Text(
           isPrivacy ? 'Privacy policy' : 'Terms of use',
@@ -1388,6 +1392,7 @@ class LegalScreen extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
+        if (es) const BodyText('Este borrador en inglés requiere revisión antes de publicarse.'),
         const BodyText(
           'Draft. This page describes only what the website currently does and '
           'must be reviewed by the business owner before publication.',
@@ -1415,6 +1420,7 @@ class NotFoundScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final es = LocaleScope.stringsOf(context).isTranslated;
     return PageBody(
       maxWidth: 720,
       children: <Widget>[
@@ -1428,7 +1434,7 @@ class NotFoundScreen extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 14),
-        const BodyText(
+        BodyText(es ? 'Es posible que el enlace haya cambiado. Consulte las páginas de productos y servicios para continuar.' :
           'The address may have changed, or the link may be out of date. The '
           'products and services pages are the best place to start again.',
         ),
