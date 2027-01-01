@@ -295,19 +295,22 @@ export function consult({message,locale,context}:Question):Answer {
   const declinedProject=declinedText!==text ? channel : undefined;
   const service=project ?? communication ?? feature ?? declinedProject ?? (Object.hasOwn(services,topic) ? topic : undefined);
   const useProductContext=!service && !appointment;
+  const planGuide='Plans and pricing — select a product’s price tag to compare monthly USD plans. AppForge and Marketing show reference prices. The other seven show indicative estimates.';
+  const planes='Planes y precios — selecciona el precio de un producto para comparar los planes mensuales en USD. AppForge y Marketing muestran precios de referencia. Los otros siete muestran estimaciones orientativas.';
   if (pricing && !product && useProductContext && context==='products') {
-    return answer('products','None of the nine products is for sale. Use each product’s price tag to compare monthly plans and limits in USD. Email '+email+' to register interest.',
-      'Ninguno de los nueve productos está a la venta. Selecciona el precio de cada producto para comparar los planes mensuales en USD y sus límites. Escribe a '+email+' para mostrar tu interés.');
+    return answer('products','None of the nine products is for sale. '+planGuide+' Email '+email+' to register interest.',
+      'Ninguno de los nueve productos está a la venta. '+planes+' Escribe a '+email+' para mostrar tu interés.');
   }
   const item=product ?? (useProductContext && (pricing || intent==='availability' || intent==='next')
     ? catalogue.find(([slug])=>slug===context) : undefined);
   if (item) {
     const [slug,name,summary,stage]=item;
     const planned=stage==='planned';
+    const reference=slug==='appforge' || slug==='marketing';
     return answer(slug,name+' is '+(planned?'planned':'in development')+'. '+summary+
-      ' It is not for sale. No launch date has been announced. Select the price tag to compare monthly USD plans, included features and limits. Prices are indicative until launch. For details, email '+email+'.',
+      ' It is not for sale. No launch date is published. Plans and pricing — select the price tag to see monthly USD '+(reference?'reference prices':'indicative estimates')+', included features and limits. For details, email '+email+'.',
       name+(planned?' está en fase de planificación. ':' está en desarrollo. ')+descriptions[slug]+
-      ' No está a la venta. No hay fecha de lanzamiento. Selecciona el precio para comparar los planes mensuales en USD, las funciones y los límites. Los precios son orientativos. Escribe a '+email+'.');
+      ' No está a la venta. No hay fecha de lanzamiento publicada. Planes y precios — selecciona el precio para ver '+(reference?'los precios de referencia':'las estimaciones orientativas')+' en USD al mes, las funciones y los límites. Escribe a '+email+'.');
   }
   if (project && !pricing) {
     return answer(project,
@@ -317,13 +320,13 @@ export function consult({message,locale,context}:Question):Answer {
   const subject=service ?? prior;
   if (pricing || (intent==='next' && subject)) {
     const details=subject ? services[subject][es?2:1]+' ' : '';
-    return answer(subject ?? 'price',details+'Costs depend on scope. Email '+email+' with a short brief to request a written estimate.',
-      details+'El coste depende del alcance. Envía una breve descripción a '+email+' para pedir un presupuesto por escrito.');
+    return answer(subject ?? 'price',details+(subject?'':planGuide+' None of the nine products is for sale. For custom projects, please send a brief. ')+'Costs depend on scope. Email '+email+' with a short brief to request a written estimate.',
+      details+(subject?'':planes+' Ninguno de los nueve productos está a la venta. Para proyectos a medida, cuéntanos tu idea. ')+'El coste depende del alcance. Envía una breve descripción a '+email+' para pedir un presupuesto por escrito.');
   }
   if (service) return answer(service,services[service][1],services[service][2]);
   if (intent==='availability' || intent==='products' || (context==='products' && intent==='next')) {
-    return answer(intent,'None of the nine products is for sale. Seven are in development and two are planned. Ask about one by name for its purpose and stage.',
-      'Ninguno de los nueve productos está a la venta. Siete están en desarrollo y dos están previstos. Pregunta por uno por su nombre para conocer su función y estado.');
+    return answer(intent,'None of the nine products is for sale. Seven are in development and two are planned. '+planGuide,
+      'Ninguno de los nueve productos está a la venta. Siete están en desarrollo y dos están previstos. '+planes);
   }
   if (intent==='greeting' || intent==='services' || intent==='next') {
     return answer(intent,'I can help with websites, mobile apps, custom software, games, automation, marketing and security reviews. What would you like to achieve?',

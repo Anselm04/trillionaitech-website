@@ -69,7 +69,7 @@ test('¿Cuánto cuesta Marketing? stays closed and never invents a figure', () =
   assert.match(answer.reply, /hello@trillionaitech\.com/, 'ES Marketing: must offer a way to ask');
 });
 
-test('¿Cuánto cuesta Marketing? points at the TrillionAI Marketing USD tiers', { todo: 'bare "Marketing" routes to service-marketing and omits the USD tiers' }, () => {
+test('¿Cuánto cuesta Marketing? points at the TrillionAI Marketing USD tiers', () => {
   const answer = consult({ message: '¿Cuánto cuesta Marketing?', locale: 'es' });
   assert.equal(answer.context, 'marketing');
   assertProductPrice(answer, 'ES Marketing', reference);
@@ -84,7 +84,7 @@ test('the general pricing question never sells and never invents a figure', () =
   }
 });
 
-test('the general pricing question points at the USD tiers', { todo: 'the general price reply says only that costs depend on scope' }, () => {
+test('the general pricing question points at the USD tiers', () => {
   for (const [message, locale] of [['What is your pricing?', 'en'], ['¿Cuáles son sus precios?', 'es']] as const) {
     const answer = consult({ message, locale });
     assert.match(answer.reply, usd, `${locale}: must mention USD pricing`);

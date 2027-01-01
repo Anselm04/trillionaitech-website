@@ -326,7 +326,7 @@ test('all nine named products preserve real stages, including Spanish follow-ups
     assert.match(follow.reply,stage==='planned' ? /planificación/ : /en desarrollo/);
     assert.match(follow.reply,/No está a la venta/);
     assert.doesNotMatch(follow.reply,/undefined/);
-    assert.match(ask('Is it available now?', 'en',slug).reply,/No launch date has been announced/);
+    assert.match(ask('Is it available now?', 'en',slug).reply,/No launch date is published/);
   }
   assert.match(ask('Are these products available today?').reply,/None of the nine products/);
 });
