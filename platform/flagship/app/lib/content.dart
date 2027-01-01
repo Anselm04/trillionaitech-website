@@ -707,10 +707,10 @@ const List<LifecycleStage> lifecycleStages = <LifecycleStage>[
 const List<String> aboutParagraphs = <String>[
   'TrillionAI Tech is a software studio in Palmerston North, New Zealand. '
       'We build websites, apps and tools that help small businesses manage everyday work.',
-  'Say you run a repair shop. A customer could request a repair on your website and attach a photo. '
-      'You review the job and set the price. Once you confirm the booking, the system sends a reminder.',
+  'A customer could send you a photo and ask for a repair through your website. '
+      'You review the job and set the price. When you confirm the booking, your website sends the customer a reminder.',
   'You can ask us for a custom website, app or software project today. '
-      'We’re also developing nine software products. You can compare their plans, but subscriptions aren’t open yet.',
+      'We’re building seven software products and planning two more. You can compare prices now, but subscriptions aren’t open yet.',
   'Tell us what you do and which task takes too much time. '
       'We’ll discuss what would help and give you a written estimate before work begins.',
 ];

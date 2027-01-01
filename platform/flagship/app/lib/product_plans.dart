@@ -448,6 +448,7 @@ class PlanSummaryLine extends StatelessWidget {
         mainAxisSize: MainAxisSize.min, children: [
           text,
           Text(es ? 'Ver planes' : 'View plans',
+            semanticsLabel: es ? 'Ver planes de ${_productName(slug)}' : 'View plans for ${_productName(slug)}',
             style: TextStyle(color: _goldOn(context), fontSize: 12)),
         ]),
     );
@@ -561,7 +562,7 @@ class PlanComparisonDialog extends StatelessWidget {
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.close),
                     color: ink,
-                    tooltip: spanish ? 'Cerrar' : 'Close',
+                    tooltip: spanish ? 'Cerrar planes de ${_productName(slug)}' : 'Close ${_productName(slug)} plans',
                   ),
                 ],
               ),
@@ -574,6 +575,7 @@ class PlanComparisonDialog extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       planBasisLabel(plans.basis, spanish),
+                      semanticsLabel: '${_productName(slug)}. ${planBasisLabel(plans.basis, spanish)}',
                       style: TextStyle(
                         color: gold,
                         fontSize: 13,
@@ -589,9 +591,13 @@ class PlanComparisonDialog extends StatelessWidget {
                       return Wrap(spacing: 12, runSpacing: 6, children: [
                         for (final tier in plans.tiers)
                           SizedBox(width: (box.maxWidth - 12 * (cols - 1)) / cols,
-                            child: _TierCard(
-                              slug: slug, tier: tier, spanish: spanish, gold: gold,
-                              ink: ink, muted: muted, dark: dark,
+                            child: Semantics(
+                              container: true,
+                              explicitChildNodes: true,
+                              child: _TierCard(
+                                slug: slug, tier: tier, spanish: spanish, gold: gold,
+                                ink: ink, muted: muted, dark: dark,
+                              ),
                             )),
                       ]);
                     }),
@@ -775,7 +781,10 @@ class _TierCard extends StatelessWidget {
                     child: Text(spanish ? 'Consultar este plan' : 'Ask about this plan')),
                 ],
               )),
-            child: Text(spanish ? 'Elegir plan' : 'Choose plan'),
+            child: Text(spanish ? 'Elegir plan' : 'Choose plan',
+              semanticsLabel: spanish
+                  ? 'Elegir plan ${product.name} ${tier.name}, ${tier.price} USD al mes'
+                  : 'Choose plan ${product.name} ${tier.name}, ${tier.price} USD per month'),
           ),
         ],
       ),
