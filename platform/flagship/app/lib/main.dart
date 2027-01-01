@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'appearance.dart';
 import 'hero.dart';
 import 'router.dart';
 
@@ -33,7 +34,17 @@ class FlagshipApp extends StatefulWidget {
 }
 
 class _FlagshipAppState extends State<FlagshipApp> {
-  bool dark = true;
+  final AppearanceController _appearance = AppearanceController();
+
+  @override
+  void initState() {
+    super.initState();
+    _appearance.load();
+    _appearance.addListener(_onAppearanceChanged);
+  }
+
+  void _onAppearanceChanged() => setState(() {});
+
   final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
 
   /// Owns the current route and keeps the browser URL in step, so a deep link,
@@ -50,10 +61,12 @@ class _FlagshipAppState extends State<FlagshipApp> {
   );
 
   /// The appearance lives above the router, so it survives navigation.
-  void _toggleTheme() => setState(() => dark = !dark);
+  void _toggleTheme() => _appearance.toggle();
 
   @override
   void dispose() {
+    _appearance.removeListener(_onAppearanceChanged);
+    _appearance.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -103,7 +116,7 @@ class _FlagshipAppState extends State<FlagshipApp> {
         darkTheme: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(primary: Color(0xffedbc57)),
             scaffoldBackgroundColor: const Color(0xff061121)),
-        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+        themeMode: _appearance.isDark ? ThemeMode.dark : ThemeMode.light,
         routerDelegate: _router,
         routeInformationParser: const PathInformationParser(),
       );

@@ -40,7 +40,7 @@ class WebAppearanceStore implements AppearanceStore {
 
   /// localStorage, or null when the browser refuses to hand it over.
   JSObject? _storage() {
-    final JSAny? storage = globalContext['localStorage'.toJS];
+    final JSAny? storage = globalContext['localStorage'];
     if (storage == null || storage.isUndefinedOrNull) return null;
     return storage as JSObject;
   }

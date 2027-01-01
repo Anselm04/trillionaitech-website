@@ -249,12 +249,22 @@ async function qualifyViewport(browser, origin, viewport) {
 
     // ---------------------------------------------------------------- theme
     await step(
-      `${viewport.name}: the appearance toggle reports the state it will switch to`,
+      `${viewport.name}: light and dark choices survive reload on the product route`,
       async () => {
         await waitForAccessibleName(page, 'Switch to light appearance');
         await clickName(page, 'Switch to light appearance');
         await waitForAccessibleName(page, 'Switch to dark appearance');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await enableSemantics(page);
+        await waitForHash(page, '#/products/appforge');
+        await waitForText(page, 'Register interest');
+        await waitForAccessibleName(page, 'Switch to dark appearance');
         await clickName(page, 'Switch to dark appearance');
+        await waitForAccessibleName(page, 'Switch to light appearance');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await enableSemantics(page);
+        await waitForHash(page, '#/products/appforge');
+        await waitForText(page, 'Register interest');
         await waitForAccessibleName(page, 'Switch to light appearance');
       },
       seen,
