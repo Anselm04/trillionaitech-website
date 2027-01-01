@@ -1266,30 +1266,35 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final es = LocaleScope.stringsOf(context).isTranslated;
+    final es = LocaleScope.stringsOf(context).isSpanish;
+    final paragraphs = es ? esAbout : aboutParagraphs;
     return PageBody(
+      maxWidth: 800,
       children: <Widget>[
-        Eyebrow(es ? 'Nosotros' : 'About'),
-        const SizedBox(height: 10),
-        _PageHeading(
-          es ? 'Un pequeño estudio que crea software práctico' : 'A small studio, building practical software',
-        ),
-        const SizedBox(height: 14),
-        for (final String paragraph in (es ? esAbout : aboutParagraphs)) BodyText(paragraph),
-        SectionHeading(es ? 'Cómo trabajamos' : 'How the work is approached'),
-        BulletList(es ? esOversight : oversightNotes),
-        const SizedBox(height: 20),
+        Eyebrow(es ? 'Sobre TrillionAI Tech' : 'About TrillionAI Tech'),
+        const SizedBox(height: 12),
+        _PageHeading(es ? 'Sitios web y aplicaciones para pequeñas empresas'
+            : 'Websites and apps for small businesses'),
+        const SizedBox(height: 16),
+        BodyText(paragraphs.first),
+        SectionHeading(es ? 'Un ejemplo de un taller' : 'How a repair shop could use it'),
+        BodyText(paragraphs[1]),
+        SectionHeading(es ? '¿Qué ofrecemos hoy?' : 'What’s available today?'),
+        BodyText(paragraphs[2]),
+        SectionHeading(es ? '¿Cómo empezar?' : 'How do I get started?'),
+        BodyText(paragraphs[3]),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 12,
           runSpacing: 12,
           children: <Widget>[
             PrimaryButton(
-              label: es ? 'Iniciar una conversación' : 'Start a conversation',
+              label: es ? 'Cuéntenos su idea' : 'Tell us about your project',
               onPressed: () => go('/contact'),
             ),
             OutlineButton(
-              label: es ? 'Ver el ecosistema' : 'See the ecosystem',
-              onPressed: () => go('/ecosystem'),
+              label: es ? 'Ver servicios' : 'Explore our services',
+              onPressed: () => go('/services'),
             ),
           ],
         ),

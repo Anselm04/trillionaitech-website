@@ -703,20 +703,16 @@ const List<LifecycleStage> lifecycleStages = <LifecycleStage>[
   LifecycleStage('10', 'Grow', 'Add what the next stage needs.'),
 ];
 
-/// About copy. Describes the studio, not a person, and claims no registration.
+/// The public About page distinguishes commissioned work from future products.
 const List<String> aboutParagraphs = <String>[
-  'TrillionAI Tech is a small software studio working out of Palmerston '
-      'North, New Zealand.',
-  'The work started with carving and hands-on engineering, where a mistake is '
-      'visible immediately and the material does not care how good the idea '
-      'was. That habit carried across: build the thing, use it, then improve '
-      'it.',
-  'The studio builds websites, applications, custom software and games for '
-      'businesses that have a real problem to solve. The ecosystem described on '
-      'this site is the longer-term work, and it is being built in the open so '
-      'you can see what is ready and what is not.',
-  'Every engagement starts with a conversation about what actually slows the '
-      'business down, not with a list of features.',
+  'TrillionAI Tech is a software studio in Palmerston North, New Zealand. '
+      'We build websites, apps and tools that help small businesses manage everyday work.',
+  'Say you run a repair shop. A customer could request a repair on your website and attach a photo. '
+      'You review the job and set the price. Once you confirm the booking, the system sends a reminder.',
+  'You can ask us for a custom website, app or software project today. '
+      'We’re also developing nine software products. You can compare their plans, but subscriptions aren’t open yet.',
+  'Tell us what you do and which task takes too much time. '
+      'We’ll discuss what would help and give you a written estimate before work begins.',
 ];
 
 /// Where human oversight stays, stated plainly rather than buried.

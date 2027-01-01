@@ -114,10 +114,14 @@ const esWorkflow = [
 ];
 
 const esAbout = [
-  'TrillionAI Tech es un pequeño estudio de software de Palmerston North, Nueva Zelanda.',
-  'Empezamos con la talla y la ingeniería práctica. En un taller, los errores se ven enseguida. Por eso construimos, probamos y mejoramos cada pieza.',
-  'Creamos sitios web, aplicaciones, software a medida y juegos para empresas. Desarrollamos nuestro ecosistema a la vista de todos para que pueda seguir el avance de cada producto.',
-  'Empezamos cada proyecto con una conversación sobre lo que frena a su empresa.',
+  'TrillionAI Tech es un estudio de software de Palmerston North, Nueva Zelanda. '
+      'Creamos sitios web, aplicaciones y herramientas que facilitan el trabajo diario de las pequeñas empresas.',
+  'Imagine que tiene un taller. Un cliente podría pedir una reparación en su web y adjuntar una foto. '
+      'Usted revisa el trabajo y fija el precio. Cuando confirma la cita, el sistema envía un recordatorio.',
+  'Ya puede pedirnos un sitio web, una aplicación o un programa a medida. '
+      'También estamos desarrollando nueve productos. Puede comparar sus planes, pero las suscripciones aún no están abiertas.',
+  'Cuéntenos a qué se dedica y qué tarea le lleva demasiado tiempo. '
+      'Le proponemos una solución y le damos un presupuesto por escrito antes de empezar.',
 ];
 
 const esOversight = [

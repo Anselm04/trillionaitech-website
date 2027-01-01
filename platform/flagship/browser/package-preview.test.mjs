@@ -226,7 +226,7 @@ test('a shop bookmark reaches its original section before Flutter loads', async 
     const before = origin + '/' + query + '#/about';
     await page.goto(before);
     await enableSemantics(page);
-    await waitForText(page, 'A small studio, building practical software');
+    await waitForText(page, 'Websites and apps for small businesses');
     assert.equal(page.url(), before);
     const requests = [];
     page.on('request', request => requests.push(new URL(request.url()).pathname));
@@ -238,7 +238,7 @@ test('a shop bookmark reaches its original section before Flutter loads', async 
     await page.goBack();
     assert.equal(page.url(), before);
     await enableSemantics(page);
-    await waitForText(page, 'A small studio, building practical software');
+    await waitForText(page, 'Websites and apps for small businesses');
     await page.close();
   }
 
@@ -261,7 +261,7 @@ test('a shop bookmark reaches its original section before Flutter loads', async 
       assert.equal(asset.headers.get('content-type'), 'image/jpeg');
       assert.deepEqual([...new Uint8Array(await asset.arrayBuffer()).slice(0,3)], [255,216,255]);
     }
-    if (hash === '#/about') await waitForText(page, 'A small studio, building practical software');
+    if (hash === '#/about') await waitForText(page, 'Websites and apps for small businesses');
     if (hash === '#/products/appforge') await waitForText(page, 'Register interest');
     if (hash === '#/not-a-page') await waitForText(page, 'That page is not here');
     assert.equal(new URL(page.url()).pathname, '/');

@@ -146,7 +146,7 @@ void main() {
         '/solutions': 'How the ecosystem fits a real business',
         '/industries': 'Any business. Every ambition.',
         '/portfolio': 'Design concepts',
-        '/about': 'A small studio, building practical software',
+        '/about': 'Websites and apps for small businesses',
         '/faq': 'Questions, answered honestly',
         '/contact': 'Tell us what slows you down',
         '/privacy': 'Privacy policy',
