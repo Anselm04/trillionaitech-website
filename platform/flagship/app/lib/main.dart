@@ -215,85 +215,94 @@ class _FlagshipState extends State<Flagship> {
   /// The home page. The header, footer and route frame belong to
   /// [SiteShell], so this returns content only — no Scaffold and no
   /// scroll view of its own.
+  ///
+  /// The hero is full-bleed: it sits outside the 1200px reading column and its
+  /// outer padding so the alpine artwork runs edge to edge. Everything below it
+  /// stays inside the constrained column.
   @override
-  Widget build(BuildContext context) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                HeroPanel(
-                    onExplore: explore,
-                    onProduct: (String slug) => widget.go('/products/$slug'),
-                    onBuild: () => widget.go('/contact')),
-                const SizedBox(height: 58),
-                Text(LocaleScope.stringsOf(context).isTranslated ? 'Productos y disponibilidad' : 'Products and availability',
-                    key: catalogue,
-                    style: Theme.of(context).textTheme.headlineSmall),
-                Text(LocaleScope.stringsOf(context).isTranslated ? 'No se aceptan compras. No hay fechas de lanzamiento confirmadas.' : 'Purchases are closed. No launch dates have been set.'),
-                const SizedBox(height: 20),
-                FutureBuilder<Map<String, dynamic>>(
-                    future: response,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState != ConnectionState.done) {
-                        return const LinearProgressIndicator();
-                      }
-                      if (snapshot.hasError || !snapshot.hasData) {
-                        final es = LocaleScope.stringsOf(context).isTranslated;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(es
-                                  ? 'No se pudo comprobar la disponibilidad. Puede consultar las descripciones de los productos.'
-                                  : 'We could not check availability. You can still read about the products.'),
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(spacing: 12, runSpacing: 8, children: [
-                              OutlinedButton(
-                                onPressed: () => setState(() { response = load(); }),
-                                child: Text(es ? 'Volver a cargar productos' : 'Retry loading products'),
-                              ),
-                              TextButton(
-                                onPressed: () => widget.go('/products'),
-                                child: Text(es ? 'Ver productos' : 'Browse products'),
-                              ),
-                            ]),
-                          ],
-                        );
-                      }
-                      final data = snapshot.requireData;
-                      return LayoutBuilder(builder: (context, box) {
-                        final columns =
-                            box.maxWidth >= 960 ? 3 : box.maxWidth >= 640 ? 2 : 1;
-                        final width = (box.maxWidth - 16 * (columns - 1)) / columns;
-                        return Wrap(spacing: 16, runSpacing: 16, children: [
-                          for (final item in data['products'] as List)
-                            SizedBox(
-                                key: productKeys[item['slug']],
-                                width: width,
-                                child: HomeProductCard(
-                                  slug: item['slug'],
-                                  name: item['name'],
-                                  tagline: item['tagline'],
-                                  stage: item['stage'],
-                                  onView: () => widget.go('/products/${item["slug"]}'),
-                                  onInterest: data['acceptingEnquiries'] == true && widget.enquire != null
-                                      ? () => widget.enquire!(item['slug'], item['name'])
-                                      : null,
-                                )),
-                        ]);
-                      });
-                    }),
-                const SizedBox(height: 40),
-                PlanExamples(go: widget.go),
-              ],
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HeroPanel(
+              onExplore: explore,
+              onProduct: (String slug) => widget.go('/products/$slug'),
+              onBuild: () => widget.go('/contact')),
+          const SizedBox(height: 58),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1200),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(LocaleScope.stringsOf(context).isTranslated ? 'Productos y disponibilidad' : 'Products and availability',
+                        key: catalogue,
+                        style: Theme.of(context).textTheme.headlineSmall),
+                    Text(LocaleScope.stringsOf(context).isTranslated ? 'No se aceptan compras. No hay fechas de lanzamiento confirmadas.' : 'Purchases are closed. No launch dates have been set.'),
+                    const SizedBox(height: 20),
+                    FutureBuilder<Map<String, dynamic>>(
+                        future: response,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState != ConnectionState.done) {
+                            return const LinearProgressIndicator();
+                          }
+                          if (snapshot.hasError || !snapshot.hasData) {
+                            final es = LocaleScope.stringsOf(context).isTranslated;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(es
+                                      ? 'No se pudo comprobar la disponibilidad. Puede consultar las descripciones de los productos.'
+                                      : 'We could not check availability. You can still read about the products.'),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(spacing: 12, runSpacing: 8, children: [
+                                  OutlinedButton(
+                                    onPressed: () => setState(() { response = load(); }),
+                                    child: Text(es ? 'Volver a cargar productos' : 'Retry loading products'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => widget.go('/products'),
+                                    child: Text(es ? 'Ver productos' : 'Browse products'),
+                                  ),
+                                ]),
+                              ],
+                            );
+                          }
+                          final data = snapshot.requireData;
+                          return LayoutBuilder(builder: (context, box) {
+                            final columns =
+                                box.maxWidth >= 960 ? 3 : box.maxWidth >= 640 ? 2 : 1;
+                            final width = (box.maxWidth - 16 * (columns - 1)) / columns;
+                            return Wrap(spacing: 16, runSpacing: 16, children: [
+                              for (final item in data['products'] as List)
+                                SizedBox(
+                                    key: productKeys[item['slug']],
+                                    width: width,
+                                    child: HomeProductCard(
+                                      slug: item['slug'],
+                                      name: item['name'],
+                                      tagline: item['tagline'],
+                                      stage: item['stage'],
+                                      onView: () => widget.go('/products/${item["slug"]}'),
+                                      onInterest: data['acceptingEnquiries'] == true && widget.enquire != null
+                                          ? () => widget.enquire!(item['slug'], item['name'])
+                                          : null,
+                                    )),
+                            ]);
+                          });
+                        }),
+                    const SizedBox(height: 40),
+                    PlanExamples(go: widget.go),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       );
 }
 
