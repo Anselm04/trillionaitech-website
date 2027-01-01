@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { verifyQualificationEvidence } from "./evidence.ts";
+import { parseUniqueJson } from "./unique-json.ts";
 
 const allowed: ReadonlySet<string> = new Set(
   JSON.parse(readFileSync(new URL("../../enquiry-subjects.json", import.meta.url), "utf8")).subjects,
@@ -18,7 +19,7 @@ async function check(): Promise<string> {
     if (bytes > 65536) return "input_too_large";
     input.push(chunk);
   }
-  const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(input)));
+  const data = parseUniqueJson(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(input)));
   if (!Array.isArray(data) || data.length !== 2) return "two_cases_required";
   const receipts = new Set<string>();
   const records = new Set<string>();

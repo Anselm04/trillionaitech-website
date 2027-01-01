@@ -33,6 +33,40 @@ test("check both isolated consent results with no identifying output", () => {
   run(JSON.stringify([sample(1, true), sample(2, false)]), 0, /independent review/);
 });
 
+test("refuse conflicting unnormalised consent fields and unusable IDs", () => {
+  const check = (mutate: (row: ReturnType<typeof sample>) => void, reason: RegExp) => {
+    const row = sample(1, false);
+    mutate(row);
+    run(JSON.stringify([row, sample(2, true)]), 1, reason);
+  };
+  check(row => Object.assign(row.expected, { reply_consent: "no" }), /expected_reply_not_allowed/);
+  check(row => Object.assign(row.evidence.crmReadback.records[0]!, { marketing_consent: "yes" }),
+    /crm_marketing_mismatch/);
+  check(row => Object.assign(row.evidence.notificationInbox.records[0]!, { reply_consent: "no" }),
+    /notification_reply_not_allowed/);
+  check(row => { row.evidence.crmReadback.records[0]!.id = "\u0000"; }, /crm_id_blank/);
+  check(row => { row.evidence.notificationInbox.records[0]!.id = "\uD800"; }, /notification_id_blank/);
+});
+
+test("reject repeated keys at every evidence level before a later value can hide a failure", () => {
+  const valid = JSON.stringify([sample(1, true), sample(2, false)]);
+  for (const [key, hidden] of [
+    ['"isolated":true', '"isolated":false,'],
+    ['"automationsSuppressed":true', '"automationsSuppressed":false,'],
+    ['"customerSends":[]', '"customerSends":["sensitive@example.invalid"],'],
+    ['"marketingMessages":[]', '"marketingMessages":[1],'],
+    ['"records":[', '"records":[],'],
+    ['"marketingConsent":true', '"marketing\\u0043onsent":false,'],
+    ['"id":"message-1"', '"\\u0069d":"sensitive",'],
+    ['"notificationInbox":', '"notificationInbox":{"records":[]},'],
+  ] as const) {
+    const ambiguous = valid.replace(key, hidden + key);
+    assert.notEqual(ambiguous, valid);
+    assert.deepEqual(JSON.parse(ambiguous), JSON.parse(valid));
+    run(ambiguous, 1, /invalid_input/);
+  }
+});
+
 test("reject missing, duplicated, malformed and oversize evidence without echoing data", () => {
   run("[sensitive@example.invalid", 1, /invalid_input/);
   run(" ".repeat(65537), 1, /input_too_large/);

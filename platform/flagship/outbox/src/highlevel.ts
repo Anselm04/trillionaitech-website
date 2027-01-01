@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { CrmContact, CrmGateway } from "./crm.ts";
+import { parseUniqueJson } from "./unique-json.ts";
 
 // A separate record per receipt is essential. Upserting by contact email
 // would overwrite the previous brief when the same person asks again.
@@ -33,7 +34,7 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 /** Bound the decoded body too, including chunked or compressed responses. */
-async function readRecord(response: Response): Promise<Record<string, unknown>> {
+async function readRecord(response: Response, locationId: string, schemaKey: string): Promise<Record<string, unknown>> {
   if (response.status !== 200 || response.redirected || !response.body ||
       response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
     await response.body?.cancel();
@@ -56,8 +57,18 @@ async function readRecord(response: Response): Promise<Record<string, unknown>> 
   } finally {
     reader.releaseLock();
   }
-  const body: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  const body = parseUniqueJson(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
   if (!object(body) || !object(body.record)) throw new Error("unconfirmed");
+  // An echoed record cannot override a failure or a different destination.
+  for (const part of [body, body.record]) {
+    if (("success" in part && part.success !== true) ||
+        part.error != null ||
+        (part.errors != null && (!Array.isArray(part.errors) || part.errors.length !== 0)) ||
+        ("locationId" in part && part.locationId !== locationId) ||
+        ("schemaKey" in part && part.schemaKey !== schemaKey)) {
+      throw new Error("unconfirmed");
+    }
+  }
   return body.record;
 }
 
@@ -100,12 +111,12 @@ export function createHighLevelGateway(options: HighLevelOptions): CrmGateway {
           },
           body: JSON.stringify({ locationId, properties }),
         });
-        const record = await readRecord(await transport(request));
+        const record = await readRecord(await transport(request), locationId, schemaKey);
         const echo = record.properties;
         if (typeof record.id !== "string" || record.id.trim() === "" ||
-            !object(echo) || Object.entries(properties).some(([key, value]) => echo[key] !== value) ||
-            ("locationId" in record && record.locationId !== locationId) ||
-            ("schemaKey" in record && record.schemaKey !== schemaKey)) {
+            /[\p{Cc}\p{Cf}\p{Cs}]/u.test(record.id) ||
+            !object(echo) || "replyConsent" in echo || "marketingConsent" in echo ||
+            Object.entries(properties).some(([key, value]) => echo[key] !== value)) {
           throw new Error("unconfirmed");
         }
         return { recordId: record.id, receipt: properties.receipt };
