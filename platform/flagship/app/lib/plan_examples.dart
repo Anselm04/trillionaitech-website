@@ -155,7 +155,7 @@ class _PlanExamplesState extends State<PlanExamples> {
           side: selected ? BorderSide(color: goldOn(context), width: 2) : null,
         ),
         child: Text(
-          selected ? '✓ $label' : label,
+          label,
           textAlign: TextAlign.center,
           style: TextStyle(fontWeight: selected ? FontWeight.bold : FontWeight.w500),
         ),

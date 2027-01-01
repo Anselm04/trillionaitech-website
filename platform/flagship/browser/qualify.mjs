@@ -218,10 +218,10 @@ async function qualifyViewport(browser, origin, viewport) {
       await clickName(page, 'Search');
       await waitForAccessibleName(page, 'Close search');
       await page.keyboard.type('zznoresults88');
-      await waitForText(page, 'No matches', 5000);
+      await waitForText(page, 'Nothing matches that yet.', 5000);
       await page.keyboard.press('Control+a');
       await page.keyboard.type('AppForge');
-      await waitForTextGone(page, 'No matches', 5000);
+      await waitForTextGone(page, 'Nothing matches that yet.', 5000);
       await page.keyboard.press('Enter');
       await waitForHash(page, '#/products/appforge');
       await waitForTextGone(page, 'Close search', 5000);

@@ -304,6 +304,7 @@ class _SiteSearchDialogState extends State<_SiteSearchDialog> {
                 ),
                 const SizedBox(height: 10),
                 Semantics(
+                  container: true,
                   liveRegion: true,
                   child: Text(
                     _countLabel(es, results.length),
