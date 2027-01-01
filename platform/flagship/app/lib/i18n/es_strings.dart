@@ -192,14 +192,17 @@ String esCharactersRemaining(int remaining) {
 /// identifiers, and translating them would make the page disagree with the
 /// catalogue and with every other surface that names a product.
 const Map<String, String> esHero = <String, String>{
+  'vision': 'Nuestra visión de futuro',
   'attention1': 'Usted describe el negocio de sus sueños.',
   'attention2': 'Nuestra IA lo construye, lo gestiona y lo hace crecer.',
   'headline1': 'Cualquier negocio.',
   'headline2': 'Toda ambición.',
   'headlineItalic': 'Un ecosistema inteligente.',
   'supporting':
-      'Díganos en lenguaje sencillo qué quiere lograr. Desde la creación y el marketing hasta la gestión y la automatización, todo su ecosistema de negocio trabaja en conjunto.',
+      'Estamos desarrollando herramientas para ayudarle a convertir su idea de negocio en un sitio web, llegar a sus clientes y gestionar las tareas del día a día.',
   'closing': 'Desde su primera idea hasta una empresa global.',
+  'preview':
+      'En esta vista previa puede planificar su proyecto en su dispositivo y explorar los productos. No hay chat con IA ni se genera software automáticamente.',
   'primaryCta': 'Construir mi negocio',
   'secondaryCta': 'Explorar el ecosistema',
   'appforgeTagline': 'Sitios web, aplicaciones y software a medida',

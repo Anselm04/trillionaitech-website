@@ -25,6 +25,7 @@ requires network access. The browser checks exercise the local site only.
   export CHROME_PATH="$(command -v google-chrome)"
   test -x "$CHROME_PATH"
   node --test ../server/static.test.ts ../server/revalidation.test.ts
+  node --test ../../../tests/flagship*.test.mjs
   node preflight.mjs
   node --test package-preview.test.mjs
   node --test preview.test.mjs
@@ -62,11 +63,11 @@ The temporary copy stays in the printed preview directory.
 - Open Solutions, choose A new website, reset and choose again.
   Open the service and compare it with `/services/website-development`.
 - Switch theme and language. Reload and verify the choices persist.
-  English and Spanish are available. The English legal drafts await owner review.
+  English and Spanish are available. Privacy drafts are bilingual. The terms draft is in English. Both await owner review.
 - Select Register interest. Check the closed notice and Copy email option.
   No enquiry should be submitted. The catalogue at `/api/v1/catalogue`
   should show nine products, with both checkout and acceptingEnquiries false.
 
-The preview is excluded from indexing and must stay local. The separate CI
+The preview requests no indexing and must stay local. The separate CI
 enquiry test uses fictional data and disposable PostgreSQL. A simulated CRM
 can verify retry handling but cannot confirm delivery to a live provider.

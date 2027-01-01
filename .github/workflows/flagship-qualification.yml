@@ -167,6 +167,29 @@ jobs:
               AND e.brief='Un menú en español para mi cafetería ficticia. Añadir horarios y precios.'
               AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
           echo 'PASS: the mobile project plan produced one matching receipt for the edited Spanish brief'
+          # Hold an actual committed response beyond the 12-second form timeout.
+          # Keep the previous three rows so the count also detects duplicates.
+          kill "$api_pid"
+          wait "$api_pid"
+          node server/main.ts &
+          api_pid=$!
+          curl -fsS --retry-connrefused --retry 5 --retry-delay 1 "$FLAGSHIP_ORIGIN/api/v1/catalogue" | grep -q '"acceptingEnquiries":true'
+          node browser/enquiry.mjs --timeout | tee "$RUNNER_TEMP/enquiry-timeout.log"
+          late_receipt=$(sql -c "SELECT receipt FROM flagship.enquiries WHERE product='manager'")
+          late_request=$(sql -c "SELECT request_id FROM flagship.enquiries WHERE product='manager'")
+          test -n "$late_receipt"
+          test -n "$late_request"
+          grep -Fxq "Recorded receipt $late_receipt" "$RUNNER_TEMP/enquiry-timeout.log"
+          grep -Fxq "Recorded request $late_request" "$RUNNER_TEMP/enquiry-timeout.log"
+          test "$(sql -c 'SELECT count(*) FROM flagship.enquiries')" = 4
+          test "$(sql -c 'SELECT count(DISTINCT receipt) FROM flagship.enquiries')" = 4
+          test "$(sql -c 'SELECT count(*) FROM flagship.outbox')" = 4
+          test "$(sql -c "SELECT count(*) FROM flagship.outbox WHERE state='pending' AND attempts=0")" = 4
+          test "$(sql -c "SELECT count(*) FROM flagship.enquiries e JOIN flagship.outbox o USING(receipt)
+            WHERE e.email='timeout@example.invalid' AND e.product='manager'
+              AND e.brief='Delayed local response qualification'
+              AND e.reply_consent AND NOT e.marketing_consent AND o.state='pending' AND o.attempts=0")" = 1
+          echo 'PASS: timed-out response and manual retry share one receipt, with four independent pending items'
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

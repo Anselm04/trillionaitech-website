@@ -335,7 +335,11 @@ async function qualifyViewport(browser, origin, viewport) {
       await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
       await enableSemantics(page);
       await waitForText(page, 'Build My Business');
+      await waitForText(page, 'Our vision for the future');
       await waitForText(page, 'No live AI chat or automatic build starts here.');
+      const homeDescription = await page.locator('meta[name="description"]').getAttribute('content');
+      assertEqual(homeDescription.includes('Seven products are in development and two are planned.'), true, 'honest stage counts');
+      assertEqual(homeDescription.includes('Purchases are closed.'), true, 'closed checkout metadata');
       await clickName(page, 'Build My Business');
       await waitForHash(page, '#/contact');
       await waitForText(page, 'does not book a consultation');

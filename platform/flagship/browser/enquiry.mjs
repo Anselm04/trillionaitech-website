@@ -4,7 +4,7 @@
  *
  * Runs against a real, locally started intake server (platform/flagship/server/
  * main.ts on 127.0.0.1:8787 with local intake enabled) and the real compiled
- * Flutter web build that server serves. The first real response is dropped after commit. The browser
+ * Flutter web build that server serves. The first real response is dropped or held past the timeout after commit. The browser
  * drives the actual enquiry dialog through Flutter's semantics tree, and the
  * two replays below are real same-origin POSTs to the real endpoint.
  *
@@ -34,7 +34,8 @@
  * Default: AppForge with optional updates declined. --service: marketing
  * service with updates accepted. --consultation: a Spanish mobile visitor
  * plans a website, cancels a draft and submits an edited brief without
- * marketing consent. Each invocation uses fictional data and its
+ * marketing consent. --timeout: a late Manager acknowledgement after 12s.
+ * Each invocation uses fictional data and its
  * own local server process so the real five-request limit stays in force.
  * The supervisor checks the reported request and receipt in disposable SQL.
  */
@@ -59,6 +60,7 @@ import {
 const ORIGIN = 'http://127.0.0.1:8787';
 const ENDPOINT = `${ORIGIN}/api/v1/enquiries`;
 
+const TIMEOUT = process.argv[2] === '--timeout';
 const SERVICE = process.argv[2] === '--service';
 const CONSULTATION = process.argv[2] === '--consultation';
 const GOAL = 'Un menú en español para mi cafetería ficticia.';
@@ -72,9 +74,9 @@ const DRAFT = [
   '2. Haga una lista de las páginas que necesita (inicio, servicios, contacto) y de las palabras que ya usa para cada servicio.',
   '3. Reúna su logotipo, sus fotos y sus datos de contacto en una sola carpeta.',
 ].join('\n');
-const SUBJECT = CONSULTATION ? 'website-development' : SERVICE ? 'service-marketing' : 'appforge';
-const EMAIL = CONSULTATION ? 'consultation@example.invalid' : SERVICE ? 'service@example.invalid' : 'qa@example.invalid';
-const BRIEF = CONSULTATION ? `${GOAL} Añadir horarios y precios.` : SERVICE
+const SUBJECT = TIMEOUT ? 'manager' : CONSULTATION ? 'website-development' : SERVICE ? 'service-marketing' : 'appforge';
+const EMAIL = TIMEOUT ? 'timeout@example.invalid' : CONSULTATION ? 'consultation@example.invalid' : SERVICE ? 'service@example.invalid' : 'qa@example.invalid';
+const BRIEF = TIMEOUT ? 'Delayed local response qualification' : CONSULTATION ? `${GOAL} Añadir horarios y precios.` : SERVICE
   ? 'Automated local marketing service qualification'
   : 'Automated local enquiry qualification';
 const SUBMIT = CONSULTATION ? 'Registrar consulta' : 'Record enquiry';
@@ -486,6 +488,11 @@ async function planWebsite(page, posts) {
     await waitForText(page, 'Español');
     await clickName(page, 'Español');
     await waitForText(page, 'Construir mi negocio');
+    await waitForText(page, 'Nuestra visión de futuro');
+    await waitForText(page, 'No hay chat con IA ni se genera software automáticamente.');
+    const description = await page.locator('meta[name="description"]').getAttribute('content');
+    assertTrue(description.includes('Siete productos están en desarrollo y dos están planificados.'), 'Spanish stages');
+    assertTrue(description.includes('No se admiten compras.'), 'Spanish checkout status');
     assertEqual(await page.locator('html').getAttribute('lang'), 'es', 'Spanish document language');
     await press('Construir mi negocio');
     await waitForHash(page, '#/contact');
@@ -537,8 +544,8 @@ async function post(page, payload) {
 }
 
 async function main() {
-  assertEqual(process.argv.length, SERVICE || CONSULTATION ? 3 : 2,
-    'usage: node enquiry.mjs [--service|--consultation]');
+  assertEqual(process.argv.length, SERVICE || CONSULTATION || TIMEOUT ? 3 : 2,
+    'usage: node enquiry.mjs [--service|--consultation|--timeout]');
   console.log(`Enquiry journey for ${SUBJECT} against ${ORIGIN}`);
 
   await step('preflight: the intake server is accepting enquiries', async () => {
@@ -554,7 +561,7 @@ async function main() {
     assertEqual(listing.checkout, false, 'checkout');
     assertEqual(Array.isArray(listing.products) ? listing.products.length : -1, 9, 'product count');
     assertTrue(
-      listing.products.some((product) => product.slug === (SERVICE ? 'marketing' : 'appforge')),
+      listing.products.some((product) => product.slug === (TIMEOUT ? 'manager' : SERVICE ? 'marketing' : 'appforge')),
       'expected product missing from catalogue',
     );
     assertTrue(listing.enquirySubjects.includes(SUBJECT), `catalogue cannot accept ${SUBJECT}`);
@@ -681,15 +688,25 @@ async function main() {
     let payload = null;
 
     let committed;
-    await step('a lost response after commit leaves the form open without claiming success', async () => {
+    const failure = TIMEOUT ? 'a late response' : 'a lost response';
+    await step(`${failure} after commit leaves the form open without claiming success`, async () => {
       // Hold the real response so a second click cannot race the network.
       // Only drop it after the server has committed the enquiry and outbox.
       const release = Promise.withResolvers();
+      const returned = Promise.withResolvers();
+      const started = performance.now();
       await page.route(ENDPOINT, async (route) => {
         const response = await route.fetch({maxRedirects: 0});
         committed = {status: response.status(), data: await response.json()};
         await release.promise;
-        await route.abort('connectionreset');
+        if (TIMEOUT) {
+          // Forward the original response, including its real database receipt.
+          // Delaying the acknowledgement is the only fault injected.
+          await route.fulfill({response});
+          returned.resolve();
+        } else {
+          await route.abort('connectionreset');
+        }
       }, {times: 1});
       try {
         await clickName(page, SUBMIT);
@@ -697,8 +714,20 @@ async function main() {
         assertEqual((await controlDisabled(page, RECORDING)).disabled, true, 'busy submit');
         await clickName(page, RECORDING);
         await expectNoReceipt(page, 'no early receipt');
+        if (TIMEOUT) {
+          await waitForText(page, 'Connection interrupted', 25_000);
+          assertTrue(performance.now() - started >= 12_000, 'real client timeout elapsed');
+          await expectNoReceipt(page, 'timeout cannot confirm a receipt');
+          assertEqual(posts.length, 1, 'timeout cannot start an automatic second POST');
+        }
       } finally {
         release.resolve();
+      }
+      if (TIMEOUT) {
+        await returned.promise;
+        await page.evaluate(() => new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await expectNoReceipt(page, 'a late reply cannot silently close the form');
       }
       await waitForText(page, CONSULTATION ? 'Conexión interrumpida' : 'Connection interrupted');
       assertEqual(posts.length, 1, 'one POST despite repeated activation and lost response');
@@ -710,6 +739,16 @@ async function main() {
       const state = await controlDisabled(page, SUBMIT);
       assertTrue(state.found && state.disabled === false, 'manual retry remains available');
     });
+
+    if (TIMEOUT) {
+      await step('a delayed 202 leaves the same details ready for manual retry', async () => {
+        assertEqual(posts[0].body.email, EMAIL, 'email before retry');
+        assertEqual(posts[0].body.brief, BRIEF, 'brief before retry');
+        await waitForText(page, 'Retry without changing your details.');
+        await expectConsents(page, true, false);
+        await expectNoReceipt(page, 'the user has not retried');
+      });
+    }
 
     await step('retrying the form recovers the committed 202 and original UUID receipt', async () => {
       const settled = page.waitForResponse(

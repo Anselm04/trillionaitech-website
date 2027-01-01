@@ -2,8 +2,17 @@
 
 The existing Studio public preview exposed the approved homepage hero image (1376 × 768) and its inline gold TA monogram. The original JPEG and SVG source are preserved. The PNG is a rasterization for portability across Flutter targets without adding a rendering dependency. The image and logo are not regenerated. See app/brand-artwork.json for exact byte provenance.
 
-The layout recreates the approved hero copy, cinematic background, interactive product constellation and AppForge flagship link. Product tiles scroll to the corresponding loaded catalogue card, or the catalogue section when data is not loaded. Build My Business uses the existing consent-gated enquiry form only when intake is confirmed enabled; otherwise it displays a clear closed-preview message and accepts no data. A light/dark theme switch changes the app theme, with the original hero retained dark for contrast. The theme is session-scoped, and exact typography and visual parity are not yet qualified. No external AI calls, payment collection, new project, or publication are enabled.
+The layout recreates the approved hero copy, cinematic background, interactive product constellation and AppForge flagship link. Product tiles link to the corresponding details. The approved
+slogan describes the vision. The preview explains the current scope before
+the buttons. Build My Business opens the contact route and a local project
+planner is available there. An enquiry can only be recorded when local intake
+is explicitly enabled. Appearance and language choices persist in browser
+storage when available. The hero stays dark for contrast.
 
-The public preview remains as it was. Remaining work includes other home sections, product pages, routes, language-selector coverage, full interaction parity, verified real CRM delivery and owner-reviewed legal copy.
+Flutter, the Studio draft, its published preview and the existing domain
+storefront are separate surfaces. A merge does not update a public site.
+See the [qualification register](../platform/flagship/RELEASE.md) for what
+still needs review, including visual parity, language coverage, real CRM
+delivery and legal drafts.
 
 Qualification: run the asset integrity Node test and the Flutter hero widget test for 320, 390, 768 and 1440 widths and 1×/2× text scaling. This is not a full browser/device visual qualification.

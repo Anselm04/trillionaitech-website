@@ -119,21 +119,39 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
     log({ event: "outbox.leases_recovered", count: result.recovered });
   }
 
-  const jobs = await store.claimDue(startedAt, batchSize, leaseMs);
+  // Include the claim round trip. The database and worker clocks can differ,
+  // so measure elapsed time here instead of comparing availableAt with now().
+  const claimedAt = now();
+  const jobs = await store.claimDue(claimedAt, batchSize, leaseMs);
   result.claimed = jobs.length;
 
-  for (const job of jobs) {
-    /*
-     * Consent gate.
-     *
-     * `reply_consent` is CHECKed true in the schema, so this should be
-     * unreachable. It is here anyway: the database constraint is the last line,
-     * not the only one, and a row that somehow arrived without permission must
-     * never be delivered. Marketing consent is deliberately not consulted —
-     * opting in to marketing is not permission to answer an enquiry, and
-     * answering an enquiry is not permission to market.
-     */
-    if (job.enquiry.replyConsent !== true) {
+  let lastCheck = claimedAt;
+  for (const [index, job] of jobs.entries()) {
+    // Later jobs waited behind earlier deliveries. Check their ownership
+    // again, then include the read latency in the shared lease budget.
+    const row = index === 0 ? undefined : await store.get(job.receipt);
+    const checkedAt = now();
+    const withinLease = checkedAt >= lastCheck && checkedAt - claimedAt < leaseMs;
+    if (!withinLease) {
+      // Leave these rows for normal lease recovery or their new owner.
+      const count = jobs.length - index;
+      result.stale += count;
+      log({ event: "outbox.dispatch_window_closed", count });
+      break;
+    }
+    lastCheck = checkedAt;
+    if (
+      index > 0 &&
+      (row?.state !== "processing" || row.attempts !== job.attempt || row.receipt !== job.receipt)
+    ) {
+      result.stale += 1;
+      log({ event: "outbox.stale_claim", receipt: job.receipt, attempt: job.attempt });
+      continue;
+    }
+
+    // Only explicit reply permission authorizes delivery. Either marketing
+    // choice is valid, but absent or malformed choices must never reach a CRM.
+    if (job.enquiry.replyConsent !== true || typeof job.enquiry.marketingConsent !== "boolean") {
       const marked = await store.markFailed(job.receipt, job.attempt);
       result.consentBlocked += 1;
       if (marked) result.failed += 1;
