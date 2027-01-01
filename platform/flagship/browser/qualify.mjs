@@ -200,6 +200,26 @@ async function qualifyViewport(browser, origin, viewport) {
       return;
     }
 
+    await step(`${viewport.name}: product cards open details with intake closed`, async () => {
+      await waitForText(page, 'View AppForge');
+      await clickName(page, 'View AppForge');
+      await waitForHash(page, '#/products/appforge');
+      await waitForText(page, 'Register interest');
+    }, seen);
+
+    await step(`${viewport.name}: general business enquiries keep product choice open`, async () => {
+      await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+      await enableSemantics(page);
+      await waitForText(page, 'Build My Business');
+      await clickName(page, 'Build My Business');
+      await waitForHash(page, '#/contact');
+      await waitForText(page, 'Send an enquiry');
+      await clickName(page, 'Send an enquiry');
+      await waitForText(page, 'Not sure yet');
+      await waitForText(page, 'Enquiries are not available');
+      await clickName(page, 'Close');
+    }, seen);
+
     // ------------------------------------------------------------ deep links
     const deepLink = await step(
       `${viewport.name}: the deep link renders the product page`,
