@@ -5,21 +5,42 @@ offered eight paid resources, email support and a privacy policy. The homepage
 links and wording differed from the root index on GitHub. The hosted Studio
 preview, its editable draft and the Flutter build also differ from one another.
 An old checkout of this repository alone cannot restore the live shop.
+The live /index.html had six section targets on 1 January 2027. These were
+#main, #top, #shop, #free, #learn and #about. The repository also had #how
+and #what. Confirm that the retained shop has the intended targets before
+changing traffic. The local test cannot establish that the live shop has them.
 
 ## Local rehearsal
 
 Use Node 24. The following checks are safe without a HighLevel location. They
 read the repository sitemap, build a route plan and compare the independently
-packaged Flutter shell and routes. Only a loopback socket is used. The domain
-is an HTTP Host header in the final test.
+packaged Flutter shell and routes. The rehearsal binds to loopback. The domain
+is an HTTP Host header in the server test. Install the pinned dependencies
+before running the browser tests.
 
 ```sh
 node --test tests/flagship-domain.test.mjs
 (cd platform/flagship/app && flutter pub get && flutter build web --no-web-resources-cdn)
-node --test platform/flagship/browser/package-preview.test.mjs
+(cd platform/flagship/browser && npm ci --ignore-scripts --no-audit --no-fund)
+CHROME_PATH="$(command -v google-chrome)" node --test platform/flagship/browser/package-preview.test.mjs
 ```
 
-The [plan](browser/domain-plan.mjs) is inactive. No request handler imports it.
+The [plan](browser/domain-plan.mjs) is inactive outside the rehearsal.
+The browser test modifies only an in-memory copy of the packaged shell.
+It replaces the normal bootstrap with [one entry point](browser/storefront-entry.mjs)
+that either restores an existing bookmark or loads Flutter. Chrome checks
+eight section targets against the repository storefront markup with legacy
+scripts, external resources and forms blocked. It also tests Back, query
+strings, the new homepage, about, product and missing-page routes. The
+ordinary preview has no legacy store and retains the original bootstrap.
+
+Only the rehearsal homepage gets a proposed canonical URL, Open Graph tags
+and a large-image card. They use the existing title, description and packaged
+hero image. Chrome checks the parsed tags and tests the image on loopback.
+Keep noindex in place. Before launch, verify the real image URL, the legacy
+shop's canonical URL, link sharing and crawler access on the final host.
+A hash route still shares the same initial HTML as the homepage.
+
 Tests run it with both the candidate flag and its default rollback state.
 They cannot prove that the existing origin serves every sitemap entry, that
 the actual payment webhook works or that course entitlements are valid.
@@ -29,7 +50,7 @@ the actual payment webhook works or that course entitlements are valid.
 | Apex homepage and the exact approved product, service and information routes | Route to the qualified release. Include only paths in its reviewed asset manifest. |
 | Existing policy pages ending in .html, free resources, learning articles, courses, downloads and legacy assets | Keep the original origin and its access rules. Check each saved customer URL. Avoid a blanket asset or HTML rewrite. |
 | Payment callbacks, including POST /api/stripe-webhook | Keep the original handler, body and validation intact. Never redirect or replay a transaction for testing. |
-| Existing shop section bookmarks | Resolve recognised anchors on the client before Flutter starts. Verify that /index.html still serves the prior shop without redirecting to / before wiring the proposed mapping. |
+| Existing shop section bookmarks | Resolve recognised anchors on the client before Flutter starts. Keep /index.html at the old shop without redirecting to /. Check each live section ID and serve both entry modules with a JavaScript MIME type if adopting this mapping. |
 | Checkout and intake in the rehearsal | Keep checkout closed and reject enquiry requests. No live leads, payment events or CRM worker. |
 | Other hosts including www | Preserve existing routing. No DNS or email-record change is necessary to run these tests. |
 
