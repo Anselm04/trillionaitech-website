@@ -110,12 +110,30 @@ void main() {
     await tester.tap(choose);
     await tester.pumpAndSettle();
     expect(find.text('AppForge · Starter'), findsOneWidget);
+    expect(find.text('Ask about this plan'), findsNothing);
+    expect(find.text('Contact Enterprise'), findsNothing);
+    expect(find.text('Open email app'), findsNothing);
     if (sandboxCheckout) {
       expect(find.text('Continue to Stripe (test)'), findsOneWidget);
     } else {
       expect(find.textContaining('No charge has been made'), findsOneWidget);
       expect(find.text('Continue to Stripe (test)'), findsNothing);
     }
+  });
+
+  testWidgets('Enterprise keeps an explicit contact option without automatic email',
+      (tester) async {
+    await tester.pumpWidget(_host(const PlanComparisonButton(slug: 'appforge')));
+    await tester.tap(find.text('See plans and prices'));
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('choose-appforge-Enterprise'));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(find.text('Contact Enterprise'), findsOneWidget);
+    expect(find.text('Open email app'), findsNothing);
+    expect(find.text('Continue to Stripe (test)'), findsNothing);
   });
 
   testWidgets('product detail opens the full comparison with every tier',
