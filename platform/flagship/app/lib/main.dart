@@ -127,8 +127,8 @@ class _FlagshipAppState extends State<FlagshipApp> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(LocaleScope.stringsOf(dialog).isTranslated
-                  ? 'Las consultas no están disponibles en esta vista previa. No se recopilarán datos. Puede copiar el correo y escribirnos directamente.'
-                  : 'Enquiries are not available on this preview. No information will be collected. Copy our address to email us directly.'),
+                  ? 'Las consultas no están disponibles en esta vista previa. El formulario no recopilará datos. Para una consulta real, escríbanos por correo.'
+                  : 'Enquiries are not available on this preview. The form will not collect any details. For a real enquiry, email us directly.'),
               const SizedBox(height: 12),
               const ContactEmail(email: publicEmail),
             ],

@@ -10,8 +10,8 @@ import type { ClaimedJob, Enquiry, OutboxRow, OutboxState, RetryOutcome } from "
 export type OutboxStore = {
   /** Return abandoned leases to the queue. Resolves with how many were recovered. */
   recoverExpiredLeases(now: number, maxAttempts?: number): Promise<number>;
-  /** Atomically claim up to `limit` due rows, leasing each for `leaseMs`. */
-  claimDue(now: number, limit: number, leaseMs: number): Promise<ClaimedJob[]>;
+  /** Atomically lease up to `limit` due rows, skipping this pass's earlier receipts. */
+  claimDue(now: number, limit: number, leaseMs: number, exclude?: readonly string[]): Promise<ClaimedJob[]>;
   /** Record delivery. Resolves `false` when the fence is stale. */
   markSent(receipt: string, attempt: number): Promise<boolean>;
   /** Reschedule with backoff, or fail once `maxAttempts` are spent. */
@@ -78,11 +78,12 @@ export class InMemoryOutboxStore implements OutboxStore {
     return recovered;
   }
 
-  async claimDue(now: number, limit: number, leaseMs: number): Promise<ClaimedJob[]> {
+  async claimDue(now: number, limit: number, leaseMs: number, exclude: readonly string[] = []): Promise<ClaimedJob[]> {
     if (this.#latency) await Promise.resolve();
 
+    const skipped = new Set(exclude);
     const due = [...this.#rows.entries()]
-      .filter(([, row]) => row.state === "pending" && row.availableAt <= now)
+      .filter(([id, row]) => !skipped.has(id) && row.state === "pending" && row.availableAt <= now)
       .sort((a, b) => a[1].availableAt - b[1].availableAt || a[0].localeCompare(b[0]))
       .slice(0, Math.max(0, limit));
 

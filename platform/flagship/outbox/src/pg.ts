@@ -62,10 +62,10 @@ export class PgOutboxStore implements OutboxStore {
     return rows.length;
   }
 
-  async claimDue(_now: number, limit: number, leaseMs: number): Promise<ClaimedJob[]> {
+  async claimDue(_now: number, limit: number, leaseMs: number, exclude: readonly string[] = []): Promise<ClaimedJob[]> {
     const claimed = await this.#query<{ receipt: string; attempts: number }>(
-      OUTBOX_SQL.claimDue,
-      [limit, leaseMs],
+      exclude.length ? OUTBOX_SQL.claimDueExcluding : OUTBOX_SQL.claimDue,
+      exclude.length ? [limit, leaseMs, exclude] : [limit, leaseMs],
     );
     if (claimed.rows.length === 0) return [];
 

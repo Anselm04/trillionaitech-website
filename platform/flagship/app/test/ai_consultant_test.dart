@@ -127,10 +127,14 @@ void main() {
     await _press(tester, find.text('Send message'));
     expect(find.text(purchaseSupportEmail), findsOneWidget);
     expect(find.text(publicEmail), findsNothing);
+    expect(find.text('Copy support email'), findsOneWidget);
+    expect(find.text('Copy email'), findsNothing);
     await tester.enterText(_key('ai-message'), 'A new website');
     await _press(tester, find.text('Send message'));
     expect(find.text(publicEmail), findsOneWidget);
     expect(find.text(purchaseSupportEmail), findsNothing);
+    expect(find.text('Copy email'), findsOneWidget);
+    expect(find.text('Copy support email'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

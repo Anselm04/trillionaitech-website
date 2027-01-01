@@ -8,7 +8,9 @@ const esPrivacySections = <Section>[
         'Cuando se habilita para pruebas locales, registra en una base de datos '
         'local su dirección de correo, el asunto elegido, el mensaje y sus '
         'opciones de consentimiento. Para una consulta real, escriba '
-        'directamente a $publicEmail.',
+        'directamente a $publicEmail. El enlace de correo solo facilita la '
+        'dirección del destinatario a su aplicación de correo. Usted decide '
+        'qué incluir y si desea enviar el mensaje.',
   ),
   Section(
     'Respuestas y novedades',

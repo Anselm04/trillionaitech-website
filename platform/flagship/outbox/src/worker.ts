@@ -144,13 +144,14 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
     log({ event: "outbox.leases_recovered", count: result.recovered });
   }
 
-  // Include the claim round trip. The database and worker clocks can differ,
-  // so measure elapsed time here instead of comparing availableAt with now().
-  const claimedAt = now();
-  const jobs = await store.claimDue(claimedAt, batchSize, leaseMs);
-  result.claimed = jobs.length;
-
-  let lastCheck = claimedAt;
+  // A second external step adds enough latency to starve a preclaimed batch.
+  // Lease each alert job just before use. Exclude all earlier receipts from
+  // selection even when their retry backoff expires during this same pass.
+  const perJob = notifyInternal !== undefined;
+  const handled: string[] = [];
+  let jobs: ClaimedJob[] = [];
+  let claimedAt = startedAt;
+  let lastCheck = startedAt;
   function withinLease(index: number): boolean {
     const checkedAt = now();
     if (!(checkedAt >= lastCheck && checkedAt - claimedAt < leaseMs)) {
@@ -163,7 +164,19 @@ export async function runOutboxBatch(options: WorkerOptions): Promise<BatchResul
     lastCheck = checkedAt;
     return true;
   }
-  for (const [index, job] of jobs.entries()) {
+  for (let position = 0; position < batchSize; position++) {
+    if (position === 0 || perJob) {
+      // Include the claim round trip. Database and worker clocks may differ.
+      claimedAt = now();
+      if (claimedAt < lastCheck) break;
+      lastCheck = claimedAt;
+      jobs = await store.claimDue(claimedAt, perJob ? 1 : batchSize, leaseMs, handled);
+      result.claimed += jobs.length;
+    }
+    const index = perJob ? 0 : position;
+    const job = jobs[index];
+    if (!job) break;
+    if (perJob) handled.push(job.receipt);
     // Later jobs waited behind earlier deliveries. Check their ownership
     // again, then include the read latency in the shared lease budget.
     const row = index === 0 ? undefined : await store.get(job.receipt);

@@ -52,6 +52,12 @@ The isolated calendar and Maildir support synthetic data only.
 | Time selection, explicit consent, contention for the final slot, storage across restart and unchanged retries | server/calendar.test.ts and server/consultation.test.ts | Confirm owner-approved availability and conflicts on the intended calendar. |
 | One private confirmation with a test calendar file and one internal notice for the same reference | server/confirmation.test.ts and browser/consultation.test.mjs | Independently read the approved external test calendar and inbox. No real invitations or customer sends. |
 
+When automatic delivery is disabled, check the direct email handoff at all
+three browser sizes. The Chrome check in `browser/qualify.mjs` captures
+recipient-only links before a mail handler can start. It rejects write
+requests. Neither a matching address nor a forwarding rule proves delivery.
+The visitor chooses the message and sends it in their own email app.
+
 Run the full compiled browser qualification in addition to the individual
 tests. Keep delivery disabled until independent HighLevel evidence and
 separate activation approval are recorded. Test bookings are never live appointments.

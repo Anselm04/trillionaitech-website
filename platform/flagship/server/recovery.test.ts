@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {once} from 'node:events';
-import {mkdtempSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {copyFileSync,mkdtempSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,unlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {test, type TestContext} from 'node:test';
 import {website} from './api.ts';
 import {ConsultationCalendar} from './calendar.ts';
-import {recoverConfirmations} from './confirmation.ts';
+import {deliverTestConfirmation,prepareTestInbox,recoverConfirmations} from './confirmation.ts';
 
 const slot={id:'last',start:'2099-03-02T01:00:00.000Z',end:'2099-03-02T01:30:00.000Z'};
 const visitor=()=>({slotId:slot.id,requestId:randomUUID(),name:'Example',email:'qa@example.invalid',consent:true as const});
@@ -103,4 +103,46 @@ test('a partial mail write cannot be mistaken for a completed notification',t=>{
   assert.deepEqual(recoverConfirmations(calendar,inbox),{saved:1,failed:0});
   assert.equal(readdirSync(dir).length,2);
   assert.equal(db.prepare('SELECT saved FROM consultation_mail WHERE receipt=?').get(booking.receipt)?.saved,1);
+});
+
+test('duplicate messages in new and cur or multiple cur flags block recovery',t=>{
+  const {calendar,inbox,db}=setup(t);
+  calendar.book(visitor(),inbox);
+  mkdirSync(inbox,{mode:0o700});
+  assert.equal(recoverConfirmations(calendar,inbox).saved,1);
+  const journal=new DatabaseSync(join(inbox,'.test-delivery.sqlite'));
+  try{journal.exec('DELETE FROM delivered');}finally{journal.close();}
+  db.exec('UPDATE consultation_mail SET saved=0');
+  const key=readdirSync(join(inbox,'new'))[0]!;
+  const file=join(inbox,'new',key), copy=join(inbox,'cur',key+':2,S');
+  copyFileSync(file,copy);
+  assert.deepEqual(recoverConfirmations(calendar,inbox),{saved:0,failed:1});
+  renameSync(file,join(inbox,'cur',key+':2,F'));
+  db.exec('UPDATE consultation_mail SET due=0');
+  assert.deepEqual(recoverConfirmations(calendar,inbox),{saved:0,failed:1});
+  unlinkSync(copy);
+  db.exec('UPDATE consultation_mail SET due=0');
+  assert.deepEqual(recoverConfirmations(calendar,inbox),{saved:1,failed:0});
+});
+
+test('a partial publication binds the original recipient, slot and timestamp before retry',t=>{
+  const {inbox}=setup(t);
+  mkdirSync(inbox,{mode:0o700});
+  prepareTestInbox(inbox);
+  const booking={...slot,receipt:randomUUID()}, email='first@example.invalid';
+  const stamp='2026-12-20T10:15:00.000Z', dir=join(inbox,'new');
+  const key=createHash('sha256').update(JSON.stringify([booking.receipt,'team@example.invalid'])).digest('hex').slice(0,40);
+  const team=join(dir,key);
+  writeFileSync(team,'partial',{mode:0o600});
+  assert.throws(()=>deliverTestConfirmation(inbox,booking,email,stamp),/unconfirmed/);
+  unlinkSync(team);
+  assert.throws(()=>deliverTestConfirmation(inbox,booking,'second@example.invalid',stamp),/conflict/);
+  assert.throws(()=>deliverTestConfirmation(inbox,{...booking,id:'changed'},email,stamp),/conflict/);
+  assert.throws(()=>deliverTestConfirmation(inbox,booking,email,'2026-12-21T10:15:00.000Z'),/conflict/);
+  assert.equal(readdirSync(dir).length,1);
+  deliverTestConfirmation(inbox,booking,email);
+  assert.equal(readdirSync(dir).length,2);
+  for(const file of readdirSync(dir)){
+    assert.match(readFileSync(join(dir,file),'utf8'),/Date: Sun, 20 Dec 2026 10:15:00 \+0000/);
+  }
 });

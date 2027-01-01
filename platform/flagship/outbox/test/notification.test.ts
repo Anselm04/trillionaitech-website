@@ -99,3 +99,63 @@ test("local CRM and inbox retain one record and one notice per receipt across bo
   await rehearseDelivery(t, seeds.map(s => s.enquiry.receipt), () => h.store, h.now,
     async () => { h.advance(60_000); });
 });
+
+test("slow healthy CRM and inbox calls cannot exhaust attempts for queued neighbours", async () => {
+  const seeds = dueSeeds(20);
+  const h = harness(seeds);
+  const records: string[] = [];
+  const notices: string[] = [];
+  const sent: number[] = [];
+  for (let pass = 0; pass < 6; pass++) {
+    const result = await runOutboxBatch({
+      ...h,
+      crm: { async upsertContact({ receipt }) {
+        records.push(receipt);
+        h.advance(7500);
+        return { recordId: "row-" + receipt, receipt };
+      } },
+      notifyInternal: async ({ receipt }) => {
+        notices.push(receipt);
+        h.advance(10_000);
+        return { notificationId: "alert-" + receipt, receipt };
+      },
+    });
+    sent.push(result.sent);
+    h.advance(60_001);
+  }
+  assert.deepEqual(sent, [20, 0, 0, 0, 0, 0]);
+  const expected = seeds.map(s => s.enquiry.receipt);
+  assert.deepEqual(records, expected);
+  assert.deepEqual(notices, expected);
+  for (const id of expected) {
+    const row = await h.store.get(id);
+    assert.ok(row);
+    assert.equal(row.state, "sent");
+    assert.equal(row.attempts, 1);
+  }
+});
+
+test("a due retry remains available for the next pass without consuming a second attempt", async () => {
+  const h = harness(dueSeeds(2));
+  const records: string[] = [];
+  const first = await runOutboxBatch({
+    ...h,
+    crm: { async upsertContact({ receipt }) {
+      records.push(receipt);
+      return { recordId: "row-" + receipt, receipt };
+    } },
+    notifyInternal: async ({ receipt: id }) => {
+      if (id === receipt) throw new Error("unconfirmed");
+      h.advance(10_000);
+      return { notificationId: "alert-" + id, receipt: id };
+    },
+  });
+  assert.deepEqual(records, [receipt, makeReceipt(2)]);
+  assert.equal(first.claimed, 2);
+  assert.equal(first.sent, 1);
+  assert.equal(first.retried, 1);
+  assert.equal((await h.store.get(receipt))?.attempts, 1);
+  const second = await runOutboxBatch({ ...h, crm, notifyInternal: async () => accepted });
+  assert.equal(second.claimed, 1);
+  assert.equal(second.sent, 1);
+});

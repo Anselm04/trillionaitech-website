@@ -65,7 +65,7 @@ The temporary copy stays in the printed preview directory.
   Open the service and compare it with `/services/website-development`.
 - Switch theme and language. Reload and verify the choices persist.
   English and Spanish are available. The terms and privacy drafts are available in both languages and await owner review.
-- Select Register interest. Check the closed notice and Copy email option.
+- Select Register interest. Check the closed notice and both email options. Opening a draft should pass only the intended address to your mail app.
   No enquiry should be submitted. The catalogue at `/api/v1/catalogue`
   should show nine products, with both checkout and acceptingEnquiries false.
 

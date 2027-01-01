@@ -385,6 +385,28 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
     });
   });
 
+  it("does not lease an immediately due notification retry twice within a pass", async () => {
+    await reset(client);
+    const [receipt] = await seed(client, 1);
+    assert.ok(receipt);
+    const h = harness(client);
+    const options = {
+      store: h.store, log: h.log, now: Date.now, baseDelayMs: 0, maxDelayMs: 0,
+      crm: { upsertContact: async () => ({ receipt, recordId: "test-record" }) },
+    };
+    const first = await runOutboxBatch({
+      ...options, notifyInternal: async () => { throw new Error("missing_response"); },
+    });
+    assert.equal(first.claimed, 1);
+    assert.equal(first.retried, 1);
+    assert.deepEqual(await rowState(client, receipt), { state: "pending", attempts: 1 });
+    const second = await runOutboxBatch({
+      ...options, notifyInternal: async () => ({ receipt, notificationId: "test-notice" }),
+    });
+    assert.equal(second.sent, 1);
+    assert.deepEqual(await rowState(client, receipt), { state: "sent", attempts: 2 });
+  });
+
   it("does not mark an unacknowledged contact sent at the attempt limit", async () => {
     await reset(client);
     const [receipt] = await seed(client, 1);

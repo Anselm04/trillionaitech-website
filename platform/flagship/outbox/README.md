@@ -114,6 +114,12 @@ Both destinations must durably deduplicate by receipt, including after restart.
 A missing or ambiguous response retries the whole job within the attempt limit.
 All workers sharing a queue must use the same delivery configuration.
 
+With alerts enabled, `batchSize` bounds the number of distinct receipts per
+pass. Only the next job is leased, so earlier CRM or inbox calls cannot use
+up a waiting enquiry's lease and retry budget. The locked claim excludes all
+receipts already claimed in that pass, including retries now due. A later
+pass may retry them normally.
+
 Without this option the worker still handles CRM-only jobs and accepts
 legacy contact acknowledgements. In that mode a sent row cannot establish
 inbox delivery. No inbox or provider transport is configured by default.

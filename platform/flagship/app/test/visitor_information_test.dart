@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +76,16 @@ void main() {
       final support = find.text(es ? 'Copiar correo de soporte' : 'Copy support email');
       expect(general, findsOneWidget);
       expect(support, findsOneWidget);
+      for (final label in [
+        es ? 'Abrir la aplicación de correo' : 'Open email app',
+        es ? 'Abrir el correo para soporte' : 'Open email app for support',
+      ]) {
+        if (kIsWeb) {
+          await reveal(find.text(label));
+        } else {
+          expect(find.text(label), findsNothing);
+        }
+      }
       expect(copied, isEmpty);
       await reveal(support);
       await tester.tap(support);

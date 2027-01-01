@@ -65,6 +65,17 @@ describe("Postgres adapter", () => {
     assert.equal(job.enquiry.receivedAt, Date.parse("2027-01-01T00:00:00.000Z"));
   });
 
+  it("filters earlier receipts in the locked claim before spending an attempt", async () => {
+    const { query, calls } = recordingQuery(() => []);
+    const store = new PgOutboxStore(query);
+    const exclude = [enquiryRow.receipt];
+    await store.claimDue(0, 1, 60_000, exclude);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.text, OUTBOX_SQL.claimDueExcluding);
+    assert.match(OUTBOX_SQL.claimDueExcluding, /receipt <> ALL\(\$3::uuid\[\]\).*FOR UPDATE SKIP LOCKED.*LIMIT \$1/s);
+    assert.deepEqual(calls[0]?.params, [1, 60_000, exclude]);
+  });
+
   it("claimDue makes no second query when nothing is due", async () => {
     const { query, calls } = recordingQuery(() => []);
 

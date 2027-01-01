@@ -147,6 +147,30 @@ async function qualifyServer(origin) {
 
 // ---------------------------------------------------------------- the checks
 
+async function pressCanvasButton(page, viewport, name) {
+  const button = page.getByRole('button', { name, exact: true });
+  assertEqual(await button.count(), 1, name);
+  // Flutter scrolls a canvas. DOM click() on a semantics label can be
+  // ignored during the animated jump. Scroll the actual canvas and
+  // deliver a trusted pointer click on the accessible button.
+  await page.mouse.move(viewport.width / 2, viewport.height / 2);
+  const end = Date.now() + 5500;
+  let previousY;
+  while (Date.now() < end) {
+    const rect = await button.boundingBox();
+    if (rect) {
+      const y = rect.y + rect.height / 2;
+      if (previousY !== undefined && Math.abs(y - previousY) < 1) {
+        if (y > 110 && y < viewport.height - 50) break;
+        await page.mouse.wheel(0, y - viewport.height / 2);
+      }
+      previousY = y;
+    }
+    await page.waitForTimeout(120);
+  }
+  await button.click({timeout: 5000});
+}
+
 async function qualifyViewport(browser, origin, viewport) {
   console.log(`\n${viewport.name} ${viewport.width}x${viewport.height}`);
 
@@ -228,27 +252,7 @@ async function qualifyViewport(browser, origin, viewport) {
         await clickName(page, 'Explore the Ecosystem');
         const name = 'View ' + product.name;
         await waitForText(page, name);
-        const card = page.getByRole('button', { name, exact: true });
-        assertEqual(await card.count(), 1, name);
-        // Flutter scrolls a canvas. DOM click() on a semantics label can be
-        // ignored during the animated jump. Scroll the actual canvas and
-        // deliver a trusted pointer click on the accessible button.
-        await page.mouse.move(viewport.width / 2, viewport.height / 2);
-        const end = Date.now() + 5500;
-        let previousY;
-        while (Date.now() < end) {
-          const rect = await card.boundingBox();
-          if (rect) {
-            const y = rect.y + rect.height / 2;
-            if (previousY !== undefined && Math.abs(y - previousY) < 1) {
-              if (y > 110 && y < viewport.height - 50) break;
-              await page.mouse.wheel(0, y - viewport.height / 2);
-            }
-            previousY = y;
-          }
-          await page.waitForTimeout(120);
-        }
-        await card.click({timeout: 5000});
+        await pressCanvasButton(page, viewport, name);
         await waitForHash(page, '#/products/' + product.slug, 5000);
         await waitForText(page, 'Register interest');
         const stage = product.stage === 'planned' ? 'Planned' : 'In development';
@@ -570,6 +574,51 @@ async function qualifyViewport(browser, origin, viewport) {
       await waitForText(page, 'English');
       await clickName(page, 'English');
       await waitForText(page, 'Privacy policy');
+    }, seen);
+
+    await step(`${viewport.name}: email drafts use only the chosen recipient and never submit`, async () => {
+      // Flutter clicks a detached anchor. A document listener alone would miss
+      // that click. Capture the exact target before Chrome invokes a handler.
+      await page.addInitScript(() => {
+        const click = HTMLAnchorElement.prototype.click;
+        window.mailDrafts = [];
+        HTMLAnchorElement.prototype.click = function () {
+          if (this.protocol !== 'mailto:') return click.call(this);
+          window.mailDrafts.push(this.href);
+        };
+      });
+      let writes = 0;
+      const readOnly = route => {
+        if (['GET', 'HEAD'].includes(route.request().method())) return route.fallback();
+        writes++;
+        return route.abort();
+      };
+      await page.route('**/*', readOnly);
+      try {
+        await page.goto(`${origin}/contact`, {waitUntil: 'domcontentloaded'});
+        await enableSemantics(page);
+        await waitForText(page, 'Only the address is filled in.');
+        const drafts = () => page.evaluate(() => window.mailDrafts.join('|'));
+        assertEqual(await drafts(), '', 'no draft on load');
+        const expected = [];
+        for (const [label, target] of [
+          ['Open email app', 'mailto:hello@trillionaitech.com'],
+          ['Open email app for support', 'mailto:support@trillionaitech.com'],
+        ]) {
+          await pressCanvasButton(page, viewport, label);
+          expected.push(target);
+          await page.waitForFunction(n => window.mailDrafts.length >= n, expected.length,
+            {timeout: 5000});
+          await waitForText(page, 'If no draft opened', 5000);
+          assertEqual(await drafts(), expected.join('|'), 'recipient-only draft sequence');
+        }
+        await waitForText(page, 'Copy support email');
+        await waitForHash(page, '#/contact');
+        assertEqual(writes, 0, 'no write requests when opening email');
+        await assertFitsViewport(page, 'contact email controls');
+      } finally {
+        await page.unroute('**/*', readOnly);
+      }
     }, seen);
 
     await step(`${viewport.name}: a malformed catalogue offers recovery without opening intake`, async () => {

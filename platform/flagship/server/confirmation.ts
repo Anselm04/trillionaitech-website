@@ -100,25 +100,18 @@ export function prepareTestInbox(root:string):void {
 
 function publish(root:string, key:string, content:string) {
   const dest = join(root, 'new', key);
-  // A filename alone does not establish a completed notification. The
-  // original Date is also the event timestamp, at one-second precision.
-  function verify(path:string) {
+  // Scan new before cur so a reader moving the message can only cause
+  // a safe retry. A missing journal requires a unique, byte-exact match.
+  const fresh = lstatSync(dest, {throwIfNoEntry:false});
+  const seen = readdirSync(join(root, 'cur')).filter(file => file === key || file.startsWith(key + ':2,'));
+  if (seen.length > 1 || (fresh && seen.length)) throw Error('unconfirmed');
+  if (fresh || seen.length) {
+    const path = fresh ? dest : join(root, 'cur', seen[0]!);
     privatePath(path, false, {root,key});
-    const expected=Buffer.from(content);
-    if (lstatSync(path).size!==expected.length || !readFileSync(path).equals(expected))
+    const expected = Buffer.from(content);
+    if (lstatSync(path).size !== expected.length || !readFileSync(path).equals(expected))
       throw Error('unconfirmed');
-  }
-  // A crash can leave an already published message without a journal entry.
-  // Check new before cur to cover the normal Maildir read transition.
-  if (lstatSync(dest, {throwIfNoEntry:false})) {
-    verify(dest);
     return;
-  }
-  for (const file of readdirSync(join(root, 'cur'))) {
-    if (file === key || file.startsWith(key + ':2,')) {
-      verify(join(root, 'cur', file));
-      return;
-    }
   }
   const tmp = join(root, 'tmp', key + '.' + randomUUID());
   const fd = openSync(tmp, 'wx', 0o600);
@@ -136,28 +129,30 @@ export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:
   if (!mailRoot || !isTestRecipient(email)) throw Error('invalid');
   const {id, start, end, receipt} = booking;
   const slot = {id, start, end, receipt};
-  // Standalone callers have no calendar record. Retain the first render
-  // instant in their journal as well, so partial publication is replayable.
   calendarEvent(slot, createdAt);
   const customer = email.toLowerCase(), root = resolve(mailRoot);
   const binding = digest([customer, id, start, end]);
   const db = provision(root);
   try {
-    // Serialize publishers across processes and keep the receipt after a
-    // Maildir reader moves, renames or deletes the files.
-    if (!createdAt) {
-      db.exec('CREATE TABLE IF NOT EXISTS rendered (receipt TEXT PRIMARY KEY, stamp TEXT NOT NULL) STRICT');
-      db.prepare('INSERT OR IGNORE INTO rendered VALUES (?,?)').run(receipt,new Date().toISOString());
-      createdAt=String(db.prepare('SELECT stamp FROM rendered WHERE receipt=?').get(receipt)!.stamp);
-    }
-    const event=calendarEvent(slot,createdAt);
+    // Commit the destination and render time before either file is visible.
+    // A crash can roll back the delivery marker but never this first claim.
+    db.exec('CREATE TABLE IF NOT EXISTS prepared (receipt TEXT PRIMARY KEY, binding TEXT NOT NULL, stamp TEXT NOT NULL) STRICT');
+    db.prepare(`INSERT OR IGNORE INTO prepared SELECT ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM delivered WHERE receipt=?)`)
+      .run(receipt, binding, createdAt ?? new Date().toISOString(), receipt);
+
     db.exec('BEGIN IMMEDIATE');
     const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
-    if (prior && prior.binding !== binding) throw Error('conflict');
+    const intent = db.prepare('SELECT binding, stamp FROM prepared WHERE receipt = ?').get(receipt);
+    if ((prior && prior.binding !== binding) || (intent && (intent.binding !== binding ||
+        (createdAt !== undefined && intent.stamp !== createdAt)))) throw Error('conflict');
     if (!prior) {
+      if (!intent) throw Error('unconfirmed');
+      const stamp = String(intent.stamp);
+      const event = calendarEvent(slot, stamp);
       for (const to of [customer, team]) {
         const key = digest([receipt, to]).slice(0, 40);
-        publish(root, key, message(to, key, slot, createdAt, to === team ? undefined : event));
+        publish(root, key, message(to, key, slot, stamp, to === team ? undefined : event));
       }
       db.prepare('INSERT INTO delivered VALUES (?, ?)').run(receipt, binding);
     }

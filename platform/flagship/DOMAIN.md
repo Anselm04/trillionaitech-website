@@ -47,9 +47,9 @@ On 1 January 2027 NZDT the live shop and its refund page both linked to
 support@trillionaitech.com. The flagship contact page and consultant use
 that address for past purchases and direct visitors to the original
 [digital product policy](https://trillionaitech.com/refunds.html). New work
-and calendar enquiries stay with hello@trillionaitech.com. The addresses
-are displayed for manual use. Showing a support address cannot establish
-that an inbox accepts mail. Verify delivery separately in isolation.
+and calendar enquiries stay with hello@trillionaitech.com. Browser visitors can open an email draft with only the selected address. The
+copy action works independently. Opening a draft cannot establish inbox
+delivery. Verify delivery separately in isolation.
 
 Only the rehearsal homepage gets a proposed canonical URL, Open Graph tags
 and a large-image card. They use the existing title, description and packaged
