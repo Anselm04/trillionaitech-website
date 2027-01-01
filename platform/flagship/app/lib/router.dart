@@ -515,7 +515,11 @@ class SiteLanguageButton extends StatelessWidget {
       onPressed: () => showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
-        builder: (BuildContext sheet) => const SiteLanguageSheet(),
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (BuildContext sheet) => const SingleChildScrollView(
+          child: SiteLanguageSheet(),
+        ),
       ),
       icon: const Icon(Icons.translate),
     );

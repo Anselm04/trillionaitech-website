@@ -50,4 +50,15 @@ for i in $(seq 1 30); do
 done
 test "$(psql_local -Atq -c "SELECT receipt FROM flagship.enquiries WHERE request_id='$rid'")" = "$receipt"
 test "$(psql_local -Atq -c "SELECT count(*) FROM flagship.outbox WHERE receipt='$receipt' AND state='pending'")" = 1
+# After restart, independently retry the original submission as the intake
+# role. A changed message must be rejected without changing the stored row.
+replayed="$(psql_local -Atq <<SQL
+SET ROLE flagship_intake;
+SELECT flagship.accept_lead('$rid','appforge','fixture@example.invalid','Testing concurrent retries',true,false);
+SELECT flagship.accept_lead('$rid','appforge','fixture@example.invalid','Different fictional message',true,false) IS NULL;
+SQL
+)"
+test "$replayed" = "$receipt"$'\nt'
+test "$(psql_local -Atq -c "SELECT count(*) FROM flagship.enquiries e JOIN flagship.outbox o USING(receipt) WHERE request_id='$rid' AND e.receipt='$receipt' AND brief='Testing concurrent retries' AND state='pending' AND attempts=0")" = 1
+echo 'PASS: replay after restart recovered the original receipt and rejected a conflicting brief'
 echo 'PASS: disposable PostgreSQL least-privilege, concurrent replay and restart persistence'
