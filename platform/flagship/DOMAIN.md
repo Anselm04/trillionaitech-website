@@ -19,13 +19,21 @@ is an HTTP Host header in the server test. Install the pinned dependencies
 before running the browser tests.
 
 ```sh
-node --test tests/flagship-domain.test.mjs
+node --test tests/flagship-domain*.test.mjs
 (cd platform/flagship/app && flutter pub get && flutter build web --no-web-resources-cdn)
 (cd platform/flagship/browser && npm ci --ignore-scripts --no-audit --no-fund)
 CHROME_PATH="$(command -v google-chrome)" node --test platform/flagship/browser/package-preview.test.mjs
 ```
 
-The [plan](browser/domain-plan.mjs) is inactive outside the rehearsal.
+The [loopback test server](browser/domain-rehearsal.mjs) applies the
+[route plan](browser/domain-plan.mjs) to each HTTP request. It starts on
+the old site. Only the test can select the candidate or roll back. In the
+package test the apex serves the prepared Flutter shell, both JavaScript
+modules and the image named by the sharing tags. The test compares the JPEG
+bytes with the brand asset, checks that www, /index.html and /refunds.html
+stay on the old site, and switches back on the same socket listener. The
+legacy HTML comes from the repository. No public hostname is resolved.
+
 The browser test modifies only an in-memory copy of the packaged shell.
 It replaces the normal bootstrap with [one entry point](browser/storefront-entry.mjs)
 that either restores an existing bookmark or loads Flutter. Chrome checks
@@ -50,9 +58,15 @@ Keep noindex in place. Before launch, verify the real image URL, the legacy
 shop's canonical URL, link sharing and crawler access on the final host.
 A hash route still shares the same initial HTML as the homepage.
 
-Tests run it with both the candidate flag and its default rollback state.
-They cannot prove that the existing origin serves every sitemap entry, that
-the actual payment webhook works or that course entitlements are valid.
+The [buyer access test](../../tests/flagship-domain-worker.test.mjs) runs
+the repository's Starter and commercial Workers separately with disposable
+signing keys, in-memory storage and a local origin fixture. Before, during
+and after the switch, it submits a new synthetic callback, checks rejection
+of a changed body, follows the session handoff manually and verifies that
+earlier buyer cookies still open the protected fixture. No Stripe request,
+customer record, real purchase or Cloudflare binding is involved. This checks
+code and routing only. It cannot verify the deployed Worker, restore the
+production data, or prove that the live origin serves every sitemap entry.
 
 | Path or request | Required handling for a future switch |
 | --- | --- |
@@ -68,8 +82,9 @@ the actual payment webhook works or that course entitlements are valid.
 1. Capture the actual current Worker version and bindings, active routes and
    origin revision in the authorised deployment console. Preserve the original
    site for rollback, including the course gate, protected files and callbacks.
-   The repository configuration points to workers/course-gate.js. Confirm
-   the active version independently. Never export customer data or secrets.
+   Both wrangler.jsonc (workers/course-gate.js) and wrangler.commercial.jsonc
+   (workers/commercial-gate.js) name the same service. Confirm the active
+   handler and version independently. Never export customer data or secrets.
 2. Resolve conflicting preview delivery indicators. Qualify the intended
    release in isolation, with the [release register](RELEASE.md), real CRM
    receipt and internal inbox evidence, customer automations suppressed and

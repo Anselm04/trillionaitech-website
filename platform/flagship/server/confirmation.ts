@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync,
+  closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync,
   realpathSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { calendarEvent } from './calendar.ts';
+import { calendarEvent, type ConsultationCalendar } from './calendar.ts';
 
 type Booking = Parameters<typeof calendarEvent>[0];
 const team = 'team@example.invalid';
@@ -18,10 +18,10 @@ export function isTestRecipient(email:unknown):email is string {
     email.toLowerCase() !== team;
 }
 
-function message(to:string, key:string, booking:Booking, event?:string):string {
+function message(to:string, key:string, booking:Booking, createdAt:string, event?:string):string {
   const headers = [
     'From: TrillionAI Tech Test <calendar@example.invalid>', 'To: ' + to,
-    'Date: ' + new Date().toUTCString().replace('GMT', '+0000'),
+    'Date: ' + new Date(createdAt).toUTCString().replace('GMT', '+0000'),
     'Message-ID: <' + key + '@example.invalid>',
     'Subject: TEST consultation ' + (event ? 'confirmation' : 'alert') + ' - no real booking',
     'MIME-Version: 1.0', 'Auto-Submitted: auto-generated',
@@ -100,15 +100,23 @@ export function prepareTestInbox(root:string):void {
 
 function publish(root:string, key:string, content:string) {
   const dest = join(root, 'new', key);
+  // A filename alone does not establish a completed notification. The
+  // original Date is also the event timestamp, at one-second precision.
+  function verify(path:string) {
+    privatePath(path, false, {root,key});
+    const expected=Buffer.from(content);
+    if (lstatSync(path).size!==expected.length || !readFileSync(path).equals(expected))
+      throw Error('unconfirmed');
+  }
   // A crash can leave an already published message without a journal entry.
   // Check new before cur to cover the normal Maildir read transition.
   if (lstatSync(dest, {throwIfNoEntry:false})) {
-    privatePath(dest, false, {root,key});
+    verify(dest);
     return;
   }
   for (const file of readdirSync(join(root, 'cur'))) {
     if (file === key || file.startsWith(key + ':2,')) {
-      privatePath(join(root, 'cur', file), false, {root,key});
+      verify(join(root, 'cur', file));
       return;
     }
   }
@@ -124,27 +132,60 @@ function publish(root:string, key:string, content:string) {
 }
 
 /** A local test inbox only. No transport, credentials or external recipients. */
-export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:string):void {
+export function deliverTestConfirmation(mailRoot:string, booking:Booking, email:string, createdAt?:string):void {
   if (!mailRoot || !isTestRecipient(email)) throw Error('invalid');
   const {id, start, end, receipt} = booking;
   const slot = {id, start, end, receipt};
-  const event = calendarEvent(slot);
+  // Standalone callers have no calendar record. Retain the first render
+  // instant in their journal as well, so partial publication is replayable.
+  calendarEvent(slot, createdAt);
   const customer = email.toLowerCase(), root = resolve(mailRoot);
   const binding = digest([customer, id, start, end]);
   const db = provision(root);
   try {
     // Serialize publishers across processes and keep the receipt after a
     // Maildir reader moves, renames or deletes the files.
+    if (!createdAt) {
+      db.exec('CREATE TABLE IF NOT EXISTS rendered (receipt TEXT PRIMARY KEY, stamp TEXT NOT NULL) STRICT');
+      db.prepare('INSERT OR IGNORE INTO rendered VALUES (?,?)').run(receipt,new Date().toISOString());
+      createdAt=String(db.prepare('SELECT stamp FROM rendered WHERE receipt=?').get(receipt)!.stamp);
+    }
+    const event=calendarEvent(slot,createdAt);
     db.exec('BEGIN IMMEDIATE');
     const prior = db.prepare('SELECT binding FROM delivered WHERE receipt = ?').get(receipt);
     if (prior && prior.binding !== binding) throw Error('conflict');
     if (!prior) {
       for (const to of [customer, team]) {
         const key = digest([receipt, to]).slice(0, 40);
-        publish(root, key, message(to, key, slot, to === team ? undefined : event));
+        publish(root, key, message(to, key, slot, createdAt, to === team ? undefined : event));
       }
       db.prepare('INSERT INTO delivered VALUES (?, ?)').run(receipt, binding);
     }
     db.exec('COMMIT');
   } finally { db.close(); }
+}
+
+// Re-read only the consented calendar row. Retrying never takes an address,
+// event time or destination from a new chat message or a visitor's request.
+export function saveConfirmation(calendar:ConsultationCalendar, root:string, receipt:string) {
+  const notice=calendar.confirmation(receipt,root);
+  if (!notice) return undefined;
+  if (!notice.saved) {
+    deliverTestConfirmation(root,notice,notice.email,notice.consent_at);
+    calendar.recordMailAttempt(receipt,true);
+  }
+  return notice.consent_at;
+}
+
+export function recoverConfirmations(calendar:ConsultationCalendar, root:string) {
+  let saved=0, failed=0;
+  for (const receipt of calendar.pendingMail(root)) {
+    try {
+      if (saveConfirmation(calendar,root,receipt)) saved++;
+    } catch {
+      calendar.recordMailAttempt(receipt,false);
+      failed++;
+    }
+  }
+  return {saved,failed};
 }

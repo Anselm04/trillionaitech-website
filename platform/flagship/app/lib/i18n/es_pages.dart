@@ -55,6 +55,43 @@ const esPrivacySections = <Section>[
   ),
 ];
 
+/// Spanish draft of the same preview terms as termsSections.
+const esTermsSections = <Section>[
+  Section(
+    'Finalidad del sitio',
+    'Este sitio describe los servicios que puede contratar y los productos '
+        'en desarrollo o previstos. No constituye una oferta de venta de productos.',
+  ),
+  Section(
+    'Disponibilidad de los productos',
+    'De los nueve productos presentados, siete están en desarrollo y dos están '
+        'previstos. Ninguno está a la venta ni tiene una fecha de lanzamiento '
+        'garantizada. Registrar su interés no crea un contrato ni una reserva.',
+  ),
+  Section(
+    'Consultas y presupuestos',
+    'Una consulta inicia una conversación y no implica un acuerdo. Antes de '
+        'empezar un trabajo, acordamos por separado y por escrito su alcance '
+        'y su coste. En esta vista previa el formulario funciona en un entorno '
+        'de prueba aislado y las consultas no llegan al equipo.',
+  ),
+  Section(
+    'Resultados sin garantía',
+    'No garantizamos ingresos, posicionamiento, rendimiento ni resultados '
+        'comerciales. Las cifras que se mencionen son estimaciones.',
+  ),
+  Section(
+    'Propuestas de diseño',
+    'El portafolio muestra propuestas originales de diseño, identificadas '
+        'como tales. No son proyectos entregados a clientes.',
+  ),
+  Section(
+    'Estado del borrador',
+    'Estos términos son un borrador basado en el funcionamiento actual del '
+        'sitio. El titular de la empresa debe revisarlos antes de publicarlos.',
+  ),
+];
+
 const esStages = [
   LifecycleStage('01', 'Crear', 'Defina qué necesita hacer su empresa.'),
   LifecycleStage('02', 'Construir', 'Desarrolle una solución que cubra esa necesidad.'),

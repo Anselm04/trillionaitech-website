@@ -47,8 +47,8 @@ test('standalone preview serves the compiled site with checkout and intake close
 });
 
 test('rehearse the apex host against the packaged Flutter site using loopback only', async t => {
-  const { domain, planRoutes } = await import('./domain-plan.mjs');
-  const { request } = await import('node:http');
+  const { domain, planRoutes, prepareApexHomepage } = await import('./domain-plan.mjs');
+  const { startDomainRehearsal } = await import('./domain-rehearsal.mjs');
   const root = await mkdtemp(join(tmpdir(), 'flagship-domain-'));
   t.after(() => rm(root, {recursive:true,force:true}));
   const dest = join(root, 'preview');
@@ -84,38 +84,65 @@ test('rehearse the apex host against the packaged Flutter site using loopback on
     assert.equal(owner({...input,candidate:true}),'candidate',path);
     assert.equal(owner({...input,candidate:false}),'existing',path);
   }
-  const server = website(undefined,undefined,web);
-  server.listen(0,'127.0.0.1');
-  await once(server,'listening');
-  t.after(()=>{server.close();server.closeAllConnections();});
-  // Host is only an HTTP header. Never resolve the public name, proxy an
-  // unknown path, or automatically follow a redirect to another host.
-  const check = (target,method='GET') => new Promise((resolve,reject)=>{
-    assert.equal(owner({host:domain,method,target,candidate:true}),'candidate',target);
-    const req=request({hostname:'127.0.0.1',port:server.address().port,method,
-      path:target,headers:{host:domain}},res=>{
-      let body='';
-      res.setEncoding('utf8');
-      res.on('data',chunk=>{body+=chunk;});
-      res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
-      res.on('error',reject);
-    });
-    req.on('error',reject);
-    req.end();
+  const html = await readFile(join(web, 'index.html'), 'utf8');
+  const shop = await readFile(new URL('../../../index.html', import.meta.url));
+  const policy = await readFile(new URL('../../../refunds.html', import.meta.url));
+  const { check, selectCandidate, rollback } = await startDomainRehearsal(t, {
+    html, pages: pages.flatMap(p => [p, p + '/']), files,
+    app: website(undefined, 'https://' + domain, web),
+    existing(req, res) {
+      const path = req.url.split('?', 1)[0];
+      if (path === '/' || path === '/index.html') return res.end(shop);
+      if (path === '/refunds.html') return res.end(policy);
+      res.writeHead(404).end();
+    },
   });
-  const home=await check('/');
-  assert.equal(home.status,200);
-  assert.equal(home.body,await readFile(join(web,'index.html'),'utf8'));
-  assert.equal(home.headers['x-robots-tag'],'noindex, nofollow');
-  const data=JSON.parse((await check('/api/v1/catalogue')).body);
-  assert.equal(data.checkout,false);
-  assert.equal(data.acceptingEnquiries,false);
-  assert.equal((await check('/api/v1/enquiries','POST')).status,503);
-  for (const path of pages) {
-    const response=await check(path+'?ref=local');
-    assert.equal(response.status,302,path);
-    assert.equal(response.headers.location,'/?ref=local#'+path);
+  assert.deepEqual((await check('/?candidate=true')).body, shop);
+  selectCandidate();
+  const home = await check('/');
+  assert.equal(home.status, 200);
+  assert.equal(home.body.toString(), prepareApexHomepage(html));
+  assert.equal(home.headers['x-robots-tag'], 'noindex, nofollow');
+  assert.equal(home.headers['cache-control'], 'no-store');
+  assert.equal((await check('/', { method: 'HEAD' })).body.length, 0);
+  assert.deepEqual((await check('/?ref=local')).body, home.body);
+  assert.deepEqual((await check('/', { host: 'www.' + domain })).body, shop);
+  assert.deepEqual((await check('/index.html?ref=buyer')).body, shop);
+  assert.deepEqual((await check('/refunds.html')).body, policy);
+  for (const name of ['storefront-entry.mjs', 'domain-plan.mjs']) {
+    const entry = await check('/' + name);
+    assert.equal(entry.status, 200);
+    assert.equal(entry.headers['content-type'], 'text/javascript');
+    assert.deepEqual(entry.body, await readFile(new URL(name, import.meta.url)));
   }
+
+  const imageURL = new URL(home.body.toString().match(/<meta property="og:image" content="([^"]+)">/)[1]);
+  assert.equal(imageURL.href, 'https://' + domain + '/assets/assets/brand/hero.jpg');
+  const image = await check(imageURL.pathname, { host: imageURL.host });
+  assert.equal(image.status, 200);
+  assert.equal(image.headers['content-type'], 'image/jpeg');
+  assert.deepEqual(image.body, await readFile(new URL('../app/assets/brand/hero.jpg', import.meta.url)));
+  assert.equal((await check(imageURL.pathname, { host: 'www.' + domain })).status, 404);
+
+  const data = JSON.parse((await check('/api/v1/catalogue')).body);
+  assert.equal(data.checkout, false);
+  assert.equal(data.acceptingEnquiries, false);
+  assert.equal((await check('/api/v1/enquiries', { method: 'POST' })).status, 503);
+  assert.equal((await check('/api/v1/consultation/slots')).status, 503);
+  for (const path of pages) {
+    const response = await check(path + '?ref=local');
+    assert.equal(response.status, 302, path);
+    assert.equal(response.headers.location, '/?ref=local#' + path);
+  }
+
+  rollback();
+  assert.deepEqual((await check('/')).body, shop);
+  assert.deepEqual((await check('/refunds.html')).body, policy);
+  for (const path of ['/storefront-entry.mjs', '/domain-plan.mjs', '/contact', imageURL.pathname,
+    '/api/v1/catalogue']) {
+    assert.equal((await check(path)).status, 404, path);
+  }
+  assert.equal(await readFile(join(web, 'index.html'), 'utf8'), html);
 });
 
 test('a shop bookmark reaches its original section before Flutter loads', async t => {

@@ -85,6 +85,39 @@ is the only place `FOR UPDATE SKIP LOCKED`, the `CASE` in `markRetry` and the
 
 The outbox CI job loads the server schema in a disposable PostgreSQL database on 127.0.0.1, then creates a per-run marker. Integration tests require explicit opt-in and the matching token. They clean up only their own fictional receipts. A missing driver or database fails the opted-in run.
 
+## Rehearsing CRM delivery and an internal alert
+
+Run `node --test platform/flagship/outbox/test/notification.test.ts` from
+the repository root with Node 22.18 or newer. The offline test uses the real
+worker and HighLevel request adapter. Its only destinations are a temporary
+SQLite record store and local test Maildir. The outbox integration job repeats
+this journey from two committed PostgreSQL enquiries.
+
+The same fictional address submits one product enquiry without marketing
+consent and one service enquiry with consent. The test loses the first CRM
+reply for each, then loses each internal inbox reply. It reopens both stores
+and runs the evidence checker after each pass. The checker must reject missing
+alerts. After the second pass the readback can be consistent while both jobs
+remain pending. Only the third pass has both acknowledgements. A fresh read
+must find the same two records and two notices without duplicates. Nothing
+leaves the local test environment. These results cannot verify HighLevel.
+
+### Worker contract
+
+An isolated operator can inject the optional `notifyInternal` function in
+`WorkerOptions`. With this option each delivery needs a matching CRM record
+acknowledgement before the worker rechecks its lease and requests an alert.
+The alert carries only the receipt, subject code, reply consent and marketing
+choice. The destination must be a fixed internal inbox, never a visitor.
+Return exactly `{ notificationId, receipt }` for a confirmed notice.
+Both destinations must durably deduplicate by receipt, including after restart.
+A missing or ambiguous response retries the whole job within the attempt limit.
+All workers sharing a queue must use the same delivery configuration.
+
+Without this option the worker still handles CRM-only jobs and accepts
+legacy contact acknowledgements. In that mode a sent row cannot establish
+inbox delivery. No inbox or provider transport is configured by default.
+
 ## HighLevel qualification
 
 The adapter in `src/highlevel.ts` uses the HighLevel custom object record

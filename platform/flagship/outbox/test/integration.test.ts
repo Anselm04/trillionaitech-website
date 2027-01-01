@@ -11,6 +11,7 @@ import { createSafeLogger, type LogRecord } from "../src/log.ts";
 import { PgOutboxStore, type Queryable } from "../src/pg.ts";
 import { createHighLevelGateway } from "../src/highlevel.ts";
 import { runOutboxBatch } from "../src/worker.ts";
+import { address, enquiries, rehearseDelivery } from "./isolated-delivery.ts";
 
 /* ------------------------------------------------------------------ driver */
 
@@ -49,7 +50,7 @@ const seeded: string[] = [];
 
 /* --------------------------------------------------------------------- data */
 
-const FICTIONAL_EMAIL = "qa@example.invalid";
+const FICTIONAL_EMAIL = address;
 const FICTIONAL_BRIEF = "Automated local outbox integration. No reply needed.";
 
 type SeedOptions = {
@@ -360,6 +361,28 @@ describe("outbox against a disposable PostgreSQL", { skip: skipReason }, () => {
       assert.equal((await rowState(client, id))?.state, "sent");
     }
     assert.ok(!JSON.stringify(h.records).includes(FICTIONAL_EMAIL));
+  });
+
+  it("recovers both consent choices after lost record and alert responses using local sinks", async t => {
+    await reset(client);
+    const receipts: string[] = [];
+    for (const e of enquiries) {
+      const created = await client.query<{ receipt: string }>(
+        "SELECT flagship.accept_lead($1,$2,$3,$4,$5,$6) AS receipt",
+        [randomUUID(), e.product, FICTIONAL_EMAIL, e.brief, true, e.marketingConsent],
+      );
+      const receipt = created.rows[0]!.receipt;
+      receipts.push(receipt);
+      seeded.push(receipt);
+    }
+    assert.notEqual(receipts[0], receipts[1]);
+    await rehearseDelivery(t, receipts, () => harness(client).store, Date.now, async () => {
+      const due = await client.query(
+        "UPDATE flagship.outbox SET available_at = now() WHERE receipt = ANY($1::uuid[]) AND state = 'pending' RETURNING receipt",
+        [receipts],
+      );
+      assert.equal(due.rows.length, 2);
+    });
   });
 
   it("does not mark an unacknowledged contact sent at the attempt limit", async () => {

@@ -1491,23 +1491,24 @@ class LegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final es = LocaleScope.stringsOf(context).isTranslated;
+    final es = LocaleScope.stringsOf(context).isSpanish;
     final sections = isPrivacy
         ? (es ? esPrivacySections : privacySections)
-        : termsSections;
+        : (es ? esTermsSections : termsSections);
     return PageBody(
       maxWidth: 820,
       children: <Widget>[
         Eyebrow(es ? (isPrivacy ? 'Privacidad' : 'Términos') : (isPrivacy ? 'Privacy' : 'Terms')),
         const SizedBox(height: 10),
         _PageHeading(
-          isPrivacy ? (es ? 'Política de privacidad' : 'Privacy policy') : 'Terms of use',
+          isPrivacy
+              ? (es ? 'Política de privacidad' : 'Privacy policy')
+              : (es ? 'Términos de uso' : 'Terms of use'),
         ),
         const SizedBox(height: 14),
-        if (es && !isPrivacy)
-          const BodyText('Este borrador en inglés requiere revisión antes de publicarse.'),
-        BodyText(es && isPrivacy
-            ? 'Borrador. El titular de la empresa debe revisar este aviso antes de su publicación.'
+        BodyText(es
+            ? 'Borrador. Esta página describe el funcionamiento actual del sitio. '
+              'El titular de la empresa debe revisarla antes de su publicación.'
             : 'Draft. This page describes only what the website currently does and '
               'must be reviewed by the business owner before publication.'),
         for (final Section section in sections) ...<Widget>[

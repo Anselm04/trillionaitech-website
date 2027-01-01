@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runOutboxBatch, type InternalAlert } from "../src/worker.ts";
+import { dueSeeds, harness, makeEnquiry, makeReceipt } from "./fixtures.ts";
+import { address, enquiries, rehearseDelivery } from "./isolated-delivery.ts";
+
+const receipt = makeReceipt(1);
+const ack = { recordId: "record-1", receipt };
+const crm = { upsertContact: async () => ack };
+const accepted = { notificationId: "notice-1", receipt };
+
+test("require a confirmed record before dispatching an internal alert", async () => {
+  for (const invalid of [
+    { contactId: "legacy" }, { ...ack, receipt: makeReceipt(2) },
+    { ...ack, recordId: "\u0000" }, { ...ack, success: false },
+  ]) {
+    const h = harness(dueSeeds(1));
+    let calls = 0;
+    const result = await runOutboxBatch({
+      ...h, crm: { upsertContact: async () => invalid },
+      notifyInternal: async () => { calls++; return accepted; },
+    });
+    assert.equal(calls, 0);
+    assert.equal(result.retried, 1);
+    assert.equal(result.sent, 0);
+  }
+});
+
+test("unconfirmed alerts keep the job pending until one matching acknowledgement", async () => {
+  for (const invalid of [
+    undefined, null, {}, { ...accepted, receipt: makeReceipt(2) },
+    { ...accepted, notificationId: "  " }, { ...accepted, notificationId: "\u200b" },
+    { ...accepted, success: false }, { ...accepted, error: "denied" },
+    { ...accepted, recordId: "ambiguous" },
+  ]) {
+    const h = harness(dueSeeds(1));
+    const alerts: InternalAlert[] = [];
+    const options = {
+      ...h, crm,
+      notifyInternal: async (alert: InternalAlert) => {
+        alerts.push(alert);
+        return alerts.length === 1 ? invalid as typeof accepted : accepted;
+      },
+    };
+    const first = await runOutboxBatch(options);
+    assert.equal(first.retried, 1);
+    assert.equal(first.sent, 0);
+    assert.equal((await h.store.get(receipt))?.state, "pending");
+    h.advance(2000);
+    assert.equal((await runOutboxBatch(options)).sent, 1);
+    assert.equal((await runOutboxBatch(options)).claimed, 0);
+    const expected = { receipt, subject: "appforge", replyConsent: true, marketingConsent: false };
+    assert.deepEqual(alerts, [expected, expected]);
+  }
+});
+
+test("a failing internal gateway exhausts the retry budget without leaking its error", async () => {
+  const h = harness(dueSeeds(1));
+  const result = await runOutboxBatch({
+    ...h, crm, maxAttempts: 1,
+    notifyInternal: async () => { throw new Error("private notification detail"); },
+  });
+  assert.equal(result.failed, 1);
+  assert.equal((await h.store.get(receipt))?.state, "failed");
+  assert.doesNotMatch(JSON.stringify(h.logs), /private notification detail/);
+});
+
+test("a late CRM response cannot start an alert after expiry, clock reversal or takeover", async () => {
+  for (const failure of ["expired", "backwards", "reclaimed"]) {
+    const h = harness(dueSeeds(1));
+    let calls = 0;
+    const result = await runOutboxBatch({
+      ...h, leaseMs: 1000,
+      crm: {
+        async upsertContact() {
+          if (failure === "reclaimed") {
+            // A successor recovered the row while this worker's clock stayed put.
+            await h.store.recoverExpiredLeases(h.now() + 1001);
+            await h.store.claimDue(h.now() + 1001, 1, 1000);
+          } else {
+            h.advance(failure === "expired" ? 1000 : -1);
+          }
+          return ack;
+        },
+      },
+      notifyInternal: async () => { calls++; return accepted; },
+    });
+    assert.equal(calls, 0);
+    assert.equal(result.stale, 1);
+    assert.equal((await h.store.get(receipt))?.state, "processing");
+  }
+});
+
+test("local CRM and inbox retain one record and one notice per receipt across both lost responses", async t => {
+  const seeds = enquiries.map((e, i) => ({
+    enquiry: makeEnquiry(i + 1, { ...e, email: address }),
+  }));
+  const h = harness(seeds);
+  await rehearseDelivery(t, seeds.map(s => s.enquiry.receipt), () => h.store, h.now,
+    async () => { h.advance(60_000); });
+});

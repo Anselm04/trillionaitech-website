@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -59,6 +60,61 @@ Future<void> _form(WidgetTester tester) async {
 }
 
 void main() {
+  for (final es in [false, true]) {
+    final code = es ? 'es' : 'en';
+    testWidgets('blank $code questions return focus to the field without sending',
+        (tester) async {
+      final calls = <String>[];
+      await _open(tester, MockClient((request) async {
+        calls.add(request.url.path);
+        return _ok({'context': 'web', 'action': 'none', 'reply': 'OK'});
+      }), es: es);
+      final field = _key('ai-message');
+      final send = find.text(es ? 'Enviar mensaje' : 'Send message');
+      final warning = find.text(es ? 'Escriba una pregunta.' : 'Enter a question.');
+      await tester.enterText(field, '   ');
+      await _press(tester, send);
+      expect(warning, findsOneWidget);
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+      expect(calls, isEmpty);
+      await tester.enterText(field, es ? 'Hola' : 'Hello');
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+      await _press(tester, send);
+      expect(calls, ['/api/v1/consultation/chat']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leaving $code booking clears personal details and restores keyboard access',
+        (tester) async {
+      final calls = <String>[];
+      await _open(tester, MockClient((request) async {
+        calls.add('${request.method} ${request.url.path}');
+        return _ok({'mode': 'test', 'slots': [_slot]});
+      }), es: es);
+      final booking = find.text(es ? 'Reservar consulta' : 'Book consultation');
+      final slot = _key('slot-test-morning');
+      await _press(tester, booking);
+      await _press(tester, slot);
+      await tester.enterText(_key('booking-name'), 'Test Visitor');
+      await tester.enterText(_key('booking-email'), 'visitor@example.invalid');
+      await _press(tester, _key('booking-consent'));
+      await _press(tester, find.text(es ? 'Volver al chat' : 'Back to chat'));
+      expect(booking.hitTestable(), findsOneWidget);
+      expect(Focus.of(tester.element(booking)).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await _press(tester, slot);
+      for (final key in ['booking-name', 'booking-email']) {
+        expect(tester.widget<TextFormField>(_key(key)).controller!.text, isEmpty);
+      }
+      expect(tester.widget<CheckboxListTile>(_key('booking-consent')).value, isFalse);
+      expect(tester.widget<FilledButton>(_key('confirm-booking')).onPressed, isNull);
+      expect(calls, ['GET /api/v1/consultation/slots', 'GET /api/v1/consultation/slots']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the copyable contact follows the current topic only', (tester) async {
     await _open(tester, MockClient((request) async {
       final data = jsonDecode(request.body) as Map<String, dynamic>;

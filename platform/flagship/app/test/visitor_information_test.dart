@@ -131,6 +131,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('switching language translates every terms section and keeps the draft notice',
+      (tester) async {
+    final visits = <String>[];
+    final locale = await _show(tester, '/terms', visits, scale: 2);
+    expect(find.text('Terms of use'), findsOneWidget);
+    await locale.select('es');
+    await tester.pumpAndSettle();
+    final heading = find.text('Términos de uso');
+    await tester.ensureVisible(heading);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(heading).flagsCollection.isHeader, isTrue);
+    expect(find.text('Terms of use'), findsNothing);
+    expect(find.textContaining('Borrador.'), findsOneWidget);
+    expect(find.textContaining('siete están en desarrollo y dos están previstos'), findsOneWidget);
+    expect(find.textContaining('las consultas no llegan al equipo'), findsOneWidget);
+    expect(find.textContaining('debe revisarlos antes de publicarlos'), findsOneWidget);
+    expect(esTermsSections, hasLength(termsSections.length));
+    for (final section in esTermsSections) {
+      expect(find.text(section.title), findsOneWidget);
+      expect(find.text(section.body), findsOneWidget);
+    }
+    for (final section in termsSections) {
+      expect(find.text(section.title), findsNothing);
+      expect(find.text(section.body), findsNothing);
+    }
+    await locale.select('en');
+    await tester.pumpAndSettle();
+    expect(find.text('Términos de uso'), findsNothing);
+    expect(find.textContaining('Draft.'), findsOneWidget);
+    for (final section in termsSections) {
+      expect(find.text(section.body), findsOneWidget);
+    }
+    expect(visits, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a missing page offers both directories in the selected language',
       (tester) async {
     final visits = <String>[];

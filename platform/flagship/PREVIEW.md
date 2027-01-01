@@ -64,7 +64,7 @@ The temporary copy stays in the printed preview directory.
 - Open Solutions, choose A new website, reset and choose again.
   Open the service and compare it with `/services/website-development`.
 - Switch theme and language. Reload and verify the choices persist.
-  English and Spanish are available. Privacy drafts are bilingual. The terms draft is in English. Both await owner review.
+  English and Spanish are available. The terms and privacy drafts are available in both languages and await owner review.
 - Select Register interest. Check the closed notice and Copy email option.
   No enquiry should be submitted. The catalogue at `/api/v1/catalogue`
   should show nine products, with both checkout and acceptingEnquiries false.
@@ -110,3 +110,19 @@ giving permission. Compare the receipt, downloaded test event and both
 messages under the private inbox's new directory. Restart with the same
 private folder to check persistence. Remove this disposable folder when
 finished. No SMTP, production calendar, HighLevel or model service is used.
+
+### Recovering private confirmations
+
+A reservation made with a test inbox configured also commits a pending
+notification to the calendar database. After an interruption, restart with
+the same private calendar and inbox paths. The server checks up to 16 due
+receipts on startup and every five seconds. Repeated failures back off to
+five minutes. Messages already journalled stay delivered. A partial file
+with the wrong contents blocks completion and needs inspection. Keep both
+the inbox and its journal together. Never reuse the directory for new data.
+Reservations made without an inbox are excluded.
+
+Run `node --test server/recovery.test.ts server/startup.test.ts` from
+`platform/flagship` to verify recovery on disposable data. These checks
+exercise local files only. An external booking or email requires independent
+provider confirmation.
