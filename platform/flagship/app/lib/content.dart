@@ -319,6 +319,11 @@ class Service {
   final List<String> moves;
 
   String get path => '/services/$slug';
+
+  /// The intake uses one identifier for both products and services. Keep the
+  /// product's existing identifier when the two public URLs share a slug.
+  String get enquirySubject =>
+      productBySlug(slug) == null ? slug : 'service-$slug';
 }
 
 /// The services a customer can commission today.

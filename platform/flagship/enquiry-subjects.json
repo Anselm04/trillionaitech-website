@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Explicit allowlist of enquiry subjects. The nine product slugs come from catalogue.json; the service slugs and 'not-sure' are the additional subjects the public site can submit. Anything not listed here is rejected with 422 and never stored.",
+  "note": "The nine product slugs come from catalogue.json. Services use their route slug unless it matches a product, in which case they use a service- prefix. The general subject is not-sure.",
   "subjects": [
     "appforge",
     "marketing",
@@ -18,6 +18,7 @@
     "custom-software",
     "game-development",
     "business-automation",
+    "service-marketing",
     "security-review"
   ]
 }

@@ -421,6 +421,28 @@ async function qualifyViewport(browser, origin, viewport) {
       await waitForTextGone(page, CLOSED_NOTICE);
     }, seen);
 
+    await step(`${viewport.name}: a malformed catalogue offers recovery without opening intake`, async () => {
+      const url = `${origin}/api/v1/catalogue`;
+      await page.route(url, async route => {
+        const original = await route.fetch({maxRedirects: 0});
+        const data = await original.json();
+        // The count is still nine. A count-only check would render duplicate
+        // cards with a shared widget key and accept this invalid intake flag.
+        data.products[1] = data.products[0];
+        data.acceptingEnquiries = true;
+        await route.fulfill({status: 200, json: data});
+      }, {times: 1});
+      await page.goto(`${origin}/`, {waitUntil: 'domcontentloaded'});
+      await enableSemantics(page);
+      await waitForText(page, 'Retry loading products');
+      await waitForText(page, 'Browse products');
+      assertEqual(await page.getByRole('button', {name:'Register interest', exact:true}).count(), 0, 'no intake on invalid data');
+      await page.getByRole('button', {name:'Retry loading products', exact:true}).click({timeout:7000});
+      await waitForText(page, 'View AppForge');
+      await waitForTextGone(page, 'Retry loading products');
+      await assertFitsViewport(page, 'catalogue recovery');
+    }, seen);
+
     await step(`${viewport.name}: no request left the loopback origin`, async () => {
       assertEqual([...blocked].join(', '), '', 'blocked external origins');
     });

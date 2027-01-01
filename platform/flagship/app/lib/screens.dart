@@ -1045,7 +1045,7 @@ class ServiceScreen extends StatelessWidget {
           children: <Widget>[
             PrimaryButton(
               label: s.isTranslated ? 'Consultar sobre este servicio' : 'Discuss this service',
-              onPressed: () => enquire(service.slug, service.name),
+              onPressed: () => enquire(service.enquirySubject, service.name),
             ),
             OutlineButton(
               label: s.isTranslated ? 'Ver todos los servicios' : 'See all services',
