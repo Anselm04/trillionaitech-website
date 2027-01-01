@@ -38,7 +38,7 @@ The checks run at 1440, 768 and 390 pixels.
 
 ## Deliberate limits
 
-Nothing is submitted. The enquiry form is never given real data, so no contact,
+`qualify.mjs` submits nothing. The enquiry form is never given real data, so no contact,
 no opportunity and no message is created. The run is read-only against the
 server and exits non-zero on any failure.
 
@@ -46,3 +46,23 @@ Flutter renders to a canvas, so assertions are made against the semantics tree
 after activating `flt-semantics-placeholder` — the same tree a screen reader
 receives. If a control has no accessible name, that is a real accessibility
 defect and the check fails.
+
+
+## Local receipt and recovery journeys
+
+The separate `enquiry.mjs` suite runs under the [qualification workflow](../../../.github/workflows/flagship-qualification.yml)
+with a loopback server, synthetic inputs and a disposable PostgreSQL database.
+It never starts a delivery worker. Use those setup and cleanup commands. Never
+point these tests at a public host or an existing database.
+
+| Invocation | Expected outcome |
+| --- | --- |
+| `node browser/enquiry.mjs` | An AppForge product enquiry without marketing permission recovers its receipt after a lost acknowledgement. |
+| `node browser/enquiry.mjs --service` | A marketing service enquiry opts in. A replay with changed permission fails. |
+| `node browser/enquiry.mjs --consultation` | A Spanish mobile visitor cancels, returns and records an edited website plan. No draft email or permission survives cancellation. |
+| `node browser/enquiry.mjs --timeout` | A real Manager acknowledgement is held beyond the client timeout. A late 202 cannot dismiss the form or trigger a second request. A manual retry returns the same receipt. |
+
+Run these from `platform/flagship`. Restart only the local server between
+visitors. The SQL checks keep all four receipts in the same database and
+require four pending outbox rows with no delivery attempts. See
+[RELEASE.md](../RELEASE.md) for the independent provider checks.

@@ -34,6 +34,19 @@ if (subjects.size!==subjectRows.length ||
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validText = (s:unknown):s is string => typeof s==='string' && !/[\p{Cc}\p{Cs}]/u.test(s);
 
+// JSON.parse keeps the last value of a repeated name, including escaped
+// equivalents. This schema has only scalar fields, so each colon outside a
+// string must correspond to one distinct key in the parsed object.
+function countFieldSeparators(source:string):number {
+  let count=0, quoted=false;
+  for(let i=0;i<source.length;i++) {
+    if(quoted && source[i]==='\\') i++;
+    else if(source[i]==='"') quoted=!quoted;
+    else if(!quoted && source[i]===':') count++;
+  }
+  return count;
+}
+
 async function parse(req:IncomingMessage):Promise<Lead|null> {
   const parts:Buffer[]=[];
   let size=0;
@@ -42,8 +55,12 @@ async function parse(req:IncomingMessage):Promise<Lead|null> {
     if(size>12288) throw new RangeError();
     parts.push(chunk);
   }
-  const b=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(parts)));
-  if(!b || typeof b!=='object' || Object.keys(b).sort().join(',')!=='brief,email,marketing,product,reply,requestId'
+  const source=new TextDecoder('utf8',{fatal:true}).decode(Buffer.concat(parts));
+  const b=JSON.parse(source);
+  if(!b || typeof b!=='object') return null;
+  const keys=Object.keys(b);
+  if(keys.sort().join(',')!=='brief,email,marketing,product,reply,requestId'
+    || countFieldSeparators(source)!==keys.length
     || !validText(b.requestId) || !uuid.test(b.requestId) || !subjects.has(b.product)
     || b.reply!==true || typeof b.marketing!=='boolean' || !validText(b.email)
     || b.email.length>254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email)

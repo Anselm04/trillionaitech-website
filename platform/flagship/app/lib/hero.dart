@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'content.dart' show productBySlug;
 import 'i18n/locale_scope.dart';
 import 'i18n/strings.dart';
 
@@ -29,6 +30,9 @@ class HeroPanel extends StatelessWidget {
       const Text('TRILLIONAI TECH / NEW ZEALAND',
         style: TextStyle(color:_gold,letterSpacing:2,fontWeight:FontWeight.bold)),
       const SizedBox(height:16),
+      Text(s.hero('vision', 'Our vision for the future'),
+        style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w600)),
+      const SizedBox(height:6),
       Text('${s.hero('attention1', 'You describe your dream business.')}\n${s.hero('attention2', 'Our AI builds it, runs it and grows it.')}',
         style:TextStyle(color:_gold,fontSize:compact?22:27,fontWeight:FontWeight.w700)),
       const SizedBox(height:20),
@@ -38,12 +42,15 @@ class HeroPanel extends StatelessWidget {
       Text(s.hero('headlineItalic', 'One intelligent ecosystem.'),style:TextStyle(color:Colors.white,fontSize:compact?29:43,
         height:1.12,fontFamily:'serif',fontStyle:FontStyle.italic)),
       const SizedBox(height:20),
-      Text(s.hero('supporting', 'Tell our AI what you want to achieve in plain language. From creation and marketing to management and automation, your entire business ecosystem works together.'),
+      Text(s.hero('supporting', 'We’re developing tools to help you turn a business idea into a website, reach customers and manage everyday tasks.'),
         style:TextStyle(color:Color(0xffe3e7ed),fontSize:17,height:1.5)),
       const SizedBox(height:18),
       Text(s.hero('closing', 'From your first idea to a global enterprise.'),
         style:TextStyle(color:_gold,fontWeight:FontWeight.w700)),
-      const SizedBox(height:24),
+      const SizedBox(height:18),
+      Text(s.hero('preview', 'In this preview you can plan your project on this device and explore the products. No live AI chat or automatic build starts here.'),
+        style:const TextStyle(color:Color(0xffe3e7ed),fontSize:15,height:1.4)),
+      const SizedBox(height:16),
       Wrap(spacing:12,runSpacing:12,children:[
         FilledButton(onPressed:onBuild,
           style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xff061121)),
@@ -52,13 +59,16 @@ class HeroPanel extends StatelessWidget {
           style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)),
           child:Text(s.hero('secondaryCta', 'Explore the Ecosystem'))),
       ]),
-      const SizedBox(height:12),
-      Text(s.isSpanish
-          ? 'Vista previa del proyecto. Prepare un plan en su dispositivo. No hay chat con IA ni se inicia una construcción.'
-          : 'Project preview. Plan your project on this device. No live AI chat or automatic build starts here.',
-        style:const TextStyle(color:Color(0xffe3e7ed),fontSize:14,height:1.4)),
     ],
   );
+
+  String _stage(SiteStrings s, String slug) {
+    final product = productBySlug(slug)!;
+    return s.status(
+      product.stage == 'planned' ? 'planned' : 'inDevelopment',
+      product.stageLabel,
+    );
+  }
 
   Widget _network(BuildContext context) => LayoutBuilder(builder:(context,box) {
     final SiteStrings s = LocaleScope.stringsOf(context);
@@ -95,7 +105,7 @@ class HeroPanel extends StatelessWidget {
                   else Icon(icon,color:_gold,size:23),
                   const SizedBox(height:8),
                   Text(label,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),
-                  if(slug.isNotEmpty) Text(slug=='education'||slug=='trillionengine'?s.status('planned','Planned'):s.status('inDevelopment','In development'),
+                  if(slug.isNotEmpty) Text(_stage(s, slug),
                     textAlign:TextAlign.center,style:const TextStyle(color:Color(0xffe3e7ed),fontSize:11)),
                 ]),
               ),
@@ -107,7 +117,14 @@ class HeroPanel extends StatelessWidget {
         child:ListTile(key:const ValueKey('hero-tile-appforge'),
           onTap:()=>onProduct('appforge'),leading:const Icon(Icons.code,color:_gold),
           title:const Text('AppForge',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
-          subtitle:Text(s.hero('appforgeTagline','Websites, apps and custom software'),style:const TextStyle(color:Color(0xffe3e7ed))),
+          subtitle:Column(
+            mainAxisSize:MainAxisSize.min,
+            crossAxisAlignment:CrossAxisAlignment.start,
+            children:[
+              Text(_stage(s, 'appforge'),style:const TextStyle(color:_gold)),
+              Text(s.hero('appforgeTagline','Websites, apps and custom software'),style:const TextStyle(color:Color(0xffe3e7ed))),
+            ],
+          ),
           trailing:const Icon(Icons.arrow_forward,color:_gold))),
     ]);
   });

@@ -57,7 +57,7 @@ const Map<String, String> _pageTitles = <String, String>{
 /// translation lives here.
 const Map<String, String> _pageIntros = <String, String>{
   ...topicIntros,
-  '/': 'Any business. Every ambition. One intelligent ecosystem.',
+  '/': 'Preview TrillionAI Tech’s software ecosystem in New Zealand. Seven products are in development and two are planned. Purchases are closed.',
   '/ecosystem': 'One ecosystem, nine products, and the ten stages of the business lifecycle.',
   '/products':
       'Check the current development stage of each product.',
@@ -132,23 +132,31 @@ List<_SearchEntry> _entriesFor(SiteStrings s) {
         ? _t(
             es,
             _pageIntros['/']!,
-            'Cualquier negocio. Toda ambición. Un ecosistema inteligente.',
+            'Vista previa de TrillionAI Tech, un estudio de software de Nueva Zelanda. Siete productos están en desarrollo y dos están planificados. No se admiten compras.',
           )
         : s.pageIntro(key, _pageIntros[path] ?? '');
     entries.add(_SearchEntry(
       path: path,
       title: title,
       description: intro,
+      keywords: path == '/'
+          ? _t(es, 'Any business. Every ambition. One intelligent ecosystem.',
+              'Cualquier negocio. Toda ambición. Un ecosistema inteligente.')
+          : '',
       kind: _Kind.page,
     ));
   }
 
   for (final Product product in products) {
     final EsProductCopy? copy = s.product(product.slug);
+    final status = s.status(
+      product.stage == 'planned' ? 'planned' : 'inDevelopment',
+      product.stageLabel,
+    );
     entries.add(_SearchEntry(
       path: product.path,
       title: product.name,
-      description: copy?.tagline ?? product.tagline,
+      description: '$status. ${copy?.tagline ?? product.tagline}',
       keywords: '${product.summary} ${copy?.summary ?? ''} ${product.slug}',
       kind: _Kind.product,
     ));
@@ -176,15 +184,7 @@ List<_SearchEntry> _entriesFor(SiteStrings s) {
 ({String title, String description}) pageMetadata(String path, SiteStrings s) {
   for (final entry in _entriesFor(s)) {
     if (entry.path != path) continue;
-    var description = entry.description;
-    if (entry.kind == _Kind.product) {
-      final product = products.firstWhere((item) => item.path == path);
-      final status = s.status(
-          product.stage == 'planned' ? 'planned' : 'inDevelopment',
-          product.stageLabel);
-      description = '$status. $description';
-    }
-    return (title: '${entry.title} — TrillionAI Tech', description: description);
+    return (title: '${entry.title} — TrillionAI Tech', description: entry.description);
   }
   return (
     title: _t(s.isSpanish, 'Page not found', 'Página no encontrada') +
