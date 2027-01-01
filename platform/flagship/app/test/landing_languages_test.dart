@@ -62,7 +62,7 @@ void main() {
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      String? stored;
+      var stored = 'en';
       final controller = LocaleController(save: (code) async {
         stored = code;
         return true;
