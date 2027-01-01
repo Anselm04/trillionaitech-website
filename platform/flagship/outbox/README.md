@@ -5,8 +5,8 @@ Reliable delivery of a recorded enquiry to the CRM, from `flagship.outbox`.
 The intake (`platform/flagship/server/api.ts`) already commits the enquiry and
 its outbox row in one transaction via `flagship.accept_lead`, and answers `202`
 with a receipt. This module is the other half: it takes those committed rows and
-gets them to the CRM, exactly once per receipt, without losing one when a worker
-dies.
+gets them to the CRM, using the receipt as an idempotency key. The worker requires a nonblank
+contact ID before marking a delivery sent.
 
 ## Why an outbox
 
@@ -148,15 +148,13 @@ Run more than one process and the `SKIP LOCKED` claim keeps them apart.
 - the `uuid[]` cast round-trips every receipt
 - no visitor data reaches the log during a real pass
 
+The flagship qualification workflow runs strict TypeScript checks against the worker and tests.
+
 **Not verified here:**
 
 - **No real CRM.** `InMemoryCrm` and `SimulatedCrm` are the only gateways used.
   Whether the real CRM honours `receipt` as an idempotency key is a property of
   that system and must be confirmed before relying on it.
-- **No type check.** The workspace blocks manual `tsc`. `tsconfig.json` states
-  the intent (`strict`, `erasableSyntaxOnly`, `exactOptionalPropertyTypes`,
-  `noUncheckedIndexedAccess`, `verbatimModuleSyntax`) but that is a claim, not a
-  measurement.
 - **No scheduler.** Nothing here decides how often to run, how many workers to
   run, or how to alert when rows sit in `failed`. Those are operational
   decisions for the owner.
