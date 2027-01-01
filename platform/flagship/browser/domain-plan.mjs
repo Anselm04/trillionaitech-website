@@ -25,9 +25,10 @@ function reserved(path) {
 }
 
 export function planRoutes({ pages, files }) {
-  const destinations = new Set(['/', '/api/v1/catalogue', '/api/v1/enquiries']);
+  const modules = ['/storefront-entry.mjs', '/domain-plan.mjs'];
+  const destinations = new Set(['/', '/api/v1/catalogue', '/api/v1/enquiries', ...modules]);
   for (const path of [...pages, ...files]) {
-    if (reserved(path) || path === '/api' || path.startsWith('/api/') || !path.startsWith('/') || path.startsWith('//') ||
+    if (reserved(path) || modules.includes(path) || path === '/api' || path.startsWith('/api/') || !path.startsWith('/') || path.startsWith('//') ||
         path.includes('\\') || path.includes('?') || path.includes('#') ||
         path.split('/').some(part => part.startsWith('.')) || path.endsWith('.map')) {
       throw new Error('Review reserved or unsafe candidate path ' + path);
@@ -56,4 +57,28 @@ export function withStorefrontBookmarks(html) {
     throw new Error('Expected a single Flutter bootstrap before installing storefront routing');
   }
   return parts.join('<script type="module" src="/storefront-entry.mjs"></script>');
+}
+
+// Render only the proposed apex homepage in memory. Keep the original
+// noindex shell and its closed sales wording. Never use a request Host,
+// arbitrary query string or customer text to generate the share links.
+export function prepareApexHomepage(html) {
+  const titles = [...html.matchAll(/<title>([^<>"]+)<\/title>/g)];
+  const descriptions = [...html.matchAll(/<meta name="description" content="([^"<>]+)">/g)];
+  if (titles.length !== 1 || descriptions.length !== 1 ||
+      !html.includes('<meta name="robots" content="noindex,nofollow">') ||
+      html.split('</head>').length !== 2 || /canonical|og:|twitter:/i.test(html)) {
+    throw new Error('Review the preview metadata before preparing the apex homepage');
+  }
+  const url = 'https://' + domain + '/';
+  const tags = [
+    '<link rel="canonical" href="' + url + '">',
+    '<meta property="og:url" content="' + url + '">',
+    '<meta property="og:type" content="website">',
+    '<meta property="og:title" content="' + titles[0][1] + '">',
+    '<meta property="og:description" content="' + descriptions[0][1] + '">',
+    '<meta property="og:image" content="' + url + 'assets/assets/brand/hero.jpg">',
+    '<meta name="twitter:card" content="summary_large_image">',
+  ];
+  return withStorefrontBookmarks(html).replace('</head>', () => tags.join('\n') + '\n</head>');
 }

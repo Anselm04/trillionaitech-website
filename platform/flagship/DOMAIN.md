@@ -5,6 +5,10 @@ offered eight paid resources, email support and a privacy policy. The homepage
 links and wording differed from the root index on GitHub. The hosted Studio
 preview, its editable draft and the Flutter build also differ from one another.
 An old checkout of this repository alone cannot restore the live shop.
+The live /index.html had six section targets on 1 January 2027. These were
+#main, #top, #shop, #free, #learn and #about. The repository also had #how
+and #what. Confirm that the retained shop has the intended targets before
+changing traffic. The local test cannot establish that the live shop has them.
 
 ## Local rehearsal
 
@@ -29,6 +33,14 @@ eight section targets against the repository storefront markup with legacy
 scripts, external resources and forms blocked. It also tests Back, query
 strings, the new homepage, about, product and missing-page routes. The
 ordinary preview has no legacy store and retains the original bootstrap.
+
+Only the rehearsal homepage gets a proposed canonical URL, Open Graph tags
+and a large-image card. They use the existing title, description and packaged
+hero image. Chrome checks the parsed tags and tests the image on loopback.
+Keep noindex in place. Before launch, verify the real image URL, the legacy
+shop's canonical URL, link sharing and crawler access on the final host.
+A hash route still shares the same initial HTML as the homepage.
+
 Tests run it with both the candidate flag and its default rollback state.
 They cannot prove that the existing origin serves every sitemap entry, that
 the actual payment webhook works or that course entitlements are valid.

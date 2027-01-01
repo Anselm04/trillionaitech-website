@@ -120,7 +120,7 @@ test('rehearse the apex host against the packaged Flutter site using loopback on
 
 test('a shop bookmark reaches its original section before Flutter loads', async t => {
   const { createServer } = await import('node:http');
-  const { withStorefrontBookmarks } = await import('./domain-plan.mjs');
+  const { prepareApexHomepage } = await import('./domain-plan.mjs');
   const { launchBrowser, enableSemantics, waitForText, isLoopback } = await import('./support.mjs');
   const root = await mkdtemp(join(tmpdir(), 'flagship-bookmarks-'));
   t.after(() => rm(root, {recursive:true,force:true}));
@@ -129,7 +129,7 @@ test('a shop bookmark reaches its original section before Flutter loads', async 
   const web = join(dest,'app/build/web');
   const { website } = await import(pathToFileURL(join(dest,'server/api.ts')).href);
   const app = website(undefined, undefined, web);
-  const candidate = withStorefrontBookmarks(await readFile(join(web, 'index.html'), 'utf8'));
+  const candidate = prepareApexHomepage(await readFile(join(web, 'index.html'), 'utf8'));
   const modules = new Map();
   for (const name of ['domain-plan.mjs','storefront-entry.mjs']) {
     modules.set('/' + name, await readFile(new URL(name, import.meta.url), 'utf8'));
@@ -199,7 +199,18 @@ test('a shop bookmark reaches its original section before Flutter loads', async 
     page.on('request', request => requests.push(new URL(request.url()).pathname));
     await page.goto(origin + '/' + hash);
     await enableSemantics(page);
-    if (!hash) await waitForText(page, 'Explore the Ecosystem');
+    if (!hash) {
+      await waitForText(page, 'Explore the Ecosystem');
+      assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://trillionaitech.com/');
+      const image = new URL(await page.locator('meta[property="og:image"]').getAttribute('content'));
+      assert.equal(image.origin, 'https://trillionaitech.com');
+      assert.equal(image.pathname, '/assets/assets/brand/hero.jpg');
+      // Use the real packaged file on loopback, never the public URL.
+      const asset = await fetch(origin + image.pathname, {redirect:'error'});
+      assert.equal(asset.status, 200);
+      assert.equal(asset.headers.get('content-type'), 'image/jpeg');
+      assert.deepEqual([...new Uint8Array(await asset.arrayBuffer()).slice(0,3)], [255,216,255]);
+    }
     if (hash === '#/about') await waitForText(page, 'A small studio, building practical software');
     if (hash === '#/products/appforge') await waitForText(page, 'Register interest');
     if (hash === '#/not-a-page') await waitForText(page, 'That page is not here');

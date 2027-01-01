@@ -76,3 +76,29 @@ test('the candidate chooses one entry point before loading Flutter and recognise
     assert.equal(shop.split('id="' + id + '"').length, 2, id);
   }
 });
+
+test('homepage sharing metadata belongs only to the apex rehearsal, with no change to the crawler block', async () => {
+  const { prepareApexHomepage } = await import('../platform/flagship/browser/domain-plan.mjs');
+  const html = await readFile(new URL('../platform/flagship/app/web/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /canonical|og:|twitter:/);
+  const candidate = prepareApexHomepage(html);
+  assert.match(candidate, /<meta name="robots" content="noindex,nofollow">/);
+  assert.ok(candidate.includes('<link rel="canonical" href="https://trillionaitech.com/">'));
+  const title = html.match(/<title>([^<]+)<\/title>/)[1];
+  const description = html.match(/<meta name="description" content="([^"]+)">/)[1];
+  for (const [field, value] of Object.entries({
+    title, description, url:'https://trillionaitech.com/', type:'website',
+    image:'https://trillionaitech.com/assets/assets/brand/hero.jpg',
+  })) {
+    assert.ok(candidate.includes('<meta property="og:' + field + '" content="' + value + '">'), field);
+  }
+  assert.ok(candidate.includes('<meta name="twitter:card" content="summary_large_image">'));
+  for (const path of ['/storefront-entry.mjs','/domain-plan.mjs']) {
+    assert.equal(choose(path),'candidate');
+    assert.equal(choose(path,{candidate:false}),'existing');
+    assert.throws(()=>planRoutes({pages:[],files:[path]}));
+  }
+  assert.throws(() => prepareApexHomepage(candidate));
+  assert.throws(() => prepareApexHomepage(html.replace('noindex,nofollow','index,follow')));
+  assert.throws(() => prepareApexHomepage(html.replace('<title>','<title>Second</title><title>')));
+});
