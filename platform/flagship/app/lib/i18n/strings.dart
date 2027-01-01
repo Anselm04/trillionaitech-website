@@ -14,7 +14,7 @@
 
 import 'es_content.dart';
 import 'es_strings.dart';
-import 'locale_choice.dart';
+import 'locales.dart';
 
 /// Resolved strings for one locale.
 class SiteStrings {
