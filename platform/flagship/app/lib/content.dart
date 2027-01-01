@@ -91,7 +91,7 @@ class Product {
 
 /// The nine flagship products, in the order they appear on the site.
 ///
-/// Every one is in development. None is for sale, certified or released, and
+/// Seven are in development and two are planned. None is for sale, certified or released, and
 /// no release date is stated because none has been agreed.
 const List<Product> products = <Product>[
   Product(
@@ -196,8 +196,8 @@ const List<Product> products = <Product>[
       'Performance profiling for real-time work',
       'Publishing preparation',
     ],
-    stage: 'in_development',
-    stageLabel: 'In development',
+    stage: 'planned',
+    stageLabel: 'Planned',
     useCase:
         'A small studio wants a playable prototype before committing to a full '
         'build. TrillionEngine is intended to get to something playable early, '
@@ -259,8 +259,8 @@ const List<Product> products = <Product>[
       'Professional development pathways',
       'Team training',
     ],
-    stage: 'in_development',
-    stageLabel: 'In development',
+    stage: 'planned',
+    stageLabel: 'Planned',
     useCase:
         'A team inherits a codebase it did not write. Education is intended to '
         'build the specific skills that codebase needs, rather than a generic '
@@ -622,7 +622,7 @@ class Faq {
 const List<Faq> faqs = <Faq>[
   Faq(
     'Are the products available now?',
-    'No. All nine products are in development. You can read what each one is '
+    'No. Seven products are in development and two are planned. You can read what each one is '
         'intended to do and register interest, but nothing is for sale and no '
         'release date has been set.',
   ),

@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'hero.dart';
-import 'screens.dart';
+import 'router.dart';
 
 void main() => runApp(const FlagshipApp());
 
@@ -35,6 +35,28 @@ class FlagshipApp extends StatefulWidget {
 class _FlagshipAppState extends State<FlagshipApp> {
   bool dark = true;
   final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+
+  /// Owns the current route and keeps the browser URL in step, so a deep link,
+  /// a refresh and the back button all land on the same page.
+  ///
+  /// The delegate builds the Navigator with [_navigator], which is the key
+  /// [_enquire] uses to reach the overlay.
+  late final FlagshipRouterDelegate _router = FlagshipRouterDelegate(
+    navigatorKey: _navigator,
+    homeBuilder: (BuildContext context, ValueChanged<String> go) =>
+        Flagship(go: go, onThemeToggle: _toggleTheme),
+    enquire: _enquire,
+    onThemeToggle: _toggleTheme,
+  );
+
+  /// The appearance lives above the router, so it survives navigation.
+  void _toggleTheme() => setState(() => dark = !dark);
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   /// Open the enquiry form for a product or service.
   ///
@@ -73,9 +95,8 @@ class _FlagshipAppState extends State<FlagshipApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => MaterialApp.router(
         debugShowCheckedModeBanner: false,
-        navigatorKey: _navigator,
         theme: ThemeData.light().copyWith(
             colorScheme: const ColorScheme.light(primary: Color(0xff72500f)),
             scaffoldBackgroundColor: const Color(0xfff7f4ed)),
@@ -83,11 +104,8 @@ class _FlagshipAppState extends State<FlagshipApp> {
             colorScheme: const ColorScheme.dark(primary: Color(0xffedbc57)),
             scaffoldBackgroundColor: const Color(0xff061121)),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        home: FlagshipShell(
-          enquire: _enquire,
-          homeBuilder: (BuildContext context) =>
-              Flagship(onThemeToggle: () => setState(() => dark = !dark)),
-        ),
+        routerDelegate: _router,
+        routeInformationParser: const PathInformationParser(),
       );
 }
 
@@ -108,9 +126,19 @@ String freshId() {
 
 Uri endpoint(String path) => Uri.base.resolve('/api/v1/$path');
 
+/// Navigation used when [Flagship] is built without a router.
+///
+/// The widget tests build it directly, so `go` stays optional and defaults to
+/// doing nothing rather than breaking those call sites.
+void _noopGo(String path) {}
+
 class Flagship extends StatefulWidget {
   final VoidCallback? onThemeToggle;
-  const Flagship({super.key, this.onThemeToggle});
+
+  /// Navigate to a route. A hero tile opens the product page it names.
+  final ValueChanged<String> go;
+
+  const Flagship({super.key, this.onThemeToggle, this.go = _noopGo});
   @override
   State<Flagship> createState() => _FlagshipState();
 }
@@ -160,7 +188,7 @@ class _FlagshipState extends State<Flagship> {
   }
 
   /// The home page. The header, footer and route frame belong to
-  /// [FlagshipShell], so this returns content only — no Scaffold and no
+  /// [SiteShell], so this returns content only — no Scaffold and no
   /// scroll view of its own.
   @override
   Widget build(BuildContext context) => Center(
@@ -173,10 +201,10 @@ class _FlagshipState extends State<Flagship> {
               children: [
                 HeroPanel(
                     onExplore: explore,
-                    onProduct: explore,
+                    onProduct: (String slug) => widget.go('/products/$slug'),
                     onBuild: buildBusiness),
                 const SizedBox(height: 58),
-                Text('Products in development',
+                Text('Products and availability',
                     key: catalogue,
                     style: Theme.of(context).textTheme.headlineSmall),
                 const Text('Purchases are closed. No launch dates have been set.'),

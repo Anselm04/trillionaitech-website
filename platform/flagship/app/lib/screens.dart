@@ -677,7 +677,7 @@ class EcosystemScreen extends StatelessWidget {
           'and they are designed to be used together or on their own.',
         ),
         const BodyText(
-          'Everything below is in development. Nothing is available for purchase '
+          'Seven products are in development and two are planned. Nothing is available for purchase '
           'yet.',
         ),
         const SectionHeading('The ten stages'),
@@ -769,7 +769,7 @@ class ProductsScreen extends StatelessWidget {
         const Eyebrow('Products'),
         const SizedBox(height: 10),
         Text(
-          'Nine products in development',
+          'Nine products and their availability',
           style: Theme.of(context)
               .textTheme
               .displaySmall
@@ -885,7 +885,7 @@ class ProductScreen extends StatelessWidget {
         BodyText(product.useCase),
         const SectionHeading('Availability'),
         BodyText(
-          '${product.name} is in development. It is not available for purchase, '
+          '${product.name} is ${product.stageLabel.toLowerCase()}. It is not available for purchase, '
           'and no release date has been set. Register interest and we will '
           'contact you when there is something to show you.',
         ),

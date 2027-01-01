@@ -233,6 +233,9 @@ class SiteHeader extends StatelessWidget {
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints box) {
             final bool wide = box.maxWidth >= 900;
+            // The full wordmark needs room. Below that the short form keeps the
+            // brand legible without pushing the controls off a phone screen.
+            final bool fullWordmark = box.maxWidth >= 620;
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -243,18 +246,26 @@ class SiteHeader extends StatelessWidget {
                   ),
                   child: Row(
                     children: <Widget>[
-                      SiteBrand(go: go),
-                      const Spacer(),
                       if (wide) ...<Widget>[
+                        SiteBrand(go: go),
+                        const Spacer(),
                         Flexible(child: _NavRow(current: current, go: go)),
                         const SizedBox(width: 8),
-                      ],
+                      ] else
+                        // On a phone the brand is the only thing that can give
+                        // way, so it flexes and ellipsises while the controls
+                        // keep their 44px targets.
+                        Flexible(
+                          child: SiteBrand(
+                            go: go,
+                            wordmark: fullWordmark
+                                ? 'TRILLIONAI TECH / NEW ZEALAND'
+                                : 'TRILLIONAI TECH',
+                          ),
+                        ),
                       SiteThemeButton(onPressed: onThemeToggle),
                       SiteLanguageButton(),
-                      if (!wide) ...<Widget>[
-                        const SizedBox(width: 4),
-                        _MenuButton(current: current, go: go),
-                      ],
+                      if (!wide) _MenuButton(current: current, go: go),
                     ],
                   ),
                 ),
@@ -274,9 +285,17 @@ class SiteHeader extends StatelessWidget {
 
 /// The approved gold monogram and wordmark, which returns to the home page.
 class SiteBrand extends StatelessWidget {
-  const SiteBrand({super.key, required this.go});
+  const SiteBrand({
+    super.key,
+    required this.go,
+    this.wordmark = 'TRILLIONAI TECH / NEW ZEALAND',
+  });
 
   final ValueChanged<String> go;
+
+  /// The wordmark text. Shortened on narrow screens so the header never
+  /// overflows; the monogram still carries the brand.
+  final String wordmark;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -302,8 +321,9 @@ class SiteBrand extends StatelessWidget {
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    'TRILLIONAI TECH / NEW ZEALAND',
+                    wordmark,
                     overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                     style: TextStyle(
                       fontSize: 12,
                       letterSpacing: 1.6,
@@ -388,6 +408,8 @@ class _MenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
         tooltip: 'Open menu',
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        padding: EdgeInsets.zero,
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
@@ -436,6 +458,8 @@ class SiteThemeButton extends StatelessWidget {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     return IconButton(
       onPressed: onPressed,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      padding: EdgeInsets.zero,
       tooltip:
           dark ? 'Switch to light appearance' : 'Switch to dark appearance',
       icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
@@ -450,6 +474,8 @@ class SiteLanguageButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
         tooltip: 'Language: English',
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        padding: EdgeInsets.zero,
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
