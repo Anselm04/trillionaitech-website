@@ -18,6 +18,16 @@ const esPrivacySections = <Section>[
         'prueba no envía correos ni añade a nadie a una lista de distribución.',
   ),
   Section(
+    'Chat con IA y reservas de prueba',
+    'El chat envía cada mensaje, idioma y tema al servidor de este sitio. Un modelo '
+        'local elige la respuesta. El servidor no guarda la conversación ni la '
+        'comparte con un proveedor externo de IA. Use solo datos ficticios. '
+        'Al confirmar, el calendario de prueba guarda la hora elegida, el nombre, '
+        'el correo, la hora del consentimiento y los identificadores de reserva '
+        'hasta que el responsable elimine los registros. Un buzón aislado puede guardar '
+        'una confirmación y un aviso interno. No se envían correos reales ni publicidad.',
+  ),
+  Section(
     'Su plan de proyecto',
     'El borrador permanece en esta página. Si lo copia, el texto pasa al '
         'portapapeles de su dispositivo. Al revisarlo se abre el formulario si '

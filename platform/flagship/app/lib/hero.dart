@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ai_consultant.dart';
 import 'content.dart' show productBySlug;
 import 'i18n/locale_scope.dart';
 import 'i18n/strings.dart';
@@ -15,7 +16,7 @@ class HeroPanel extends StatelessWidget {
   static const _gold = Color(0xffedbc57);
 
   Widget _copy(BuildContext context, bool compact) =>
-      _copyFor(LocaleScope.stringsOf(context), compact);
+      _copyFor(context, LocaleScope.stringsOf(context), compact);
 
   /// The hero copy for one language.
   ///
@@ -24,7 +25,7 @@ class HeroPanel extends StatelessWidget {
   /// instead of a blank. The brand identifier and the product names are not
   /// translated: they are identifiers, and translating them would make the page
   /// disagree with the catalogue.
-  Widget _copyFor(SiteStrings s, bool compact) => Column(
+  Widget _copyFor(BuildContext context, SiteStrings s, bool compact) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text('TRILLIONAI TECH / NEW ZEALAND',
@@ -48,7 +49,7 @@ class HeroPanel extends StatelessWidget {
       Text(s.hero('closing', 'From your first idea to a global enterprise.'),
         style:TextStyle(color:_gold,fontWeight:FontWeight.w700)),
       const SizedBox(height:18),
-      Text(s.hero('preview', 'In this preview you can plan your project on this device and explore the products. No live AI chat or automatic build starts here.'),
+      Text(s.hero('preview', 'You can plan on this device or ask our AI about your project. No automatic build starts here.'),
         style:const TextStyle(color:Color(0xffe3e7ed),fontSize:15,height:1.4)),
       const SizedBox(height:16),
       Wrap(spacing:12,runSpacing:12,children:[
@@ -58,6 +59,12 @@ class HeroPanel extends StatelessWidget {
         OutlinedButton(onPressed:onExplore,
           style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)),
           child:Text(s.hero('secondaryCta', 'Explore the Ecosystem'))),
+        TextButton(
+          key:const ValueKey('talk-to-ai'),
+          onPressed:()=>showAIConsultant(context),
+          style:TextButton.styleFrom(foregroundColor:_gold,minimumSize:const Size(0,48)),
+          child:Text(s.isSpanish ? 'Hablar con nuestra IA' : 'Talk to Our AI'),
+        ),
       ]),
     ],
   );

@@ -56,8 +56,8 @@ void main() {
           ? 'Nuestra IA lo construye, lo gestiona y lo hace crecer.'
           : 'Our AI builds it, runs it and grows it.');
       final notice = find.textContaining(es
-          ? 'No hay chat con IA ni se genera software automáticamente.'
-          : 'No live AI chat or automatic build starts here.');
+          ? 'Puede planificar en su dispositivo o consultar a nuestra IA sobre su proyecto. No se genera software automáticamente.'
+          : 'You can plan on this device or ask our AI about your project. No automatic build starts here.');
       final action = find.text(es ? 'Construir mi negocio' : 'Build My Business');
       expect(tester.getBottomLeft(vision).dy, lessThan(tester.getTopLeft(slogan).dy));
       expect(tester.getBottomLeft(notice).dy, lessThan(tester.getTopLeft(action).dy));

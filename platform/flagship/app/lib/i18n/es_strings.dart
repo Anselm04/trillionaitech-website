@@ -202,7 +202,7 @@ const Map<String, String> esHero = <String, String>{
       'Estamos desarrollando herramientas para ayudarle a convertir su idea de negocio en un sitio web, llegar a sus clientes y gestionar las tareas del día a día.',
   'closing': 'Desde su primera idea hasta una empresa global.',
   'preview':
-      'En esta vista previa puede planificar su proyecto en su dispositivo y explorar los productos. No hay chat con IA ni se genera software automáticamente.',
+      'Puede planificar en su dispositivo o consultar a nuestra IA sobre su proyecto. No se genera software automáticamente.',
   'primaryCta': 'Construir mi negocio',
   'secondaryCta': 'Explorar el ecosistema',
   'appforgeTagline': 'Sitios web, aplicaciones y software a medida',

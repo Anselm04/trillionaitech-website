@@ -375,7 +375,7 @@ const List<EsFaqCopy> esFaqs = <EsFaqCopy>[
   ),
   EsFaqCopy(
     '¿Puedo solicitar una consulta?',
-    'Escriba a hello@trillionaitech.com para solicitar una consulta. No se reserva una cita hasta que se la confirmemos directamente.',
+    'Escriba a hello@trillionaitech.com para solicitar una consulta. No se reserva una cita hasta que se la confirmemos directamente. El chat solo permite reservar horarios de prueba cuando hay un calendario de prueba disponible.',
   ),
   EsFaqCopy(
     'Ya tengo software. ¿Pueden trabajar con él?',

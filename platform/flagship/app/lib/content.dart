@@ -641,7 +641,7 @@ const List<Faq> faqs = <Faq>[
   ),
   Faq(
     'Can I book a consultation?',
-    'Email $publicEmail to request a consultation. A time is reserved only after direct confirmation. The preview form does not book appointments.',
+    'Email $publicEmail to request a consultation. A time is reserved only after direct confirmation. The preview form does not book appointments. Talk to Our AI can reserve a test slot when a test calendar is open. This never reserves a real appointment.',
   ),
   Faq(
     'Can you work with software we already use?',
@@ -729,6 +729,16 @@ const List<Section> privacySections = <Section>[
         'marketing checkbox is optional and starts unchecked. You can leave it '
         'unchecked and still submit. The test form sends no email and adds '
         'nobody to a mailing list.',
+  ),
+  Section(
+    'AI chat and test reservations',
+    'Chat sends each message, language and topic to this site’s server. A local '
+        'model selects a reply. The server does not save the conversation or '
+        'send it to an outside AI provider. Use fictional details only. '
+        'On confirmation the test calendar stores the selected time, name, '
+        'email, consent time and reservation identifiers until the test operator '
+        'clears it. An isolated test inbox can store a confirmation and an internal '
+        'notice. Neither goes to a real email address. No marketing is triggered.',
   ),
   Section(
     'Your project brief',

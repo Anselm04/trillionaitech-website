@@ -18,7 +18,7 @@ test('standalone preview serves the compiled site with checkout and intake close
   assert.deepEqual((await readdir(dest)).sort(),
     ['app', 'catalogue.json', 'enquiry-subjects.json', 'server']);
   assert.deepEqual((await readdir(join(dest,'server'))).sort(),
-    ['api.ts','main.ts','package-lock.json','package.json','static.ts']);
+    ['api.ts','calendar.ts','confirmation.ts','consultant.ts','main.ts','package-lock.json','package.json','static.ts']);
   const files = await readdir(join(dest,'app'), {recursive:true});
   assert.ok(files.includes('build/web/main.dart.js'));
   for (const name of files) assert.doesNotMatch(name, /(^|\/)\.|\.map$|\.symbols$|\.debug\./i);
