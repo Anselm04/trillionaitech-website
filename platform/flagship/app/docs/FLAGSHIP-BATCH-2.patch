@@ -1,0 +1,99 @@
+diff --git a/platform/flagship/app/lib/main.dart b/platform/flagship/app/lib/main.dart
+--- a/platform/flagship/app/lib/main.dart
++++ b/platform/flagship/app/lib/main.dart
+@@ -3,4 +3,4 @@
+ import 'package:flutter/material.dart';
+ import 'package:http/http.dart' as http;
+ import 'hero.dart';
+-import 'screens.dart';
++import 'router.dart';
+@@ -36,6 +36,18 @@
+   bool dark = true;
+   final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+ 
++  /// Owns the current route and keeps the browser URL in step, so a deep link,
++  /// a refresh and the back button all land on the same page.
++  late final FlagshipRouterDelegate _router = FlagshipRouterDelegate(
++    homeBuilder: (BuildContext context, ValueChanged<String> go) =>
++        Flagship(go: go, onThemeToggle: _toggleTheme),
++    enquire: _enquire,
++    onThemeToggle: _toggleTheme,
++  );
++
++  /// The appearance lives here, above the router, so it survives navigation.
++  void _toggleTheme() => setState(() => dark = !dark);
++
+   /// Open the enquiry form for a product or service.
+   ///
+   /// The gate is the catalogue's own `acceptingEnquiries` flag. If it is not
+@@ -73,7 +85,7 @@
+   }
+ 
+   @override
+-  Widget build(BuildContext context) => MaterialApp(
++  Widget build(BuildContext context) => MaterialApp.router(
+         debugShowCheckedModeBanner: false,
+         navigatorKey: _navigator,
+         theme: ThemeData.light().copyWith(
+@@ -83,11 +95,8 @@
+             colorScheme: const ColorScheme.dark(primary: Color(0xffedbc57)),
+             scaffoldBackgroundColor: const Color(0xff061121)),
+         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+-        home: FlagshipShell(
+-          enquire: _enquire,
+-          homeBuilder: (BuildContext context) =>
+-              Flagship(onThemeToggle: () => setState(() => dark = !dark)),
+-        ),
++        routerDelegate: _router,
++        routeInformationParser: const PathInformationParser(),
+       );
+ }
+ 
+@@ -110,7 +119,12 @@
+ 
+ class Flagship extends StatefulWidget {
+   final VoidCallback? onThemeToggle;
+-  const Flagship({super.key, this.onThemeToggle});
++
++  /// Navigate to a route. Used by the hero tiles, which open the product page
++  /// they name instead of scrolling to the grid.
++  final ValueChanged<String> go;
++
++  const Flagship({super.key, this.onThemeToggle, required this.go});
+   @override
+   State<Flagship> createState() => _FlagshipState();
+ }
+@@ -173,7 +187,7 @@
+               children: [
+                 HeroPanel(
+                     onExplore: explore,
+-                    onProduct: explore,
++                    onProduct: (String slug) => widget.go('/products/$slug'),
+                     onBuild: buildBusiness),
+                 const SizedBox(height: 58),
+                 Text('Products in development',
+diff --git a/platform/flagship/app/lib/content.dart b/platform/flagship/app/lib/content.dart
+--- a/platform/flagship/app/lib/content.dart
++++ b/platform/flagship/app/lib/content.dart
+@@ -196,8 +196,8 @@
+       'Performance profiling for real-time work',
+       'Publishing preparation',
+     ],
+-    stage: 'in_development',
+-    stageLabel: 'In development',
++    stage: 'planned',
++    stageLabel: 'Planned',
+     useCase:
+         'A small studio wants a playable prototype before committing to a full '
+         'build. TrillionEngine is intended to get to something playable early, '
+@@ -259,8 +259,8 @@
+       'Professional development pathways',
+       'Team training',
+     ],
+-    stage: 'in_development',
+-    stageLabel: 'In development',
++    stage: 'planned',
++    stageLabel: 'Planned',
+     useCase:
+         'A team inherits a codebase it did not write. Education is intended to '
+         'build the specific skills that codebase needs, rather than a generic '
