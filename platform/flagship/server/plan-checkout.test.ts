@@ -56,9 +56,9 @@ test('untrusted fields, free, contract, estimates and invalid identities are ref
 });
 
 test('all seven allowed monthly subscriptions use their exact USD prices and fixed return URLs',async()=>{
-  for(const [slug,tier,cost] of [['appforge','Starter',7900],['appforge','Builder',19900],
-    ['appforge','Studio',49900],['marketing','Starter',14900],['marketing','Growth',39900],
-    ['marketing','Agency',99900],['marketing','Enterprise',249900]] as const) {
+  for(const [slug,tier,cost] of [['appforge','Starter',7900],['appforge','Builder',24900],
+    ['appforge','Studio',69900],['marketing','Starter',14900],['marketing','Growth',49900],
+    ['marketing','Agency',149900],['marketing','Enterprise',249900]] as const) {
     const {send,calls}=fake(cost);
     const env={TRILLION_CHECKOUT_MODE:'test',STRIPE_TEST_SECRET_KEY:secret,
       ['STRIPE_TEST_PRICE_'+slug.toUpperCase()+'_'+tier.toUpperCase()]:id};

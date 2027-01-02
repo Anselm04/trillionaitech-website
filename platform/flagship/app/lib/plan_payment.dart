@@ -11,9 +11,11 @@ import 'test_checkout.dart' show sandboxCheckout;
 
 // Only fixed-price, individually reviewed subscriptions may request a session.
 // Contract, free, and indicative tiers never enter the automatic payment flow.
+// Amounts follow the owner-confirmed schedule in product_plans.dart; a server
+// response whose unitAmount does not match is rejected, never charged.
 const Map<String, Map<String, int>> monthlyPlanCents = {
-  'appforge': {'Starter': 7900, 'Builder': 19900, 'Studio': 49900},
-  'marketing': {'Starter': 14900, 'Growth': 39900, 'Agency': 99900},
+  'appforge': {'Starter': 7900, 'Builder': 24900, 'Studio': 69900},
+  'marketing': {'Starter': 14900, 'Growth': 49900, 'Agency': 149900},
 };
 
 bool enterpriseContact(String tier) => tier == 'Enterprise';
