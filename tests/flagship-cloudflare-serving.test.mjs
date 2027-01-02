@@ -603,9 +603,9 @@ test('self-service checkout never routes to the old store, an email or an unqual
 });
 
 test('the six monthly self-service plans require matching product session and Stripe amount',async()=>{
-  for(const [slug,tier,cents] of [['appforge','Starter',7900],['appforge','Builder',19900],
-    ['appforge','Studio',49900],['marketing','Starter',14900],['marketing','Growth',39900],
-    ['marketing','Agency',99900]]) {
+  for(const [slug,tier,cents] of [['appforge','Starter',7900],['appforge','Builder',24900],
+    ['appforge','Studio',69900],['marketing','Starter',14900],['marketing','Growth',49900],
+    ['marketing','Agency',149900]]) {
     const {handler,env}=build();
     const data={...planRequest,slug,tier};
     const key=slug.toUpperCase();
