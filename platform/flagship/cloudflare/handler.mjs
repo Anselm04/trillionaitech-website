@@ -123,8 +123,8 @@ async function readFields(request) {
 // customer, Stripe keys, idempotent orders and verified invoice fulfilment.
 // No checkout binding or expired readiness attestation means no new payment.
 const SELF_SERVE = new Map([
-  ['appforge', new Map([['Starter',7900],['Builder',19900],['Studio',49900]])],
-  ['marketing', new Map([['Starter',14900],['Growth',39900],['Agency',99900]])],
+  ['appforge', new Map([['Starter',7900],['Builder',24900],['Studio',69900]])],
+  ['marketing', new Map([['Starter',14900],['Growth',49900],['Agency',149900]])],
 ]);
 
 async function planCheckout(request, env) {
@@ -317,7 +317,6 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
       return { kind: 'resource', path };
     }
     const trimmed = path.replace(/\/$/, '');
-
     if ((method === 'GET' || method === 'HEAD') && publicPages.has(trimmed)) {
       return { kind: 'redirect', path: trimmed, query: url.search.replaceAll('#', '%23') };
     }
