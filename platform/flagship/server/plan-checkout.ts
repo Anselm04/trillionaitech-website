@@ -11,9 +11,9 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 
 const plans = [
-  ['appforge', 'Starter', 7900], ['appforge', 'Builder', 19900],
-  ['appforge', 'Studio', 49900], ['marketing', 'Starter', 14900],
-  ['marketing', 'Growth', 39900], ['marketing', 'Agency', 99900],
+  ['appforge', 'Starter', 7900], ['appforge', 'Builder', 24900],
+  ['appforge', 'Studio', 69900], ['marketing', 'Starter', 14900],
+  ['marketing', 'Growth', 49900], ['marketing', 'Agency', 149900],
   ['marketing', 'Enterprise', 249900],
 ] as const;
 const origin = 'http://127.0.0.1:8787';
