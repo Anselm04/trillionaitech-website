@@ -48,18 +48,18 @@ void main() {
     expect(prices('appforge'), <String>[
       r'$0',
       r'$79',
-      r'$199',
-      r'$499',
+      r'$249',
+      r'$699',
       r'From $2,499',
     ]);
-    expect(prices('marketing'), <String>[r'$149', r'$399', r'$999', r'$2,499']);
-    expect(prices('manager'), <String>[r'$39', r'$109', r'$249']);
-    expect(prices('testlab'), <String>[r'$49', r'$149', r'$399']);
-    expect(prices('trillionengine'), <String>[r'$19', r'$69', r'$199']);
-    expect(prices('audit'), <String>[r'$99', r'$249', r'$599']);
-    expect(prices('observability'), <String>[r'$19', r'$79', r'$249']);
-    expect(prices('education'), <String>[r'$15', r'$39', r'$149']);
-    expect(prices('trillionos-security'), <String>[r'$12', r'$49', r'$169']);
+    expect(prices('marketing'), <String>[r'$149', r'$499', r'$1,499', r'$2,499']);
+    expect(prices('manager'), <String>[r'$99', r'$299', r'$899']);
+    expect(prices('testlab'), <String>[r'$149', r'$499', r'$1,499']);
+    expect(prices('trillionengine'), <String>[r'$99', r'$349', r'$999']);
+    expect(prices('audit'), <String>[r'$199', r'$699', r'$1,999']);
+    expect(prices('observability'), <String>[r'$99', r'$349', r'$999']);
+    expect(prices('education'), <String>[r'$79', r'$199', r'$599']);
+    expect(prices('trillionos-security'), <String>[r'$99', r'$399', r'$999']);
 
     expect(productPlans['appforge']!.basis, PlanBasis.reference);
     expect(productPlans['marketing']!.basis, PlanBasis.reference);
