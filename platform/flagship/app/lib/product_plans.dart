@@ -6,8 +6,13 @@
 //
 // Two products carry owner-approved reference pricing (AppForge and TrillionAI
 // Marketing). The other seven carry indicative estimates that are labelled as
-// subject to validation. Every figure is per month in USD, as approved by the
-// owner in docs/PRICING_OWNER_APPROVED_USD.md.
+// subject to validation. Every figure is per month in USD.
+//
+// The 27 Starter/Professional/Business amounts below are the owner-confirmed
+// schedule (USD per month). They supersede every earlier amount for these
+// tiers. Enterprise pricing is NOT confirmed, so the existing Enterprise
+// configuration is left exactly as it was and no Enterprise purchase is
+// offered. No allowance, feature or tier name was invented or changed.
 
 import 'package:flutter/material.dart';
 
@@ -114,14 +119,14 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           bestForEs: 'Un primer sitio web o herramienta interna'),
       PlanTier(
           name: 'Builder',
-          price: r'$199',
+          price: r'$249',
           allowanceEn: '400 build credits · 66 requests',
           allowanceEs: '400 créditos de creación · 66 solicitudes',
           bestForEn: 'Several apps, or one larger build in progress',
           bestForEs: 'Varias aplicaciones o un proyecto más grande'),
       PlanTier(
           name: 'Studio',
-          price: r'$499',
+          price: r'$699',
           allowanceEn: '1,500 build credits · credit-limited',
           allowanceEs: '1.500 créditos de creación · limitado por créditos',
           bestForEn: 'A studio running many builds at once',
@@ -152,14 +157,14 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
           bestForEs: 'Un negocio con un par de campañas'),
       PlanTier(
           name: 'Growth',
-          price: r'$399',
+          price: r'$499',
           allowanceEn: '5M monthly token maximum · 10 campaigns · 8 agents',
           allowanceEs: 'Máximo de 5M de tokens al mes · 10 campañas · 8 agentes',
           bestForEn: 'A growing team with regular campaigns',
           bestForEs: 'Un equipo en crecimiento con campañas habituales'),
       PlanTier(
           name: 'Agency',
-          price: r'$999',
+          price: r'$1,499',
           allowanceEn: '15M monthly token maximum · 25 campaigns · 14 agents',
           allowanceEs: 'Máximo de 15M de tokens al mes · 25 campañas · 14 agentes',
           bestForEn: 'An agency managing several clients',
@@ -181,21 +186,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Starter',
-          price: r'$39',
+          price: r'$99',
           allowanceEn: '1 user · CRM and scheduling included',
           allowanceEs: '1 usuario · CRM y agenda incluidos',
           bestForEn: 'A sole operator keeping customers in one place',
           bestForEs: 'Un profesional independiente con sus clientes en un solo lugar'),
       PlanTier(
           name: 'Growth',
-          price: r'$109',
+          price: r'$299',
           allowanceEn: '5 users · CRM and scheduling included',
           allowanceEs: '5 usuarios · CRM y agenda incluidos',
           bestForEn: 'A small team sharing customers and jobs',
           bestForEs: 'Un equipo pequeño que comparte clientes y trabajos'),
       PlanTier(
           name: 'Business',
-          price: r'$249',
+          price: r'$899',
           allowanceEn: '15 users · CRM and scheduling included',
           allowanceEs: '15 usuarios · CRM y agenda incluidos',
           bestForEn: 'A larger operation with several crews',
@@ -208,21 +213,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Starter',
-          price: r'$49',
+          price: r'$149',
           allowanceEn: '500 virtual test minutes',
           allowanceEs: '500 minutos de pruebas virtuales',
           bestForEn: 'One project with occasional test runs',
           bestForEs: 'Un proyecto con pruebas ocasionales'),
       PlanTier(
           name: 'Team',
-          price: r'$149',
+          price: r'$499',
           allowanceEn: '2,500 virtual test minutes',
           allowanceEs: '2.500 minutos de pruebas virtuales',
           bestForEn: 'A team testing every release',
           bestForEs: 'Un equipo que prueba cada versión'),
       PlanTier(
           name: 'Scale',
-          price: r'$399',
+          price: r'$1,499',
           allowanceEn: '7,500 virtual test minutes',
           allowanceEs: '7.500 minutos de pruebas virtuales',
           bestForEn: 'Continuous testing across several products',
@@ -237,21 +242,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Creator',
-          price: r'$19',
+          price: r'$99',
           allowanceEn: '1 tooling seat',
           allowanceEs: '1 puesto de herramientas',
           bestForEn: 'A solo developer building one game',
           bestForEs: 'Un desarrollador creando un juego'),
       PlanTier(
           name: 'Team',
-          price: r'$69',
+          price: r'$349',
           allowanceEn: '3 tooling seats',
           allowanceEs: '3 puestos de herramientas',
           bestForEn: 'A small team sharing one project',
           bestForEs: 'Un equipo pequeño con un proyecto'),
       PlanTier(
           name: 'Studio',
-          price: r'$199',
+          price: r'$999',
           allowanceEn: '10 tooling seats',
           allowanceEs: '10 puestos de herramientas',
           bestForEn: 'A studio with several projects running',
@@ -266,21 +271,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Starter',
-          price: r'$99',
+          price: r'$199',
           allowanceEn: '1 evidence project',
           allowanceEs: '1 proyecto de evidencias',
           bestForEn: 'One system review with a written record',
           bestForEs: 'Una revisión de un sistema con registro escrito'),
       PlanTier(
           name: 'Growth',
-          price: r'$249',
+          price: r'$699',
           allowanceEn: '3 evidence projects',
           allowanceEs: '3 proyectos de evidencias',
           bestForEn: 'Several systems reviewed in the same period',
           bestForEs: 'Varios sistemas revisados en el mismo periodo'),
       PlanTier(
           name: 'Business',
-          price: r'$599',
+          price: r'$1,999',
           allowanceEn: '8 evidence projects',
           allowanceEs: '8 proyectos de evidencias',
           bestForEn: 'An ongoing audit programme',
@@ -295,21 +300,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Starter',
-          price: r'$19',
+          price: r'$99',
           allowanceEn: '1 host · 1 GB monthly ingest',
           allowanceEs: '1 servidor · 1 GB de ingesta al mes',
           bestForEn: 'A single server or service',
           bestForEs: 'Un solo servidor o servicio'),
       PlanTier(
           name: 'Growth',
-          price: r'$79',
+          price: r'$349',
           allowanceEn: '5 hosts · 5 GB monthly ingest',
           allowanceEs: '5 servidores · 5 GB de ingesta al mes',
           bestForEn: 'A small fleet of services',
           bestForEs: 'Un conjunto pequeño de servicios'),
       PlanTier(
           name: 'Business',
-          price: r'$249',
+          price: r'$999',
           allowanceEn: '20 hosts · 20 GB monthly ingest',
           allowanceEs: '20 servidores · 20 GB de ingesta al mes',
           bestForEn: 'A production estate with several services',
@@ -322,21 +327,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Learner',
-          price: r'$15',
+          price: r'$79',
           allowanceEn: 'Single learner',
           allowanceEs: 'Un estudiante',
           bestForEn: 'One person learning at their own pace',
           bestForEs: 'Una persona aprendiendo a su ritmo'),
       PlanTier(
           name: 'Pro',
-          price: r'$39',
+          price: r'$199',
           allowanceEn: 'Single learner with labs',
           allowanceEs: 'Un estudiante con laboratorios',
           bestForEn: 'One learner who wants hands-on labs',
           bestForEs: 'Un estudiante que quiere laboratorios prácticos'),
       PlanTier(
           name: 'Classroom',
-          price: r'$149',
+          price: r'$599',
           allowanceEn: '5 learners with labs',
           allowanceEs: '5 estudiantes con laboratorios',
           bestForEn: 'A small class or team training together',
@@ -349,21 +354,21 @@ const Map<String, ProductPlans> productPlans = <String, ProductPlans>{
     tiers: <PlanTier>[
       PlanTier(
           name: 'Personal',
-          price: r'$12',
+          price: r'$99',
           allowanceEn: '1 device',
           allowanceEs: '1 dispositivo',
           bestForEn: 'One personal computer or phone',
           bestForEs: 'Un ordenador o teléfono personal'),
       PlanTier(
           name: 'Team',
-          price: r'$49',
+          price: r'$399',
           allowanceEn: '5 devices',
           allowanceEs: '5 dispositivos',
           bestForEn: 'A small team’s devices',
           bestForEs: 'Los dispositivos de un equipo pequeño'),
       PlanTier(
           name: 'Business',
-          price: r'$169',
+          price: r'$999',
           allowanceEn: '20 devices',
           allowanceEs: '20 dispositivos',
           bestForEn: 'A business covering its staff devices',
