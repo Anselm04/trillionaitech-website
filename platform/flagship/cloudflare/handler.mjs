@@ -317,6 +317,7 @@ export function createFlagshipHandler({ legacy, manifest, catalogue, subjects, c
       return { kind: 'resource', path };
     }
     const trimmed = path.replace(/\/$/, '');
+
     if ((method === 'GET' || method === 'HEAD') && publicPages.has(trimmed)) {
       return { kind: 'redirect', path: trimmed, query: url.search.replaceAll('#', '%23') };
     }
